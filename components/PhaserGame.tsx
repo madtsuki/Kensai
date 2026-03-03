@@ -1,0 +1,68 @@
+"use client";
+
+import { forwardRef, useEffect, useLayoutEffect, useRef } from "react";
+import StartGame from "@/game/main";
+import { EventBus } from "@/game/EventBus";
+
+export interface IRefPhaserGame {
+  game: Phaser.Game | null;
+  scene: Phaser.Scene | null;
+}
+
+interface PhaserGameProps {
+  currentActiveScene?: (scene: Phaser.Scene) => void;
+}
+
+export const PhaserGame = forwardRef<IRefPhaserGame, PhaserGameProps>(
+  function PhaserGame({ currentActiveScene }, ref) {
+    const gameRef = useRef<Phaser.Game | null>(null);
+
+    useLayoutEffect(() => {
+      const container = document.getElementById("game-container");
+      if (!container || gameRef.current) return;
+
+      const game = StartGame("game-container");
+      gameRef.current = game;
+
+      if (typeof ref === "function") {
+        ref({ game, scene: null });
+      } else if (ref) {
+        ref.current = { game, scene: null };
+      }
+
+      return () => {
+        if (gameRef.current) {
+          gameRef.current.destroy(true);
+          gameRef.current = null;
+        }
+        if (typeof ref === "function") {
+          ref({ game: null, scene: null });
+        } else if (ref) {
+          ref.current = { game: null, scene: null };
+        }
+      };
+    }, [ref]);
+
+    useEffect(() => {
+      const handler = (scene: Phaser.Scene) => {
+        currentActiveScene?.(scene);
+        if (typeof ref === "function") {
+          ref({ game: gameRef.current, scene });
+        } else if (ref) {
+          ref.current = { game: gameRef.current, scene };
+        }
+      };
+      EventBus.on("current-scene-ready", handler);
+      return () => {
+        EventBus.removeListener("current-scene-ready");
+      };
+    }, [currentActiveScene, ref]);
+
+    return (
+      <div
+        id="game-container"
+        style={{ width: 480, height: 680, minHeight: 680 }}
+      />
+    );
+  }
+);

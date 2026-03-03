@@ -1,0 +1,265 @@
+import Phaser from "phaser";
+import { EventBus } from "../EventBus";
+
+const W = 480;
+const H = 680;
+const PLAYER_SPEED = 200;
+const PROJECTILE_SPEED = 400;
+const ENEMY_SPEED = 80;
+const ENEMY_SPAWN_INTERVAL = 2000;
+
+export class MainScene extends Phaser.Scene {
+  private player!: Phaser.Physics.Arcade.Sprite;
+  private projectiles!: Phaser.Physics.Arcade.Group;
+  private enemies!: Phaser.Physics.Arcade.Group;
+  private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
+  private wasd!: { up: Phaser.Input.Keyboard.Key; down: Phaser.Input.Keyboard.Key; left: Phaser.Input.Keyboard.Key; right: Phaser.Input.Keyboard.Key };
+  private spaceKey!: Phaser.Input.Keyboard.Key;
+  private score = 0;
+  private scoreText!: Phaser.GameObjects.Text;
+  private lastFacingDirection: { vx: number; vy: number } = { vx: 0, vy: 1 };
+
+  constructor() {
+    super({ key: "MainScene" });
+  }
+
+  create() {
+    this.cameras.main.setBackgroundColor("#0a0a0f");
+
+    // Player (Boy character with animations)
+    this.player = this.physics.add.sprite(W / 2, H / 2, "player-idle", 0);
+    this.player.setDisplaySize(32, 32);
+    this.player.setCollideWorldBounds(true);
+
+    // Projectiles group
+    this.projectiles = this.physics.add.group({
+      classType: Phaser.Physics.Arcade.Image,
+      runChildUpdate: false,
+    });
+
+    // Enemies group
+    this.enemies = this.physics.add.group({
+      classType: Phaser.Physics.Arcade.Image,
+      runChildUpdate: false,
+    });
+
+    // Collisions: projectiles hit enemies
+    this.physics.add.overlap(
+      this.projectiles,
+      this.enemies,
+      (obj1, obj2) => this.hitEnemy(obj1, obj2),
+      undefined,
+      this
+    );
+
+    this.buildHUD();
+    this.setupInput();
+    this.startEnemySpawn();
+
+    EventBus.emit("current-scene-ready", this);
+  }
+
+  private buildHUD() {
+    this.scoreText = this.add
+      .text(W / 2, 30, "0", {
+        fontSize: "32px",
+        color: "#00ffff",
+        fontFamily: "monospace",
+        fontStyle: "bold",
+      })
+      .setOrigin(0.5, 0);
+
+    this.add
+      .text(W / 2, 8, "SCORE", {
+        fontSize: "11px",
+        color: "#666",
+        fontFamily: "monospace",
+      })
+      .setOrigin(0.5, 0);
+  }
+
+  private setupInput() {
+    this.cursors = this.input.keyboard!.createCursorKeys();
+    this.wasd = {
+      up: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.W),
+      down: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.S),
+      left: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.A),
+      right: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.D),
+    };
+    this.spaceKey = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
+
+    // Focus canvas on click so keyboard input works reliably
+    this.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
+      if (pointer.leftButtonDown()) {
+        this.shoot();
+      }
+      // Focus canvas on click so keyboard input works (required in some browsers)
+      this.scale.canvas?.setAttribute("tabindex", "0");
+      this.scale.canvas?.focus();
+    });
+  }
+
+  private getWalkAnimForDirection(vx: number, vy: number): string {
+    // Prefer vertical if both pressed; otherwise dominant axis
+    if (Math.abs(vy) >= Math.abs(vx)) {
+      return vy < 0 ? "player-walk-up" : "player-walk-down";
+    }
+    return vx < 0 ? "player-walk-left" : "player-walk-right";
+  }
+
+  private getIdleAnimForDirection(vx: number, vy: number): string {
+    // Use same logic as walk to pick matching idle pose
+    if (Math.abs(vy) >= Math.abs(vx)) {
+      return vy < 0 ? "player-idle-up" : "player-idle-down";
+    }
+    return vx < 0 ? "player-idle-left" : "player-idle-right";
+  }
+
+  private shoot() {
+    if (this.anims.exists("player-attack")) {
+      this.player.anims.play("player-attack", false);
+    }
+
+    const pointer = this.input.activePointer;
+    const angle = Phaser.Math.Angle.Between(
+      this.player.x,
+      this.player.y,
+      pointer.worldX,
+      pointer.worldY
+    );
+
+    const projectile = this.physics.add.image(
+      this.player.x,
+      this.player.y,
+      "projectile"
+    );
+    projectile.setVelocity(
+      Math.cos(angle) * PROJECTILE_SPEED,
+      Math.sin(angle) * PROJECTILE_SPEED
+    );
+    this.projectiles.add(projectile);
+  }
+
+  private spawnEnemy() {
+    // Spawn at random edge
+    const side = Phaser.Math.Between(0, 3);
+    let x: number;
+    let y: number;
+    if (side === 0) {
+      x = 0;
+      y = Phaser.Math.Between(0, H);
+    } else if (side === 1) {
+      x = W;
+      y = Phaser.Math.Between(0, H);
+    } else if (side === 2) {
+      x = Phaser.Math.Between(0, W);
+      y = 0;
+    } else {
+      x = Phaser.Math.Between(0, W);
+      y = H;
+    }
+
+    const enemy = this.physics.add.image(x, y, "enemy", 0);
+    enemy.setDisplaySize(40, 34);
+    this.enemies.add(enemy);
+  }
+
+  private startEnemySpawn() {
+    this.time.addEvent({
+      delay: ENEMY_SPAWN_INTERVAL,
+      callback: () => this.spawnEnemy(),
+      loop: true,
+    });
+  }
+
+  private hitEnemy(
+    projectile:
+      | Phaser.Types.Physics.Arcade.GameObjectWithBody
+      | Phaser.Physics.Arcade.Body
+      | Phaser.Physics.Arcade.StaticBody
+      | Phaser.Tilemaps.Tile,
+    enemy:
+      | Phaser.Types.Physics.Arcade.GameObjectWithBody
+      | Phaser.Physics.Arcade.Body
+      | Phaser.Physics.Arcade.StaticBody
+      | Phaser.Tilemaps.Tile
+  ) {
+    const proj =
+      "gameObject" in projectile ? projectile.gameObject : projectile;
+    const e = "gameObject" in enemy ? enemy.gameObject : enemy;
+    proj.destroy();
+    e.destroy();
+    this.score += 10;
+    this.scoreText.setText(String(this.score));
+  }
+
+  update() {
+    // Movement (WASD + Arrow keys)
+    let vx = 0;
+    let vy = 0;
+    if (this.cursors.left.isDown || this.wasd.left.isDown) vx -= 1;
+    if (this.cursors.right.isDown || this.wasd.right.isDown) vx += 1;
+    if (this.cursors.up.isDown || this.wasd.up.isDown) vy -= 1;
+    if (this.cursors.down.isDown || this.wasd.down.isDown) vy += 1;
+
+    if (vx !== 0 || vy !== 0) {
+      const len = Math.sqrt(vx * vx + vy * vy) || 1;
+      this.player.setVelocity(
+        (vx / len) * PLAYER_SPEED,
+        (vy / len) * PLAYER_SPEED
+      );
+      this.lastFacingDirection = { vx, vy };
+      this.player.setFlipX(false); // Walk animations have direction baked in
+      const targetAnim = this.getWalkAnimForDirection(vx, vy);
+      if (this.player.anims.currentAnim?.key !== targetAnim) {
+        this.player.anims.play(targetAnim, true);
+      }
+    } else {
+      this.player.setVelocity(0, 0);
+      this.player.setFlipX(false); // Idle uses directional frames, no flip
+      const targetAnim = this.getIdleAnimForDirection(
+        this.lastFacingDirection.vx,
+        this.lastFacingDirection.vy
+      );
+      if (this.player.anims.currentAnim?.key !== targetAnim) {
+        this.player.anims.play(targetAnim, true);
+      }
+    }
+
+    // Shoot on SPACE
+    if (Phaser.Input.Keyboard.JustDown(this.spaceKey)) {
+      this.shoot();
+    }
+
+    // Enemies move toward player
+    this.enemies.getChildren().forEach((child) => {
+      if (!(child instanceof Phaser.Physics.Arcade.Image)) return;
+      const enemy = child;
+      if (!enemy.active) return;
+      const angleToPlayer = Phaser.Math.Angle.Between(
+        enemy.x,
+        enemy.y,
+        this.player.x,
+        this.player.y
+      );
+      enemy.setVelocity(
+        Math.cos(angleToPlayer) * ENEMY_SPEED,
+        Math.sin(angleToPlayer) * ENEMY_SPEED
+      );
+    });
+
+    // Remove projectiles that go off-screen
+    this.projectiles.getChildren().forEach((child) => {
+      if (!(child instanceof Phaser.Physics.Arcade.Image)) return;
+      const proj = child;
+      if (
+        proj.x < -20 ||
+        proj.x > W + 20 ||
+        proj.y < -20 ||
+        proj.y > H + 20
+      ) {
+        proj.destroy();
+      }
+    });
+  }
+}

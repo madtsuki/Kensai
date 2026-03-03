@@ -1,0 +1,28 @@
+---
+description: TypeScript coding standards - no any, no type assertions
+globs: "**/*.{ts,tsx}"
+alwaysApply: true
+---
+
+# TypeScript Standards
+
+Do **not** use in this codebase:
+
+1. **`any`** – Use `unknown` or proper types instead
+2. **`as` type assertions** – Use type guards, generics, or proper typing instead
+
+## Alternatives
+
+```typescript
+// ❌ BAD
+const x = value as string;
+const keys = addKeys("W,A,S,D") as { up: Key; down: Key };
+
+// ✅ GOOD - use type guards
+if (value instanceof Phaser.Physics.Arcade.Image) {
+  value.setVelocity(0, 0);
+}
+
+// ✅ GOOD - use arrow wrapper for callbacks
+this.physics.add.overlap(a, b, (obj1, obj2) => this.handler(obj1, obj2));
+```
