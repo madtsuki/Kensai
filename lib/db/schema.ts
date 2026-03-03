@@ -1,4 +1,13 @@
-import { boolean, index, integer, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import {
+  boolean,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+} from "drizzle-orm/pg-core";
 
 export const sessions = pgTable("sessions", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -14,9 +23,10 @@ export const scores = pgTable(
     userId: text("user_id").notNull(),
     score: integer("score").notNull(),
     sessionId: uuid("session_id").references(() => sessions.id),
+    stats: jsonb("stats").$type<Record<string, number>>(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index("scores_score_idx").on(table.score).desc()]
+  (table) => [index("scores_score_idx").on(table.score.desc())]
 );
 
 export type Session = typeof sessions.$inferSelect;

@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { SignedIn, SignedOut, SignInButton, UserButton } from "@clerk/nextjs";
 
 const GAME_WIDTH = 480;
 const GAME_HEIGHT = 680;
@@ -40,6 +41,38 @@ export default function GamePage() {
         background: "#0a0a0f",
       }}
     >
+      <div
+        style={{
+          position: "absolute",
+          top: "1rem",
+          right: "1rem",
+          display: "flex",
+          alignItems: "center",
+          gap: "0.5rem",
+        }}
+      >
+        <SignedOut>
+          <SignInButton mode="modal" forceRedirectUrl="/game">
+            <button
+              style={{
+                padding: "0.5rem 1rem",
+                background: "#39ff14",
+                color: "#0a0a0f",
+                border: "none",
+                borderRadius: "4px",
+                cursor: "pointer",
+                fontFamily: "monospace",
+                fontWeight: "bold",
+              }}
+            >
+              Sign in to save scores
+            </button>
+          </SignInButton>
+        </SignedOut>
+        <SignedIn>
+          <UserButton afterSignOutUrl="/game" />
+        </SignedIn>
+      </div>
       <h1
         style={{
           fontSize: "1.5rem",

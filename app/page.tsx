@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { SignedIn, SignedOut, SignInButton, UserButton } from "@clerk/nextjs";
 
 export default function Home() {
   return (
@@ -13,6 +16,37 @@ export default function Home() {
         background: "linear-gradient(180deg, #0a0a0f 0%, #1a0a2e 100%)",
       }}
     >
+      <div
+        style={{
+          position: "absolute",
+          top: "1rem",
+          right: "1rem",
+          display: "flex",
+          alignItems: "center",
+        }}
+      >
+        <SignedOut>
+          <SignInButton mode="modal" forceRedirectUrl="/game">
+            <button
+              style={{
+                padding: "0.5rem 1rem",
+                background: "#39ff14",
+                color: "#0a0a0f",
+                border: "none",
+                borderRadius: "4px",
+                cursor: "pointer",
+                fontFamily: "monospace",
+                fontWeight: "bold",
+              }}
+            >
+              Sign in
+            </button>
+          </SignInButton>
+        </SignedOut>
+        <SignedIn>
+          <UserButton afterSignOutUrl="/" />
+        </SignedIn>
+      </div>
       <h1
         style={{
           fontSize: "3rem",

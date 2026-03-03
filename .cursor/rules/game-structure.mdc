@@ -1,0 +1,14 @@
+---
+description: Game code organization and structure
+globs: "game/**/*.ts"
+alwaysApply: false
+---
+
+# Game Code Structure
+
+- Phaser game logic: `game/`
+- Scenes: `game/scenes/`
+- Config/constants: `game/config/`
+- Global state: `game/state/GameState.ts`
+- API calls: `game/services/ApiService.ts`
+- UI components: `game/ui/`

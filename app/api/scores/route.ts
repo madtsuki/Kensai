@@ -10,6 +10,7 @@ import { and, eq, sql } from "drizzle-orm";
 interface ScoreSubmission {
   sessionId: string;
   score: number;
+  stats?: Record<string, number>;
 }
 
 function isScoreSubmission(body: unknown): body is ScoreSubmission {
@@ -19,6 +20,16 @@ function isScoreSubmission(body: unknown): body is ScoreSubmission {
     typeof (body as Record<string, unknown>).sessionId === "string" &&
     typeof (body as Record<string, unknown>).score === "number"
   );
+}
+
+function isRecordOfNumbers(
+  value: unknown
+): value is Record<string, number> {
+  if (typeof value !== "object" || value === null) return false;
+  for (const v of Object.values(value)) {
+    if (typeof v !== "number") return false;
+  }
+  return true;
 }
 
 export async function POST(request: Request) {
@@ -42,7 +53,10 @@ export async function POST(request: Request) {
     );
   }
 
-  const { sessionId, score } = body;
+  const { sessionId, score, stats } = body;
+
+  const statsToStore =
+    stats !== undefined && isRecordOfNumbers(stats) ? stats : undefined;
 
   if (!Number.isInteger(score) || score < 0) {
     return Response.json(
@@ -93,7 +107,12 @@ export async function POST(request: Request) {
 
   // Persist score and mark session as used in a transaction
   await db.transaction(async (tx) => {
-    await tx.insert(scores).values({ userId, score, sessionId });
+    await tx.insert(scores).values({
+      userId,
+      score,
+      sessionId,
+      ...(statsToStore !== undefined && { stats: statsToStore }),
+    });
     await tx
       .update(sessions)
       .set({ used: true })
