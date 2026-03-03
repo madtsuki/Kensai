@@ -1,6 +1,8 @@
 import Phaser from "phaser";
 import { BootScene } from "./scenes/BootScene";
+import { MenuScene } from "./scenes/MenuScene";
 import { MainScene } from "./scenes/MainScene";
+import { GameOverScene } from "./scenes/GameOverScene";
 
 export default function StartGame(containerId: string): Phaser.Game {
   const config: Phaser.Types.Core.GameConfig = {
@@ -27,6 +29,7 @@ export default function StartGame(containerId: string): Phaser.Game {
           Phaser.Input.Keyboard.KeyCodes.S,
           Phaser.Input.Keyboard.KeyCodes.D,
           Phaser.Input.Keyboard.KeyCodes.SPACE,
+          Phaser.Input.Keyboard.KeyCodes.ESC,
           Phaser.Input.Keyboard.KeyCodes.UP,
           Phaser.Input.Keyboard.KeyCodes.DOWN,
           Phaser.Input.Keyboard.KeyCodes.LEFT,
@@ -34,7 +37,7 @@ export default function StartGame(containerId: string): Phaser.Game {
         ],
       },
     },
-    scene: [BootScene, MainScene],
+    scene: [BootScene, MenuScene, MainScene, GameOverScene],
   };
 
   return new Phaser.Game(config);

@@ -2,6 +2,8 @@ type EventCallback = (...args: unknown[]) => void;
 
 interface EventMap {
   "current-scene-ready": [scene: Phaser.Scene];
+  "game-state-changed": [];
+  "game-over": [score: number, rank: number | null];
 }
 
 class EventBusClass {

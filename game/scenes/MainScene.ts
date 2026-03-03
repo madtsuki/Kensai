@@ -1,13 +1,15 @@
 import Phaser from "phaser";
 import { EventBus } from "../EventBus";
-
-const W = 480;
-const H = 680;
-const TILE_SIZE = 16;
-const PLAYER_SPEED = 200;
-const PROJECTILE_SPEED = 400;
-const ENEMY_SPEED = 80;
-const ENEMY_SPAWN_INTERVAL = 2000;
+import { GameState } from "../state/GameState";
+import { ApiService } from "../services/ApiService";
+import { HUD } from "../ui/HUD";
+import { POINTS_PER_KILL } from "../config/scoring";
+import {
+  PLAYER_SPEED,
+  PROJECTILE_SPEED,
+  ENEMY_SPEED,
+} from "../config/gameplay";
+import { ENEMY_SPAWN_INTERVAL as SPAWN_INTERVAL } from "../config/spawn";
 
 export class MainScene extends Phaser.Scene {
   private map!: Phaser.Tilemaps.Tilemap;
@@ -15,18 +17,35 @@ export class MainScene extends Phaser.Scene {
   private projectiles!: Phaser.Physics.Arcade.Group;
   private enemies!: Phaser.Physics.Arcade.Group;
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
-  private wasd!: { up: Phaser.Input.Keyboard.Key; down: Phaser.Input.Keyboard.Key; left: Phaser.Input.Keyboard.Key; right: Phaser.Input.Keyboard.Key };
+  private wasd!: {
+    up: Phaser.Input.Keyboard.Key;
+    down: Phaser.Input.Keyboard.Key;
+    left: Phaser.Input.Keyboard.Key;
+    right: Phaser.Input.Keyboard.Key;
+  };
   private spaceKey!: Phaser.Input.Keyboard.Key;
-  private score = 0;
-  private scoreText!: Phaser.GameObjects.Text;
+  private escapeKey!: Phaser.Input.Keyboard.Key;
+  private hud!: HUD;
   private lastFacingDirection: { vx: number; vy: number } = { vx: 0, vy: 1 };
+  private gameOverTriggered = false;
 
   constructor() {
     super({ key: "MainScene" });
   }
 
-  create() {
+  async create() {
     this.cameras.main.setBackgroundColor("#0a0a0f");
+
+    // Set up input immediately so update() can use keys before any async work completes
+    this.setupInput();
+
+    GameState.reset();
+    if (GameState.get().getSessionId() === null) {
+      const session = await ApiService.createSession();
+      if (session !== null) {
+        GameState.get().setSession(session.sessionId);
+      }
+    }
 
     // Load tilemap
     this.map = this.make.tilemap({ key: "map" });
@@ -39,7 +58,7 @@ export class MainScene extends Phaser.Scene {
       groundLayer.setScrollFactor(1);
     }
 
-    // World bounds from fixed map: 48x32 tiles = 768x512 px
+    // World bounds from fixed map
     const mapWidthPx = this.map.widthInPixels;
     const mapHeightPx = this.map.heightInPixels;
     this.physics.world.setBounds(0, 0, mapWidthPx, mapHeightPx);
@@ -79,32 +98,12 @@ export class MainScene extends Phaser.Scene {
       this
     );
 
-    this.buildHUD();
-    this.setupInput();
+    this.hud = new HUD(this, GameState.get());
+    this.hud.create();
+
     this.startEnemySpawn();
 
     EventBus.emit("current-scene-ready", this);
-  }
-
-  private buildHUD() {
-    this.scoreText = this.add
-      .text(W / 2, 30, "0", {
-        fontSize: "32px",
-        color: "#00ffff",
-        fontFamily: "monospace",
-        fontStyle: "bold",
-      })
-      .setOrigin(0.5, 0)
-      .setScrollFactor(0);
-
-    this.add
-      .text(W / 2, 8, "SCORE", {
-        fontSize: "11px",
-        color: "#666",
-        fontFamily: "monospace",
-      })
-      .setOrigin(0.5, 0)
-      .setScrollFactor(0);
   }
 
   private setupInput() {
@@ -115,21 +114,24 @@ export class MainScene extends Phaser.Scene {
       left: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.A),
       right: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.D),
     };
-    this.spaceKey = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
+    this.spaceKey = this.input.keyboard!.addKey(
+      Phaser.Input.Keyboard.KeyCodes.SPACE
+    );
+    this.escapeKey = this.input.keyboard!.addKey(
+      Phaser.Input.Keyboard.KeyCodes.ESC
+    );
 
     // Focus canvas on click so keyboard input works reliably
     this.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
       if (pointer.leftButtonDown()) {
         this.shoot();
       }
-      // Focus canvas on click so keyboard input works (required in some browsers)
       this.scale.canvas?.setAttribute("tabindex", "0");
       this.scale.canvas?.focus();
     });
   }
 
   private getWalkAnimForDirection(vx: number, vy: number): string {
-    // Prefer vertical if both pressed; otherwise dominant axis
     if (Math.abs(vy) >= Math.abs(vx)) {
       return vy < 0 ? "player-walk-up" : "player-walk-down";
     }
@@ -137,7 +139,6 @@ export class MainScene extends Phaser.Scene {
   }
 
   private getIdleAnimForDirection(vx: number, vy: number): string {
-    // Use same logic as walk to pick matching idle pose
     if (Math.abs(vy) >= Math.abs(vx)) {
       return vy < 0 ? "player-idle-up" : "player-idle-down";
     }
@@ -149,7 +150,6 @@ export class MainScene extends Phaser.Scene {
       this.player.anims.play("player-attack", false);
     }
 
-    // Update pointer world coords for correct aim (required when using Scale.FIT / camera)
     const pointer = this.input.activePointer;
     pointer.updateWorldPoint(this.cameras.main);
 
@@ -161,7 +161,6 @@ export class MainScene extends Phaser.Scene {
       targetX = pointer.worldX;
       targetY = pointer.worldY;
     } else {
-      // Fallback when pointer is off-canvas (e.g. SPACE key): shoot in last facing direction
       const { vx, vy } = this.lastFacingDirection;
       const len = Math.sqrt(vx * vx + vy * vy) || 1;
       targetX = this.player.x + (vx / len) * 100;
@@ -178,7 +177,6 @@ export class MainScene extends Phaser.Scene {
     const vx = Math.cos(angle) * PROJECTILE_SPEED;
     const vy = Math.sin(angle) * PROJECTILE_SPEED;
 
-    // Spawn slightly ahead of player so we don't overlap (avoids physics quirks)
     const spawnOffset = 20;
     const spawnX = this.player.x + Math.cos(angle) * spawnOffset;
     const spawnY = this.player.y + Math.sin(angle) * spawnOffset;
@@ -186,27 +184,34 @@ export class MainScene extends Phaser.Scene {
     const projectile = this.physics.add.image(spawnX, spawnY, "projectile");
     projectile.body.setAllowGravity(false);
     this.projectiles.add(projectile);
-    // Set velocity AFTER adding to group - the group applies default body values on add
     projectile.body.setVelocity(vx, vy);
   }
 
   private spawnEnemy() {
-    const bounds = this.physics.world.bounds;
-    const side = Phaser.Math.Between(0, 3);
     let x: number;
     let y: number;
-    if (side === 0) {
-      x = bounds.left;
-      y = Phaser.Math.Between(bounds.top, bounds.bottom);
-    } else if (side === 1) {
-      x = bounds.right;
-      y = Phaser.Math.Between(bounds.top, bounds.bottom);
-    } else if (side === 2) {
-      x = Phaser.Math.Between(bounds.left, bounds.right);
-      y = bounds.top;
+
+    const spawnLayer = this.map.getObjectLayer("SpawnPoints");
+    if (spawnLayer && spawnLayer.objects.length > 0) {
+      const point = Phaser.Utils.Array.GetRandom(spawnLayer.objects);
+      x = point.x;
+      y = point.y;
     } else {
-      x = Phaser.Math.Between(bounds.left, bounds.right);
-      y = bounds.bottom;
+      const bounds = this.physics.world.bounds;
+      const side = Phaser.Math.Between(0, 3);
+      if (side === 0) {
+        x = bounds.left;
+        y = Phaser.Math.Between(bounds.top, bounds.bottom);
+      } else if (side === 1) {
+        x = bounds.right;
+        y = Phaser.Math.Between(bounds.top, bounds.bottom);
+      } else if (side === 2) {
+        x = Phaser.Math.Between(bounds.left, bounds.right);
+        y = bounds.top;
+      } else {
+        x = Phaser.Math.Between(bounds.left, bounds.right);
+        y = bounds.bottom;
+      }
     }
 
     const enemy = this.physics.add.image(x, y, "enemy", 0);
@@ -216,10 +221,34 @@ export class MainScene extends Phaser.Scene {
 
   private startEnemySpawn() {
     this.time.addEvent({
-      delay: ENEMY_SPAWN_INTERVAL,
+      delay: SPAWN_INTERVAL,
       callback: () => this.spawnEnemy(),
       loop: true,
     });
+  }
+
+  private async handleGameOver() {
+    if (this.gameOverTriggered) return;
+    this.gameOverTriggered = true;
+
+    const gameState = GameState.get();
+    const sessionId = gameState.getSessionId();
+    let rank: number | null = null;
+
+    if (sessionId !== null) {
+      const payload = gameState.toApiPayload();
+      const result = await ApiService.submitScore({
+        sessionId: payload.sessionId,
+        score: payload.score,
+        stats: payload.stats,
+      });
+      if (result !== null) {
+        rank = result.rank;
+      }
+    }
+
+    EventBus.emit("game-over", gameState.getScore(), rank);
+    this.scene.start("GameOverScene", { score: gameState.getScore(), rank });
   }
 
   private hitEnemy(
@@ -239,11 +268,17 @@ export class MainScene extends Phaser.Scene {
     const e = "gameObject" in enemy ? enemy.gameObject : enemy;
     proj.destroy();
     e.destroy();
-    this.score += 10;
-    this.scoreText.setText(String(this.score));
+    GameState.get().addScore(POINTS_PER_KILL);
+    GameState.get().incrementStat("kills", 1);
   }
 
   update() {
+    // Game over on ESC
+    if (Phaser.Input.Keyboard.JustDown(this.escapeKey)) {
+      this.handleGameOver();
+      return;
+    }
+
     // Movement (WASD + Arrow keys)
     let vx = 0;
     let vy = 0;
@@ -259,14 +294,14 @@ export class MainScene extends Phaser.Scene {
         (vy / len) * PLAYER_SPEED
       );
       this.lastFacingDirection = { vx, vy };
-      this.player.setFlipX(false); // Walk animations have direction baked in
+      this.player.setFlipX(false);
       const targetAnim = this.getWalkAnimForDirection(vx, vy);
       if (this.player.anims.currentAnim?.key !== targetAnim) {
         this.player.anims.play(targetAnim, true);
       }
     } else {
       this.player.setVelocity(0, 0);
-      this.player.setFlipX(false); // Idle uses directional frames, no flip
+      this.player.setFlipX(false);
       const targetAnim = this.getIdleAnimForDirection(
         this.lastFacingDirection.vx,
         this.lastFacingDirection.vy
@@ -276,7 +311,6 @@ export class MainScene extends Phaser.Scene {
       }
     }
 
-    // Shoot on SPACE
     if (Phaser.Input.Keyboard.JustDown(this.spaceKey)) {
       this.shoot();
     }

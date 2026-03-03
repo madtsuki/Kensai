@@ -43,6 +43,6 @@ export class BootScene extends Phaser.Scene {
     const characterLoader = new CharacterLoader(this, characterConfig);
     characterLoader.createAnimations("player");
 
-    this.scene.start("MainScene");
+    this.scene.start("MenuScene");
   }
 }
