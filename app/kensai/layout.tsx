@@ -1,0 +1,52 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { auth } from "@clerk/nextjs/server";
+import { UserButton } from "@clerk/nextjs";
+import { Gamepad2, User, BarChart3 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+
+export default async function KensaiLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const { userId } = await auth();
+  if (!userId) {
+    redirect("/sign-in");
+  }
+
+  const navItems = [
+    { href: "/kensai/game", label: "Game", icon: Gamepad2 },
+    { href: "/kensai/profile", label: "Profile", icon: User },
+    { href: "/kensai/stats", label: "Stats", icon: BarChart3 },
+  ];
+
+  return (
+    <div className="min-h-screen flex">
+      <aside className="w-56 border-r border-border flex flex-col">
+        <div className="p-4 border-b border-border flex items-center justify-between">
+          <Link href="/kensai" className="font-bold text-lg">
+            Kensai
+          </Link>
+          <UserButton afterSignOutUrl="/" />
+        </div>
+        <nav className="flex-1 p-4 space-y-1">
+          {navItems.map((item) => (
+            <Button
+              key={item.href}
+              variant="ghost"
+              className="w-full justify-start"
+              asChild
+            >
+              <Link href={item.href} className="flex items-center gap-2">
+                <item.icon className="size-4" />
+                {item.label}
+              </Link>
+            </Button>
+          ))}
+        </nav>
+      </aside>
+      <main className="flex-1 overflow-auto">{children}</main>
+    </div>
+  );
+}

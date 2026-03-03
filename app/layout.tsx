@@ -3,8 +3,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Rando",
-  description: "A hack-and-slash game with social features, built with Phaser.js and Next.js",
+  title: "Kensai",
+  description: "Hack-and-slash action. Compete on the leaderboard. Master the arena.",
 };
 
 export default function RootLayout({
