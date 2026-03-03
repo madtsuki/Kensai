@@ -1,17 +1,11 @@
-import { sql } from "@/lib/db";
+import { db } from "@/lib/db";
+import { sql } from "drizzle-orm";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    if (!sql) {
-      return Response.json(
-        { ok: true, db: "not configured" },
-        { status: 200 }
-      );
-    }
-
-    await sql`SELECT 1`;
+    await db.execute(sql`SELECT 1`);
     return Response.json({ ok: true, db: "connected" }, { status: 200 });
   } catch (error) {
     console.error("Health check failed:", error);
