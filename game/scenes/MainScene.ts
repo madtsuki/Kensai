@@ -120,24 +120,45 @@ export class MainScene extends Phaser.Scene {
       this.player.anims.play("player-attack", false);
     }
 
+    // Update pointer world coords for correct aim (required when using Scale.FIT / camera)
     const pointer = this.input.activePointer;
+    pointer.updateWorldPoint(this.cameras.main);
+
+    let targetX: number;
+    let targetY: number;
+    const pointerValid =
+      Number.isFinite(pointer.worldX) && Number.isFinite(pointer.worldY);
+    if (pointerValid) {
+      targetX = pointer.worldX;
+      targetY = pointer.worldY;
+    } else {
+      // Fallback when pointer is off-canvas (e.g. SPACE key): shoot in last facing direction
+      const { vx, vy } = this.lastFacingDirection;
+      const len = Math.sqrt(vx * vx + vy * vy) || 1;
+      targetX = this.player.x + (vx / len) * 100;
+      targetY = this.player.y + (vy / len) * 100;
+    }
+
     const angle = Phaser.Math.Angle.Between(
       this.player.x,
       this.player.y,
-      pointer.worldX,
-      pointer.worldY
+      targetX,
+      targetY
     );
 
-    const projectile = this.physics.add.image(
-      this.player.x,
-      this.player.y,
-      "projectile"
-    );
-    projectile.setVelocity(
-      Math.cos(angle) * PROJECTILE_SPEED,
-      Math.sin(angle) * PROJECTILE_SPEED
-    );
+    const vx = Math.cos(angle) * PROJECTILE_SPEED;
+    const vy = Math.sin(angle) * PROJECTILE_SPEED;
+
+    // Spawn slightly ahead of player so we don't overlap (avoids physics quirks)
+    const spawnOffset = 20;
+    const spawnX = this.player.x + Math.cos(angle) * spawnOffset;
+    const spawnY = this.player.y + Math.sin(angle) * spawnOffset;
+
+    const projectile = this.physics.add.image(spawnX, spawnY, "projectile");
+    projectile.body.setAllowGravity(false);
     this.projectiles.add(projectile);
+    // Set velocity AFTER adding to group - the group applies default body values on add
+    projectile.body.setVelocity(vx, vy);
   }
 
   private spawnEnemy() {
