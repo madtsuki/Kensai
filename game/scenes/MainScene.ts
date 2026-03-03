@@ -3,12 +3,14 @@ import { EventBus } from "../EventBus";
 
 const W = 480;
 const H = 680;
+const TILE_SIZE = 16;
 const PLAYER_SPEED = 200;
 const PROJECTILE_SPEED = 400;
 const ENEMY_SPEED = 80;
 const ENEMY_SPAWN_INTERVAL = 2000;
 
 export class MainScene extends Phaser.Scene {
+  private map!: Phaser.Tilemaps.Tilemap;
   private player!: Phaser.Physics.Arcade.Sprite;
   private projectiles!: Phaser.Physics.Arcade.Group;
   private enemies!: Phaser.Physics.Arcade.Group;
@@ -26,8 +28,33 @@ export class MainScene extends Phaser.Scene {
   create() {
     this.cameras.main.setBackgroundColor("#0a0a0f");
 
-    // Player (Boy character with animations)
-    this.player = this.physics.add.sprite(W / 2, H / 2, "player-idle", 0);
+    // Load tilemap
+    this.map = this.make.tilemap({ key: "map" });
+    const tileset = this.map.addTilesetImage("TilesetField", "TilesetField");
+    if (!tileset) {
+      throw new Error("Failed to add TilesetField tileset");
+    }
+    const groundLayer = this.map.createLayer("Tile Layer 1", tileset, 0, 0);
+    if (groundLayer) {
+      groundLayer.setScrollFactor(1);
+    }
+
+    // World bounds from fixed map: 48x32 tiles = 768x512 px
+    const mapWidthPx = this.map.widthInPixels;
+    const mapHeightPx = this.map.heightInPixels;
+    this.physics.world.setBounds(0, 0, mapWidthPx, mapHeightPx);
+
+    // Player (Boy character with animations) - spawn at center of map
+    this.player = this.physics.add.sprite(
+      mapWidthPx / 2,
+      mapHeightPx / 2,
+      "player-idle",
+      0
+    );
+
+    // Camera follows player with bounds
+    this.cameras.main.setBounds(0, 0, mapWidthPx, mapHeightPx);
+    this.cameras.main.startFollow(this.player, true, 0.08, 0.08);
     this.player.setDisplaySize(32, 32);
     this.player.setCollideWorldBounds(true);
 
@@ -67,7 +94,8 @@ export class MainScene extends Phaser.Scene {
         fontFamily: "monospace",
         fontStyle: "bold",
       })
-      .setOrigin(0.5, 0);
+      .setOrigin(0.5, 0)
+      .setScrollFactor(0);
 
     this.add
       .text(W / 2, 8, "SCORE", {
@@ -75,7 +103,8 @@ export class MainScene extends Phaser.Scene {
         color: "#666",
         fontFamily: "monospace",
       })
-      .setOrigin(0.5, 0);
+      .setOrigin(0.5, 0)
+      .setScrollFactor(0);
   }
 
   private setupInput() {
@@ -162,22 +191,22 @@ export class MainScene extends Phaser.Scene {
   }
 
   private spawnEnemy() {
-    // Spawn at random edge
+    const bounds = this.physics.world.bounds;
     const side = Phaser.Math.Between(0, 3);
     let x: number;
     let y: number;
     if (side === 0) {
-      x = 0;
-      y = Phaser.Math.Between(0, H);
+      x = bounds.left;
+      y = Phaser.Math.Between(bounds.top, bounds.bottom);
     } else if (side === 1) {
-      x = W;
-      y = Phaser.Math.Between(0, H);
+      x = bounds.right;
+      y = Phaser.Math.Between(bounds.top, bounds.bottom);
     } else if (side === 2) {
-      x = Phaser.Math.Between(0, W);
-      y = 0;
+      x = Phaser.Math.Between(bounds.left, bounds.right);
+      y = bounds.top;
     } else {
-      x = Phaser.Math.Between(0, W);
-      y = H;
+      x = Phaser.Math.Between(bounds.left, bounds.right);
+      y = bounds.bottom;
     }
 
     const enemy = this.physics.add.image(x, y, "enemy", 0);
@@ -270,14 +299,15 @@ export class MainScene extends Phaser.Scene {
     });
 
     // Remove projectiles that go off-screen
+    const bounds = this.physics.world.bounds;
     this.projectiles.getChildren().forEach((child) => {
       if (!(child instanceof Phaser.Physics.Arcade.Image)) return;
       const proj = child;
       if (
-        proj.x < -20 ||
-        proj.x > W + 20 ||
-        proj.y < -20 ||
-        proj.y > H + 20
+        proj.x < bounds.left - 20 ||
+        proj.x > bounds.right + 20 ||
+        proj.y < bounds.top - 20 ||
+        proj.y > bounds.bottom + 20
       ) {
         proj.destroy();
       }

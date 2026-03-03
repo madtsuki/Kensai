@@ -31,6 +31,10 @@ export class BootScene extends Phaser.Scene {
       frameWidth: 62,
       frameHeight: 52,
     });
+
+    // Tilemap: test map (Phaser requires fixed-size maps, not infinite)
+    this.load.tilemapTiledJSON("map", "/assets/maps/test.json");
+    this.load.image("TilesetField", "/assets/tilesets/TilesetField.png");
   }
 
   create() {
