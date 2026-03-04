@@ -5,8 +5,8 @@
 export interface CharacterConfig {
   /** Unique ID (e.g. "Boy", "NinjaRed") */
   id: string;
-  /** Asset filename prefix in public/assets/game/ (e.g. "boy" -> boy-idle.png) */
-  assetPrefix: string;
+  /** Asset path under /assets/actor/ (e.g. "characters/boy" -> .../characters/boy/animations/Idle.png) */
+  assetPath: string;
 }
 
 /**

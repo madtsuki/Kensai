@@ -2,7 +2,7 @@ import Phaser from "phaser";
 import type { CharacterConfig } from "./config/CharacterConfig";
 import { NINJA_ADVENTURE_FRAME_LAYOUT } from "./config/CharacterConfig";
 
-const ASSETS_BASE = "/assets/game";
+const ASSETS_ACTOR_BASE = "/assets/actor";
 
 /**
  * Loads and registers character animations from the Ninja Adventure pack.
@@ -19,16 +19,16 @@ export class CharacterLoader {
    * Textures are registered with outputPrefix so MainScene can use "player-idle", etc.
    */
   preload(outputPrefix: string = "player"): void {
-    const prefix = this.config.assetPrefix;
-    this.scene.load.spritesheet(`${outputPrefix}-idle`, `${ASSETS_BASE}/${prefix}-idle.png`, {
+    const base = `${ASSETS_ACTOR_BASE}/${this.config.assetPath}/animations`;
+    this.scene.load.spritesheet(`${outputPrefix}-idle`, `${base}/Idle.png`, {
       frameWidth: 16,
       frameHeight: 16,
     });
-    this.scene.load.spritesheet(`${outputPrefix}-walk`, `${ASSETS_BASE}/${prefix}-walk.png`, {
+    this.scene.load.spritesheet(`${outputPrefix}-walk`, `${base}/Walk.png`, {
       frameWidth: 16,
       frameHeight: 16,
     });
-    this.scene.load.spritesheet(`${outputPrefix}-attack`, `${ASSETS_BASE}/${prefix}-attack.png`, {
+    this.scene.load.spritesheet(`${outputPrefix}-attack`, `${base}/Attack.png`, {
       frameWidth: 16,
       frameHeight: 16,
     });

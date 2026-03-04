@@ -215,7 +215,7 @@ export class MainScene extends Phaser.Scene {
     }
 
     const enemy = this.physics.add.image(x, y, "enemy", 0);
-    enemy.setDisplaySize(40, 34);
+    enemy.setDisplaySize(32, 32);
     this.enemies.add(enemy);
   }
 

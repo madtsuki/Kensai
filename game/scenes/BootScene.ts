@@ -26,10 +26,10 @@ export class BootScene extends Phaser.Scene {
     projGfx.generateTexture("projectile", projR * 2, projR * 2);
     projGfx.destroy();
 
-    // GiantSlime enemy: 310x52 sprite sheet, 5 frames of 62x52
-    this.load.spritesheet("enemy", "/assets/game/giantslime.png", {
-      frameWidth: 62,
-      frameHeight: 52,
+    // Skull enemy: 64x64 sprite sheet, 4x4 grid of 16x16 frames
+    this.load.spritesheet("enemy", "/assets/actor/monsters/skull/SpriteSheet.png", {
+      frameWidth: 16,
+      frameHeight: 16,
     });
 
     // Tilemap: test map (Phaser requires fixed-size maps, not infinite)

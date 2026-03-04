@@ -2,19 +2,18 @@ import type { CharacterConfig } from "./CharacterConfig";
 
 /**
  * Registry of available characters. Add entries for characters whose assets
- * have been copied to public/assets/game/{assetPrefix}-idle.png, etc.
+ * live under public/assets/actor/{assetPath}/animations/ (Idle.png, Walk.png, Attack.png).
  *
- * To add a character: copy Idle.png, Walk.png, Attack.png from
- * assets/Actor/Characters/{Name}/SeparateAnim/ to public/assets/game/
- * and rename to {assetPrefix}-idle.png, {assetPrefix}-walk.png, {assetPrefix}-attack.png
+ * To add a character: copy the character folder to public/assets/actor/characters/{name}/
+ * with the same structure (animations/Idle.png, Walk.png, Attack.png).
  */
 export const CHARACTER_REGISTRY: Record<string, CharacterConfig> = {
-  Boy: { id: "Boy", assetPrefix: "boy" },
-  NinjaRed: { id: "NinjaRed", assetPrefix: "ninja-red" },
-  NinjaBlue: { id: "NinjaBlue", assetPrefix: "ninja-blue" },
-  Cavegirl: { id: "Cavegirl", assetPrefix: "cavegirl" },
-  EggBoy: { id: "EggBoy", assetPrefix: "egg-boy" },
-  CaveLion2: { id: "CaveLion2", assetPrefix: "cave-lion-2" },
+  Boy: { id: "Boy", assetPath: "characters/boy" },
+  NinjaRed: { id: "NinjaRed", assetPath: "characters/ninja-red" },
+  NinjaBlue: { id: "NinjaBlue", assetPath: "characters/ninja-blue" },
+  Cavegirl: { id: "Cavegirl", assetPath: "characters/cavegirl" },
+  EggBoy: { id: "EggBoy", assetPath: "characters/egg-boy" },
+  CaveLion2: { id: "CaveLion2", assetPath: "characters/cave-lion-2" },
 };
 
 /** Character to use as the player. Change this to switch characters. */
