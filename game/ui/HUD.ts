@@ -2,160 +2,212 @@ import Phaser from "phaser";
 import { EventBus } from "../EventBus";
 import { GameState } from "../state/GameState";
 import {
-  HUD_BAR_HEIGHT,
-  HUD_BAR_Y,
-  HUD_BAR_COLOR,
-  HUD_BAR_ALPHA,
-  HUD_BAR_BORDER,
-  HUD_BAR_BORDER_COLOR,
-  HUD_PADDING,
-  HUD_VALUE_FONT_SIZE,
-  HUD_LABEL_FONT_SIZE,
-  HUD_VALUE_COLOR,
-  HUD_LABEL_COLOR,
   HUD_ACCENT_COLOR,
+  HUD_LABEL_COLOR,
+  HUD_VALUE_COLOR,
   HUD_HEALTH_COLOR,
   HUD_FONT_FAMILY,
 } from "../config/ui";
 import { W, PLAYER_MAX_HEALTH } from "../config/gameplay";
 
-/** Horizontal stat block: label on top, value below. Returns [container, valueText]. */
-function createStatBlock(
-  scene: Phaser.Scene,
-  x: number,
-  y: number,
-  label: string,
-  value: string,
-  valueColor: string = HUD_VALUE_COLOR
-): { container: Phaser.GameObjects.Container; valueText: Phaser.GameObjects.Text } {
-  const container = scene.add.container(x, y);
-
-  const labelText = scene.add
-    .text(0, 0, label, {
-      fontSize: HUD_LABEL_FONT_SIZE,
-      color: HUD_LABEL_COLOR,
-      fontFamily: HUD_FONT_FAMILY,
-    })
-    .setOrigin(0, 0);
-
-  const valueText = scene.add
-    .text(0, 12, value, {
-      fontSize: HUD_VALUE_FONT_SIZE,
-      color: valueColor,
-      fontFamily: HUD_FONT_FAMILY,
-      fontStyle: "bold",
-    })
-    .setOrigin(0, 0);
-
-  container.add([labelText, valueText]);
-  return { container, valueText };
-}
+const BAR_H = 52;
+const BAR_Y = 0;
+const PAD = 20;
 
 export class HUD {
   private scene: Phaser.Scene;
   private gameState: GameState;
-  private barContainer!: Phaser.GameObjects.Container;
-  private healthValue!: Phaser.GameObjects.Text;
-  private roundValue!: Phaser.GameObjects.Text;
-  private scoreValue!: Phaser.GameObjects.Text;
-  private killsValue!: Phaser.GameObjects.Text;
-  private timerValue!: Phaser.GameObjects.Text;
+  private root!: Phaser.GameObjects.Container;
+
+  // Live text refs
+  private healthPips: Phaser.GameObjects.Rectangle[] = [];
+  private roundText!: Phaser.GameObjects.Text;
+  private scoreText!: Phaser.GameObjects.Text;
+  private killsText!: Phaser.GameObjects.Text;
+  private timerText!: Phaser.GameObjects.Text;
+
   private gameStateChangedHandler: () => void;
 
   constructor(scene: Phaser.Scene, gameState: GameState) {
     this.scene = scene;
     this.gameState = gameState;
-    this.gameStateChangedHandler = () => {
-      this.updateAll();
-    };
+    this.gameStateChangedHandler = () => this.updateAll();
   }
 
   create(): void {
-    const barWidth = W;
-    const barCenterY = HUD_BAR_Y + HUD_BAR_HEIGHT / 2;
+    this.root = this.scene.add.container(0, 0);
+    this.root.setScrollFactor(0);
+    this.root.setDepth(100);
 
-    this.barContainer = this.scene.add.container(0, 0);
-
+    // Background bar
     const bg = this.scene.add
-      .rectangle(
-        barWidth / 2,
-        barCenterY,
-        barWidth,
-        HUD_BAR_HEIGHT,
-        HUD_BAR_COLOR,
-        HUD_BAR_ALPHA
-      )
-      .setStrokeStyle(HUD_BAR_BORDER, HUD_BAR_BORDER_COLOR);
-    this.barContainer.add(bg);
+      .rectangle(W / 2, BAR_Y + BAR_H / 2, W, BAR_H, 0x080810, 0.94)
+      .setStrokeStyle(1, 0x1c1c30);
+    this.root.add(bg);
 
-    const hpBlock = createStatBlock(
-      this.scene,
-      HUD_PADDING,
-      HUD_BAR_HEIGHT / 2 - 18,
-      "HP",
-      this.formatHealth(),
-      HUD_HEALTH_COLOR
-    );
-    this.healthValue = hpBlock.valueText;
-    this.barContainer.add(hpBlock.container);
+    // Bottom border accent
+    const borderLine = this.scene.add
+      .rectangle(W / 2, BAR_Y + BAR_H, W, 1, 0x00d4aa, 0.25);
+    this.root.add(borderLine);
 
-    const roundBlock = createStatBlock(
-      this.scene,
-      HUD_PADDING + 100,
-      HUD_BAR_HEIGHT / 2 - 18,
-      "ROUND",
-      String(this.gameState.getRound()),
-      HUD_ACCENT_COLOR
-    );
-    this.roundValue = roundBlock.valueText;
-    this.barContainer.add(roundBlock.container);
+    this.buildLeft();
+    this.buildCenter();
+    this.buildRight();
 
-    const scoreBlock = createStatBlock(
-      this.scene,
-      W / 2 - 60,
-      HUD_BAR_HEIGHT / 2 - 18,
-      "SCORE",
-      String(this.gameState.getScore()),
-      HUD_ACCENT_COLOR
-    );
-    this.scoreValue = scoreBlock.valueText;
-    this.barContainer.add(scoreBlock.container);
-
-    const killsBlock = createStatBlock(
-      this.scene,
-      W - HUD_PADDING - 180,
-      HUD_BAR_HEIGHT / 2 - 18,
-      "KILLS",
-      this.formatKills()
-    );
-    this.killsValue = killsBlock.valueText;
-    this.barContainer.add(killsBlock.container);
-
-    const timerBlock = createStatBlock(
-      this.scene,
-      W - HUD_PADDING - 100,
-      HUD_BAR_HEIGHT / 2 - 18,
-      "TIME",
-      this.formatTimer()
-    );
-    this.timerValue = timerBlock.valueText;
-    this.barContainer.add(timerBlock.container);
-
-    this.barContainer.setScrollFactor(0);
-    this.scene.add.existing(this.barContainer);
-
+    this.scene.add.existing(this.root);
     EventBus.on("game-state-changed", this.gameStateChangedHandler);
   }
 
-  private formatHealth(): string {
-    const h = this.gameState.getHealth();
-    return "♥".repeat(h) + "♡".repeat(PLAYER_MAX_HEALTH - h);
+  // ── Left: HP bar ────────────────────────────────────────────────────────────
+
+  private buildLeft(): void {
+    const midY = BAR_Y + BAR_H / 2;
+    const x = PAD;
+
+    // "HP" label
+    this.scene.add
+      .text(x, midY - 13, "HP", {
+        fontSize: "9px",
+        color: HUD_LABEL_COLOR,
+        fontFamily: HUD_FONT_FAMILY,
+        letterSpacing: 2,
+      })
+      .setOrigin(0, 0.5);
+
+    const pipW = 18;
+    const pipH = 10;
+    const pipGap = 5;
+    const pipStartX = x + 26;
+
+    for (let i = 0; i < PLAYER_MAX_HEALTH; i++) {
+      const pip = this.scene.add.rectangle(
+        pipStartX + i * (pipW + pipGap) + pipW / 2,
+        midY - 2,
+        pipW,
+        pipH,
+        0xff4466,
+        1
+      );
+      this.healthPips.push(pip);
+      this.root.add(pip);
+    }
+
+    // Static label added after pips are positioned
+    this.root.add(
+      this.scene.add
+        .text(x, midY - 13, "HP", {
+          fontSize: "9px",
+          color: HUD_LABEL_COLOR,
+          fontFamily: HUD_FONT_FAMILY,
+          letterSpacing: 2,
+        })
+        .setOrigin(0, 0.5)
+    );
   }
 
-  private formatKills(): string {
-    const total = this.gameState.getStats().kills;
-    const round = this.gameState.getRoundKills();
-    return `${total} · ${round} this round`;
+  // ── Center: Round ───────────────────────────────────────────────────────────
+
+  private buildCenter(): void {
+    const midY = BAR_Y + BAR_H / 2;
+    const cx = W / 2;
+
+    // Round badge background
+    const badgeW = 110;
+    const badgeH = 32;
+    this.root.add(
+      this.scene.add
+        .rectangle(cx, midY, badgeW, badgeH, 0x00d4aa, 0.12)
+        .setStrokeStyle(1, 0x00d4aa)
+    );
+
+    this.roundText = this.scene.add
+      .text(cx, midY, `ROUND ${this.gameState.getRound()}`, {
+        fontSize: "13px",
+        color: HUD_ACCENT_COLOR,
+        fontFamily: HUD_FONT_FAMILY,
+        fontStyle: "bold",
+        letterSpacing: 2,
+      })
+      .setOrigin(0.5, 0.5);
+    this.root.add(this.roundText);
+  }
+
+  // ── Right: Score · Kills · Timer ────────────────────────────────────────────
+
+  private buildRight(): void {
+    const midY = BAR_Y + BAR_H / 2;
+
+    // Three stat columns from the right edge
+    const slots: { label: string; x: number }[] = [
+      { label: "TIME",  x: W - PAD - 0 },
+      { label: "KILLS", x: W - PAD - 110 },
+      { label: "SCORE", x: W - PAD - 220 },
+    ];
+
+    // Separator before right cluster
+    this.root.add(
+      this.scene.add
+        .rectangle(W - PAD - 265, midY, 1, BAR_H - 18, 0x2a2a44, 1)
+    );
+
+    slots.forEach(({ label, x }) => {
+      this.root.add(
+        this.scene.add
+          .text(x, midY - 12, label, {
+            fontSize: "9px",
+            color: HUD_LABEL_COLOR,
+            fontFamily: HUD_FONT_FAMILY,
+            letterSpacing: 2,
+          })
+          .setOrigin(1, 0.5)
+      );
+
+      const valueText = this.scene.add
+        .text(x, midY + 8, "0", {
+          fontSize: "18px",
+          color: label === "SCORE" ? HUD_ACCENT_COLOR : HUD_VALUE_COLOR,
+          fontFamily: HUD_FONT_FAMILY,
+          fontStyle: "bold",
+        })
+        .setOrigin(1, 0.5);
+      this.root.add(valueText);
+
+      if (label === "SCORE") this.scoreText = valueText;
+      else if (label === "KILLS") this.killsText = valueText;
+      else if (label === "TIME") this.timerText = valueText;
+    });
+
+    // Vertical separators between stat columns
+    [W - PAD - 55, W - PAD - 165].forEach((sx) => {
+      this.root.add(
+        this.scene.add.rectangle(sx, midY, 1, BAR_H - 18, 0x2a2a44, 1)
+      );
+    });
+
+    // Initialise values
+    this.updateAll();
+  }
+
+  // ── Updates ─────────────────────────────────────────────────────────────────
+
+  private updateAll(): void {
+    this.updateHealth();
+    this.roundText?.setText(`ROUND ${this.gameState.getRound()}`);
+    this.scoreText?.setText(String(this.gameState.getScore()));
+    this.killsText?.setText(String(this.gameState.getStats().kills));
+    this.timerText?.setText(this.formatTimer());
+  }
+
+  private updateHealth(): void {
+    const hp = this.gameState.getHealth();
+    this.healthPips.forEach((pip, i) => {
+      if (i < hp) {
+        pip.setFillStyle(0xff4466, 1);
+      } else {
+        pip.setFillStyle(0x2a1a1f, 1);
+        pip.setStrokeStyle(1, 0x4a2030);
+      }
+    });
   }
 
   private formatTimer(): string {
@@ -166,20 +218,13 @@ export class HUD {
     return `${minutes}:${seconds.toString().padStart(2, "0")}`;
   }
 
-  private updateAll(): void {
-    this.healthValue.setText(this.formatHealth());
-    this.roundValue.setText(String(this.gameState.getRound()));
-    this.scoreValue.setText(String(this.gameState.getScore()));
-    this.killsValue.setText(this.formatKills());
-    this.timerValue.setText(this.formatTimer());
-  }
-
   update(): void {
-    this.timerValue.setText(this.formatTimer());
+    this.timerText?.setText(this.formatTimer());
+    this.updateHealth();
   }
 
   destroy(): void {
     EventBus.removeListener("game-state-changed", this.gameStateChangedHandler);
-    this.barContainer.destroy();
+    this.root.destroy();
   }
 }

@@ -360,6 +360,16 @@ export class MainScene extends Phaser.Scene {
       });
     }
     gameState.advanceRound();
+
+    // Clear the field for the new round
+    this.enemies.clear(true, true);
+    this.projectiles.clear(true, true);
+
+    // Return player to map center
+    const mapWidthPx = this.map.widthInPixels;
+    const mapHeightPx = this.map.heightInPixels;
+    this.player.setPosition(mapWidthPx / 2, mapHeightPx / 2);
+
     this.roundOverlay.hide();
     this.roundOverlayVisible = false;
     this.physics.resume();
