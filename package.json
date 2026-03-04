@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint .",
     "copy-character": "node scripts/copy-character.js",
-    "db:generate": "drizzle-kit generate",
+    "db:local-reset:linux": "docker compose down -v && docker compose up -d && sleep 5 && pnpm run db:migrate",
+    "db:create": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio"
   },

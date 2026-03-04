@@ -19,6 +19,14 @@ export interface SubmitScorePayload {
   stats?: Record<string, number>;
 }
 
+export interface SubmitRoundPayload {
+  sessionId: string;
+  roundNumber: number;
+  kills: number;
+  durationMs: number;
+  scoreAtEnd: number;
+}
+
 async function fetchApi<T>(
   url: string,
   options: RequestInit = {}
@@ -55,6 +63,15 @@ export class ApiService {
     payload: SubmitScorePayload
   ): Promise<SubmitScoreResponse | null> {
     return fetchApi<SubmitScoreResponse>("/api/scores", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  }
+
+  static async submitRound(
+    payload: SubmitRoundPayload
+  ): Promise<{ ok: boolean } | null> {
+    return fetchApi<{ ok: boolean }>("/api/rounds", {
       method: "POST",
       body: JSON.stringify(payload),
     });

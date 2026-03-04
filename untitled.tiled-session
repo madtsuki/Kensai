@@ -5,23 +5,23 @@
     },
     "activeFile": "assets/maps/test.tmx",
     "expandedProjectPaths": [
-        "My project",
-        "tilesets",
-        "assets/maps",
-        "assets",
         ".",
         "assets/tilesets",
+        "assets",
         "My project/Library",
+        "assets/maps",
+        "tilesets",
+        "My project",
         "My project/Library/PackageManager"
     ],
     "file.lastUsedOpenFilter": "All Files (*)",
     "fileStates": {
         "assets/maps/test.tmx": {
-            "scale": 2.1673,
-            "selectedLayer": 0,
+            "scale": 1.3628,
+            "selectedLayer": 1,
             "viewCenter": {
-                "x": 14.534213076177707,
-                "y": 49.370184100032304
+                "x": 802.3921338420898,
+                "y": 707.3671852069269
             }
         },
         "assets/tilesets/TilesetField.tsx": {
@@ -56,8 +56,8 @@
     ],
     "project": "untitled.tiled-project",
     "recentFiles": [
-        "assets/tilesets/TilesetField.tsx",
         "assets/maps/test.tmx",
+        "assets/tilesets/TilesetField.tsx",
         "assets/tilesets/TilesetNature.tsx",
         "tilesets/TilesetField.tsx",
         "tilesets/TilesetNature.tsx"

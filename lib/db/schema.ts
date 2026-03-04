@@ -29,7 +29,24 @@ export const scores = pgTable(
   (table) => [index("scores_score_idx").on(table.score.desc())]
 );
 
+export const rounds = pgTable(
+  "rounds",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => sessions.id),
+    roundNumber: integer("round_number").notNull(),
+    kills: integer("kills").notNull(),
+    durationMs: integer("duration_ms").notNull(),
+    scoreAtEnd: integer("score_at_end").notNull(),
+  },
+  (table) => [index("rounds_session_id_idx").on(table.sessionId)]
+);
+
 export type Session = typeof sessions.$inferSelect;
 export type NewSession = typeof sessions.$inferInsert;
 export type Score = typeof scores.$inferSelect;
 export type NewScore = typeof scores.$inferInsert;
+export type Round = typeof rounds.$inferSelect;
+export type NewRound = typeof rounds.$inferInsert;

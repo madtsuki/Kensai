@@ -3,13 +3,20 @@ import { EventBus } from "../EventBus";
 import { GameState } from "../state/GameState";
 import { ApiService } from "../services/ApiService";
 import { HUD } from "../ui/HUD";
+import { RoundCompleteOverlay } from "../ui/RoundCompleteOverlay";
 import { POINTS_PER_KILL } from "../config/scoring";
 import {
   PLAYER_SPEED,
   PROJECTILE_SPEED,
   ENEMY_SPEED,
+  PLAYER_INVINCIBILITY_MS,
 } from "../config/gameplay";
 import { ENEMY_SPAWN_INTERVAL as SPAWN_INTERVAL } from "../config/spawn";
+import {
+  getEnemyHpForRound,
+  getSpawnCountForRound,
+  PROJECTILE_DAMAGE,
+} from "../config/rounds";
 
 export class MainScene extends Phaser.Scene {
   private map!: Phaser.Tilemaps.Tilemap;
@@ -26,8 +33,11 @@ export class MainScene extends Phaser.Scene {
   private spaceKey!: Phaser.Input.Keyboard.Key;
   private escapeKey!: Phaser.Input.Keyboard.Key;
   private hud!: HUD;
+  private roundOverlay!: RoundCompleteOverlay;
   private lastFacingDirection: { vx: number; vy: number } = { vx: 0, vy: 1 };
   private gameOverTriggered = false;
+  private invincibleUntil = 0;
+  private roundOverlayVisible = false;
 
   constructor() {
     super({ key: "MainScene" });
@@ -98,8 +108,21 @@ export class MainScene extends Phaser.Scene {
       this
     );
 
+    // Collisions: enemies damage player on touch
+    this.physics.add.overlap(
+      this.player,
+      this.enemies,
+      (obj1, obj2) => this.playerHitByEnemy(obj1, obj2),
+      undefined,
+      this
+    );
+
     this.hud = new HUD(this, GameState.get());
     this.hud.create();
+
+    this.roundOverlay = new RoundCompleteOverlay(this, {
+      onContinue: () => this.onRoundContinue(),
+    });
 
     this.startEnemySpawn();
 
@@ -123,6 +146,7 @@ export class MainScene extends Phaser.Scene {
 
     // Focus canvas on click so keyboard input works reliably
     this.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
+      if (this.roundOverlayVisible) return;
       if (pointer.leftButtonDown()) {
         this.shoot();
       }
@@ -214,15 +238,24 @@ export class MainScene extends Phaser.Scene {
       }
     }
 
+    const round = GameState.get().getRound();
+    const hp = getEnemyHpForRound(round);
     const enemy = this.physics.add.image(x, y, "enemy", 0);
     enemy.setDisplaySize(32, 32);
+    enemy.setData("hp", hp);
     this.enemies.add(enemy);
   }
 
   private startEnemySpawn() {
     this.time.addEvent({
       delay: SPAWN_INTERVAL,
-      callback: () => this.spawnEnemy(),
+      callback: () => {
+        if (this.roundOverlayVisible) return;
+        const count = getSpawnCountForRound(GameState.get().getRound());
+        for (let i = 0; i < count; i++) {
+          this.spawnEnemy();
+        }
+      },
       loop: true,
     });
   }
@@ -251,6 +284,31 @@ export class MainScene extends Phaser.Scene {
     this.scene.start("GameOverScene", { score: gameState.getScore(), rank });
   }
 
+  private playerHitByEnemy(
+    playerObj:
+      | Phaser.Types.Physics.Arcade.GameObjectWithBody
+      | Phaser.Physics.Arcade.Body
+      | Phaser.Physics.Arcade.StaticBody
+      | Phaser.Tilemaps.Tile,
+    enemyObj:
+      | Phaser.Types.Physics.Arcade.GameObjectWithBody
+      | Phaser.Physics.Arcade.Body
+      | Phaser.Physics.Arcade.StaticBody
+      | Phaser.Tilemaps.Tile
+  ): void {
+    if (this.gameOverTriggered) return;
+    const now = this.time.now;
+    if (now < this.invincibleUntil) return;
+
+    this.invincibleUntil = now + PLAYER_INVINCIBILITY_MS;
+    GameState.get().takeDamage(1);
+
+    if (GameState.get().getHealth() <= 0) {
+      GameState.get().incrementStat("deaths", 1);
+      this.handleGameOver();
+    }
+  }
+
   private hitEnemy(
     projectile:
       | Phaser.Types.Physics.Arcade.GameObjectWithBody
@@ -267,16 +325,62 @@ export class MainScene extends Phaser.Scene {
       "gameObject" in projectile ? projectile.gameObject : projectile;
     const e = "gameObject" in enemy ? enemy.gameObject : enemy;
     proj.destroy();
-    e.destroy();
-    GameState.get().addScore(POINTS_PER_KILL);
-    GameState.get().incrementStat("kills", 1);
+
+    const currentHp = e.getData("hp");
+    const hp =
+      typeof currentHp === "number" ? currentHp : 0;
+    const newHp = Math.max(0, hp - PROJECTILE_DAMAGE);
+    e.setData("hp", newHp);
+
+    if (newHp <= 0) {
+      e.destroy();
+      GameState.get().addScore(POINTS_PER_KILL);
+      GameState.get().incrementStat("kills", 1);
+      GameState.get().incrementRoundKill();
+
+      if (GameState.get().canAdvanceRound() && !this.roundOverlayVisible) {
+        this.roundOverlayVisible = true;
+        this.player.setVelocity(0, 0);
+        this.physics.pause();
+        this.roundOverlay.show();
+      }
+    }
+  }
+
+  private async onRoundContinue() {
+    const gameState = GameState.get();
+    const sessionId = gameState.getSessionId();
+    if (sessionId !== null) {
+      await ApiService.submitRound({
+        sessionId,
+        roundNumber: gameState.getRound(),
+        kills: gameState.getRoundKills(),
+        durationMs: gameState.getRoundDurationMs(),
+        scoreAtEnd: gameState.getScore(),
+      });
+    }
+    gameState.advanceRound();
+    this.roundOverlay.hide();
+    this.roundOverlayVisible = false;
+    this.physics.resume();
   }
 
   update() {
+    this.hud.update();
+
+    if (this.roundOverlayVisible) return;
+
     // Game over on ESC
     if (Phaser.Input.Keyboard.JustDown(this.escapeKey)) {
       this.handleGameOver();
       return;
+    }
+
+    // Invincibility flash
+    if (this.time.now < this.invincibleUntil) {
+      this.player.setAlpha(Math.sin(this.time.now * 0.015) > 0 ? 1 : 0.4);
+    } else {
+      this.player.setAlpha(1);
     }
 
     // Movement (WASD + Arrow keys)

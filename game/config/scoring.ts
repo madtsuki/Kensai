@@ -16,13 +16,13 @@ export const ENEMY_SPAWN_INTERVAL_MS = 2000;
  * Maximum achievable score per second under ideal conditions.
  * Used by the server to reject implausible score submissions.
  *
- * Formula: POINTS_PER_KILL * (1000 / ENEMY_SPAWN_INTERVAL_MS)
- * = 10 * 0.5 = 5 points/second
+ * Base: POINTS_PER_KILL * (1000 / ENEMY_SPAWN_INTERVAL_MS) = 5 points/second
  *
- * We apply a 2x leniency multiplier to account for burst scenarios
- * (e.g. multiple enemies on screen at once after a long session).
+ * Round-based mode: enemies scale in HP and spawn count, so kills/sec grows.
+ * We apply a 10x multiplier to allow for round scaling (e.g. round 5+ with
+ * many enemies and multi-hit kills).
  */
-export const MAX_POINTS_PER_SECOND = (POINTS_PER_KILL * (1000 / ENEMY_SPAWN_INTERVAL_MS)) * 2;
+export const MAX_POINTS_PER_SECOND = (POINTS_PER_KILL * (1000 / ENEMY_SPAWN_INTERVAL_MS)) * 10;
 
 /**
  * Minimum session duration in milliseconds before a score submission

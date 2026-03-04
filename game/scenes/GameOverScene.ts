@@ -1,7 +1,11 @@
 import Phaser from "phaser";
 import { GameState } from "../state/GameState";
 import { ApiService } from "../services/ApiService";
-import { HUD_SCORE_COLOR, HUD_FONT_FAMILY } from "../config/ui";
+import {
+  HUD_SCORE_COLOR,
+  HUD_FONT_FAMILY,
+  HUD_LABEL_COLOR,
+} from "../config/ui";
 
 interface GameOverData {
   score?: number;
@@ -21,6 +25,8 @@ export class GameOverScene extends Phaser.Scene {
 
     const score = data.score ?? GameState.get().getScore();
     const rank = data.rank ?? null;
+    const gameState = GameState.get();
+    const roundsCompleted = gameState.getRound() - 1;
 
     // Game Over title
     this.add
@@ -41,10 +47,19 @@ export class GameOverScene extends Phaser.Scene {
       })
       .setOrigin(0.5, 0.5);
 
+    // Rounds completed
+    this.add
+      .text(centerX, centerY - 30, `Rounds: ${roundsCompleted}`, {
+        fontSize: "20px",
+        color: HUD_LABEL_COLOR,
+        fontFamily: HUD_FONT_FAMILY,
+      })
+      .setOrigin(0.5, 0.5);
+
     // Rank (if submitted)
     if (rank !== null) {
       this.add
-        .text(centerX, centerY - 20, `Rank: #${rank}`, {
+        .text(centerX, centerY - 5, `Rank: #${rank}`, {
           fontSize: "20px",
           color: "#ffaa00",
           fontFamily: HUD_FONT_FAMILY,

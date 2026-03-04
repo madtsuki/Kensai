@@ -26,4 +26,8 @@ export interface GameStateShape {
   startedAt: number | null;
   stats: Record<StatKey, number>;
   inventory: string[];
+  health: number;
+  round: number;
+  roundKills: number;
+  roundStartedAt: number | null;
 }
