@@ -1,5 +1,5 @@
-export const W = 480;
-export const H = 680;
+export const W = 1280;
+export const H = 800;
 export const TILE_SIZE = 16;
 export const PLAYER_SPEED = 200;
 export const PROJECTILE_SPEED = 400;

@@ -61,7 +61,7 @@ export const PhaserGame = forwardRef<IRefPhaserGame, PhaserGameProps>(
     return (
       <div
         id="game-container"
-        style={{ width: 480, height: 680, minHeight: 680 }}
+        className="w-full h-full min-h-[400px]"
       />
     );
   }

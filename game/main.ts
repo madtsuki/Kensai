@@ -7,12 +7,12 @@ import { GameOverScene } from "./scenes/GameOverScene";
 export default function StartGame(containerId: string): Phaser.Game {
   const config: Phaser.Types.Core.GameConfig = {
     type: Phaser.AUTO,
-    width: 480,
-    height: 680,
+    width: 1280,
+    height: 800,
     parent: containerId,
     backgroundColor: "#0a0a0f",
     scale: {
-      mode: Phaser.Scale.FIT,
+      mode: Phaser.Scale.RESIZE,
       autoCenter: Phaser.Scale.CENTER_BOTH,
     },
     physics: {

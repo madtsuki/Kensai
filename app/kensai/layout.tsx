@@ -22,7 +22,7 @@ export default async function KensaiLayout({
   ];
 
   return (
-    <div className="min-h-screen flex">
+    <div className="h-screen flex overflow-hidden">
       <aside className="w-56 border-r border-border flex flex-col">
         <div className="p-4 border-b border-border flex items-center justify-between">
           <Link href="/kensai" className="font-bold text-lg">
@@ -46,7 +46,7 @@ export default async function KensaiLayout({
           ))}
         </nav>
       </aside>
-      <main className="flex-1 overflow-auto">{children}</main>
+      <main className="flex-1 flex flex-col min-h-0 overflow-auto">{children}</main>
     </div>
   );
 }
