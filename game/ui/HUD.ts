@@ -8,7 +8,10 @@ import {
   HUD_HEALTH_COLOR,
   HUD_FONT_FAMILY,
 } from "../config/ui";
-import { W, PLAYER_MAX_HEALTH } from "../config/gameplay";
+import { W } from "../config/gameplay";
+
+/** Max health pips to render (base 3 + talent extra 3). */
+const MAX_HEALTH_PIPS = 6;
 
 const BAR_H = 52;
 const BAR_Y = 0;
@@ -79,7 +82,7 @@ export class HUD {
     const pipGap = 5;
     const pipStartX = x + 26;
 
-    for (let i = 0; i < PLAYER_MAX_HEALTH; i++) {
+    for (let i = 0; i < MAX_HEALTH_PIPS; i++) {
       const pip = this.scene.add.rectangle(
         pipStartX + i * (pipW + pipGap) + pipW / 2,
         midY - 2,
@@ -200,12 +203,16 @@ export class HUD {
 
   private updateHealth(): void {
     const hp = this.gameState.getHealth();
+    const maxHp = this.gameState.getMaxHealth();
     this.healthPips.forEach((pip, i) => {
-      if (i < hp) {
-        pip.setFillStyle(0xff4466, 1);
-      } else {
-        pip.setFillStyle(0x2a1a1f, 1);
-        pip.setStrokeStyle(1, 0x4a2030);
+      pip.setVisible(i < maxHp);
+      if (i < maxHp) {
+        if (i < hp) {
+          pip.setFillStyle(0xff4466, 1);
+        } else {
+          pip.setFillStyle(0x2a1a1f, 1);
+          pip.setStrokeStyle(1, 0x4a2030);
+        }
       }
     });
   }

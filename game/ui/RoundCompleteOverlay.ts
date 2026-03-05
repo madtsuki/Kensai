@@ -6,6 +6,7 @@ import {
   HUD_LABEL_COLOR,
   HUD_VALUE_COLOR,
 } from "../config/ui";
+import { TALENT_IDS, getTalentDefinition } from "../config/talents";
 
 export interface RoundCompleteOverlayCallbacks {
   onContinue: () => void;
@@ -42,7 +43,7 @@ export class RoundCompleteOverlay {
     const score = gameState.getScore();
 
     const overlayWidth = 440;
-    const overlayHeight = 320;
+    const overlayHeight = 480;
     const halfH = overlayHeight / 2;
 
     const add = <T extends Phaser.GameObjects.GameObject>(obj: T): T => {
@@ -55,6 +56,10 @@ export class RoundCompleteOverlay {
       this.objects.push(obj);
       return obj;
     };
+
+    const canContinue =
+      gameState.getTalentPoints() === 0 ||
+      TALENT_IDS.every((id) => gameState.getTalentRank(id) >= getTalentDefinition(id).maxRanks);
 
     // Full-screen dim
     add(
@@ -104,7 +109,7 @@ export class RoundCompleteOverlay {
     add(this.scene.add.rectangle(cx, cy - halfH + 92, overlayWidth - 60, 1, 0x2a2a3e, 1));
 
     // Stat cards
-    const statY = cy + 12;
+    const statY = cy - 70;
     const statSpacing = 130;
     const statDefs: { label: string; value: string; color: string }[] = [
       { label: "KILLS", value: String(kills), color: HUD_VALUE_COLOR },
@@ -141,34 +146,138 @@ export class RoundCompleteOverlay {
       );
     });
 
+    // Talent selection section
+    const talentSectionY = cy + 20;
+    const talentCardW = 100;
+    const talentCardH = 88;
+    const talentGap = 12;
+    const talentStartX = cx - (talentCardW * 2 + talentGap) / 2 + talentCardW / 2 + talentGap / 2;
+    const talentStartY = talentSectionY;
+
+    add(
+      this.scene.add
+        .text(cx, talentSectionY - 52, "CHOOSE TALENT", {
+          fontSize: "9px",
+          color: HUD_LABEL_COLOR,
+          fontFamily: HUD_FONT_FAMILY,
+          letterSpacing: 2,
+        })
+        .setOrigin(0.5, 0.5)
+    );
+
+    TALENT_IDS.forEach((talentId, i) => {
+      const col = i % 2;
+      const row = Math.floor(i / 2);
+      const cardX = talentStartX + col * (talentCardW + talentGap);
+      const cardY = talentStartY + row * (talentCardH + talentGap);
+
+      const def = getTalentDefinition(talentId);
+      const rank = gameState.getTalentRank(talentId);
+      const canSpend =
+        gameState.getTalentPoints() > 0 && rank < def.maxRanks;
+
+      const cardBg = add(
+        this.scene.add
+          .rectangle(cardX, cardY, talentCardW, talentCardH, 0x13131f, 1)
+          .setStrokeStyle(1, canSpend ? 0x00d4aa : 0x1e1e30)
+          .setInteractive({ useHandCursor: canSpend })
+      );
+
+      add(
+        this.scene.add
+          .text(cardX, cardY - 28, def.name, {
+            fontSize: "9px",
+            color: HUD_ACCENT_COLOR,
+            fontFamily: HUD_FONT_FAMILY,
+            align: "center",
+          })
+          .setOrigin(0.5, 0.5)
+      );
+
+      add(
+        this.scene.add
+          .text(cardX, cardY - 8, def.description, {
+            fontSize: "8px",
+            color: HUD_LABEL_COLOR,
+            fontFamily: HUD_FONT_FAMILY,
+            align: "center",
+            wordWrap: { width: talentCardW - 8 },
+          })
+          .setOrigin(0.5, 0.5)
+      );
+
+      // Rank circles
+      const rankRadius = 4;
+      const rankGap = 6;
+      for (let r = 0; r < def.maxRanks; r++) {
+        const rx = cardX + (r - 1) * rankGap;
+        const filled = r < rank;
+        add(
+          this.scene.add
+            .circle(rx, cardY + 18, rankRadius, filled ? 0x00d4aa : 0x2a2a3e)
+            .setStrokeStyle(1, filled ? 0x00d4aa : 0x1e1e30)
+        );
+      }
+
+      if (canSpend) {
+        const plusText = add(
+          this.scene.add
+            .text(cardX, cardY + 38, "+", {
+              fontSize: "18px",
+              color: HUD_ACCENT_COLOR,
+              fontFamily: HUD_FONT_FAMILY,
+              fontStyle: "bold",
+            })
+            .setOrigin(0.5, 0.5)
+            .setInteractive({ useHandCursor: true })
+        );
+
+        const onSpend = () => {
+          if (gameState.spendTalentPoint(talentId)) {
+            this.show();
+          }
+        };
+
+        cardBg.on("pointerdown", onSpend);
+        plusText.on("pointerdown", onSpend);
+      }
+    });
+
     // Continue button
     const btnWidth = 200;
     const btnHeight = 42;
     const btnY = cy + halfH - 40;
 
+    const btnAlpha = canContinue ? 0.15 : 0.06;
+    const labelColor = canContinue ? HUD_ACCENT_COLOR : HUD_LABEL_COLOR;
+
     const btnBg = add(
       this.scene.add
-        .rectangle(cx, btnY, btnWidth, btnHeight, 0x00d4aa, 0.15)
+        .rectangle(cx, btnY, btnWidth, btnHeight, 0x00d4aa, btnAlpha)
         .setStrokeStyle(1, 0x00d4aa)
-        .setInteractive({ useHandCursor: true })
     );
-    btnBg.on("pointerdown", () => this.callbacks.onContinue());
-    btnBg.on("pointerover", () => btnBg.setFillStyle(0x00d4aa, 0.28));
-    btnBg.on("pointerout", () => btnBg.setFillStyle(0x00d4aa, 0.15));
+    if (canContinue) {
+      btnBg.setInteractive({ useHandCursor: true });
+      btnBg.on("pointerdown", () => this.callbacks.onContinue());
+      btnBg.on("pointerover", () => btnBg.setFillStyle(0x00d4aa, 0.28));
+      btnBg.on("pointerout", () => btnBg.setFillStyle(0x00d4aa, btnAlpha));
+    }
 
     const btnLabel = add(
       this.scene.add
         .text(cx, btnY, "NEXT ROUND  →", {
           fontSize: "13px",
-          color: HUD_ACCENT_COLOR,
+          color: labelColor,
           fontFamily: HUD_FONT_FAMILY,
           fontStyle: "bold",
           letterSpacing: 2,
         })
         .setOrigin(0.5, 0.5)
-        .setInteractive({ useHandCursor: true })
     );
-    btnLabel.on("pointerdown", () => this.callbacks.onContinue());
+    if (canContinue) {
+      btnLabel.setInteractive({ useHandCursor: true });
+      btnLabel.on("pointerdown", () => this.callbacks.onContinue());
+    }
   }
 
   hide(): void {

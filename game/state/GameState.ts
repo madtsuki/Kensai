@@ -1,8 +1,9 @@
 import { EventBus } from "../EventBus";
 import type { GameStateShape, StatKey } from "./types";
-import { createInitialStats } from "./types";
+import { createInitialStats, createInitialTalents } from "./types";
 import { PLAYER_MAX_HEALTH } from "../config/gameplay";
 import { KILLS_TO_ADVANCE_ROUND } from "../config/rounds";
+import { getTalentDefinition, type TalentId } from "../config/talents";
 
 export class GameState {
   private static instance: GameState | null = null;
@@ -19,6 +20,8 @@ export class GameState {
       round: 1,
       roundKills: 0,
       roundStartedAt: null,
+      talents: createInitialTalents(),
+      talentPoints: 0,
     };
   }
 
@@ -42,8 +45,54 @@ export class GameState {
         round: 1,
         roundKills: 0,
         roundStartedAt: Date.now(),
+        talents: createInitialTalents(),
+        talentPoints: 0,
       };
+      GameState.instance.state.health = GameState.instance.getMaxHealth();
     }
+  }
+
+  getMaxHealth(): number {
+    return PLAYER_MAX_HEALTH + this.getTalentValue("extra_health");
+  }
+
+  getTalentPoints(): number {
+    return this.state.talentPoints;
+  }
+
+  getTalentRank(id: TalentId): number {
+    return this.state.talents[id] ?? 0;
+  }
+
+  getTalentValue(id: TalentId): number {
+    const rank = this.getTalentRank(id);
+    return getTalentDefinition(id).getValue(rank);
+  }
+
+  addTalentPoint(): void {
+    this.state.talentPoints += 1;
+    EventBus.emit("game-state-changed");
+  }
+
+  spendTalentPoint(id: TalentId): boolean {
+    if (this.state.talentPoints < 1) return false;
+    const def = getTalentDefinition(id);
+    const currentRank = this.getTalentRank(id);
+    if (currentRank >= def.maxRanks) return false;
+
+    this.state.talentPoints -= 1;
+    this.state.talents[id] = currentRank + 1;
+
+    if (id === "extra_health") {
+      const healthGain = def.getValue(currentRank + 1) - def.getValue(currentRank);
+      this.state.health = Math.min(
+        this.getMaxHealth(),
+        this.state.health + healthGain
+      );
+    }
+
+    EventBus.emit("game-state-changed");
+    return true;
   }
 
   getHealth(): number {

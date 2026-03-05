@@ -169,6 +169,18 @@ export class MainScene extends Phaser.Scene {
     return vx < 0 ? "player-idle-left" : "player-idle-right";
   }
 
+  private spawnProjectileAtAngle(angle: number): void {
+    const spawnOffset = 20;
+    const spawnX = this.player.x + Math.cos(angle) * spawnOffset;
+    const spawnY = this.player.y + Math.sin(angle) * spawnOffset;
+    const vx = Math.cos(angle) * PROJECTILE_SPEED;
+    const vy = Math.sin(angle) * PROJECTILE_SPEED;
+    const projectile = this.physics.add.image(spawnX, spawnY, "projectile");
+    projectile.body.setAllowGravity(false);
+    this.projectiles.add(projectile);
+    projectile.body.setVelocity(vx, vy);
+  }
+
   private shoot() {
     if (this.anims.exists("player-attack")) {
       this.player.anims.play("player-attack", false);
@@ -191,24 +203,34 @@ export class MainScene extends Phaser.Scene {
       targetY = this.player.y + (vy / len) * 100;
     }
 
-    const angle = Phaser.Math.Angle.Between(
+    const baseAngle = Phaser.Math.Angle.Between(
       this.player.x,
       this.player.y,
       targetX,
       targetY
     );
 
-    const vx = Math.cos(angle) * PROJECTILE_SPEED;
-    const vy = Math.sin(angle) * PROJECTILE_SPEED;
+    const gameState = GameState.get();
+    const tripleChance = gameState.getTalentValue("triple_shot");
+    const omniChance = gameState.getTalentValue("omnidirectional_burst");
 
-    const spawnOffset = 20;
-    const spawnX = this.player.x + Math.cos(angle) * spawnOffset;
-    const spawnY = this.player.y + Math.sin(angle) * spawnOffset;
+    // Triple Shot: chance to fire 3 projectiles (aimed, -15°, +15°)
+    if (tripleChance > 0 && Math.random() < tripleChance) {
+      const deg15 = Phaser.Math.DegToRad(15);
+      this.spawnProjectileAtAngle(baseAngle);
+      this.spawnProjectileAtAngle(baseAngle - deg15);
+      this.spawnProjectileAtAngle(baseAngle + deg15);
+    } else {
+      this.spawnProjectileAtAngle(baseAngle);
+    }
 
-    const projectile = this.physics.add.image(spawnX, spawnY, "projectile");
-    projectile.body.setAllowGravity(false);
-    this.projectiles.add(projectile);
-    projectile.body.setVelocity(vx, vy);
+    // Omnidirectional Burst: chance to add 8 projectiles in a circle
+    if (omniChance > 0 && Math.random() < omniChance) {
+      for (let i = 0; i < 8; i++) {
+        const angle = (i / 8) * Math.PI * 2;
+        this.spawnProjectileAtAngle(angle);
+      }
+    }
   }
 
   private spawnEnemy() {
@@ -340,6 +362,7 @@ export class MainScene extends Phaser.Scene {
 
       if (GameState.get().canAdvanceRound() && !this.roundOverlayVisible) {
         this.roundOverlayVisible = true;
+        GameState.get().addTalentPoint();
         this.player.setVelocity(0, 0);
         this.physics.pause();
         this.roundOverlay.show();
@@ -403,9 +426,11 @@ export class MainScene extends Phaser.Scene {
 
     if (vx !== 0 || vy !== 0) {
       const len = Math.sqrt(vx * vx + vy * vy) || 1;
+      const swiftMult = 1 + GameState.get().getTalentValue("swift");
+      const speed = PLAYER_SPEED * swiftMult;
       this.player.setVelocity(
-        (vx / len) * PLAYER_SPEED,
-        (vy / len) * PLAYER_SPEED
+        (vx / len) * speed,
+        (vy / len) * speed
       );
       this.lastFacingDirection = { vx, vy };
       this.player.setFlipX(false);

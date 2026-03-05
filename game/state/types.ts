@@ -1,3 +1,6 @@
+import type { TalentId } from "../config/talents";
+import { TALENT_IDS } from "../config/talents";
+
 export type StatKey =
   | "kills"
   | "damageDealt"
@@ -20,6 +23,14 @@ export function createInitialStats(): Record<StatKey, number> {
   };
 }
 
+export function createInitialTalents(): Record<TalentId, number> {
+  const talents: Record<TalentId, number> = {} as Record<TalentId, number>;
+  for (const id of TALENT_IDS) {
+    talents[id] = 0;
+  }
+  return talents;
+}
+
 export interface GameStateShape {
   sessionId: string | null;
   score: number;
@@ -30,4 +41,6 @@ export interface GameStateShape {
   round: number;
   roundKills: number;
   roundStartedAt: number | null;
+  talents: Record<TalentId, number>;
+  talentPoints: number;
 }
