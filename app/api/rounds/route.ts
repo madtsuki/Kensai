@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { rounds, sessions } from "@/lib/db/schema";
-import { auth } from "@clerk/nextjs/server";
+import { auth } from "@/auth";
 import { and, eq } from "drizzle-orm";
 
 interface RoundSubmission {
@@ -24,7 +24,8 @@ function isRoundSubmission(body: unknown): body is RoundSubmission {
 }
 
 export async function POST(request: Request) {
-  const { userId } = await auth();
+  const session = await auth();
+  const userId = session?.user?.id;
 
   if (!userId) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
@@ -65,7 +66,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const [session] = await db
+  const [gameSession] = await db
     .select()
     .from(sessions)
     .where(
@@ -77,7 +78,7 @@ export async function POST(request: Request) {
     )
     .limit(1);
 
-  if (!session) {
+  if (!gameSession) {
     return Response.json(
       {
         error:

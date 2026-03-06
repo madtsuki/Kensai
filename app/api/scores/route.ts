@@ -4,7 +4,7 @@ import {
   MAX_POINTS_PER_SECOND,
   MIN_SESSION_DURATION_MS,
 } from "@/game/config/scoring";
-import { auth } from "@clerk/nextjs/server";
+import { auth } from "@/auth";
 import { and, eq, sql } from "drizzle-orm";
 
 interface ScoreSubmission {
@@ -33,7 +33,8 @@ function isRecordOfNumbers(
 }
 
 export async function POST(request: Request) {
-  const { userId } = await auth();
+  const session = await auth();
+  const userId = session?.user?.id;
 
   if (!userId) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
@@ -66,7 +67,7 @@ export async function POST(request: Request) {
   }
 
   // Fetch the session — must exist, be unused, and belong to this user
-  const [session] = await db
+  const [gameSession] = await db
     .select()
     .from(sessions)
     .where(
@@ -78,7 +79,7 @@ export async function POST(request: Request) {
     )
     .limit(1);
 
-  if (!session) {
+  if (!gameSession) {
     return Response.json(
       { error: "Session not found, already used, or does not belong to you" },
       { status: 403 }
@@ -86,7 +87,7 @@ export async function POST(request: Request) {
   }
 
   // Plausibility check: score vs elapsed time
-  const elapsedMs = Date.now() - session.startedAt.getTime();
+  const elapsedMs = Date.now() - gameSession.startedAt.getTime();
 
   if (elapsedMs < MIN_SESSION_DURATION_MS) {
     return Response.json(

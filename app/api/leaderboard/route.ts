@@ -1,7 +1,6 @@
 import { db } from "@/lib/db";
-import { scores } from "@/lib/db/schema";
-import { clerkClient } from "@clerk/nextjs/server";
-import { desc } from "drizzle-orm";
+import { scores, users } from "@/lib/db/schema";
+import { desc, inArray } from "drizzle-orm";
 
 const TOP_N = 10;
 
@@ -21,18 +20,16 @@ export async function GET() {
     return Response.json({ leaderboard: [] });
   }
 
-  // Fetch display names from Clerk for all unique user IDs
   const uniqueUserIds = [...new Set(topScores.map((s) => s.userId))];
-  const client = await clerkClient();
-  const usersResponse = await client.users.getUserList({
-    userId: uniqueUserIds,
-    limit: uniqueUserIds.length,
-  });
+  const userRows = await db
+    .select({ id: users.id, name: users.name, email: users.email })
+    .from(users)
+    .where(inArray(users.id, uniqueUserIds));
 
   const usernameById = new Map(
-    usersResponse.data.map((u) => [
+    userRows.map((u) => [
       u.id,
-      u.username ?? u.firstName ?? u.emailAddresses[0]?.emailAddress ?? "Unknown",
+      u.name ?? u.email ?? "Unknown",
     ])
   );
 

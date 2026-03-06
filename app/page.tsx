@@ -1,10 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { SignedIn, SignedOut, UserButton } from "@clerk/nextjs";
+import { useSession } from "next-auth/react";
 import { Button } from "@/components/ui/button";
+import { UserMenu } from "@/components/UserMenu";
 
 export default function Home() {
+  const { status } = useSession();
+  const isSignedIn = status === "authenticated";
+
   return (
     <div className="min-h-screen flex flex-col">
       <header className="border-b border-border px-6 py-4 flex items-center justify-between">
@@ -12,20 +16,24 @@ export default function Home() {
           Kensai
         </Link>
         <nav className="flex items-center gap-4">
-          <SignedOut>
-            <Button variant="ghost" asChild>
-              <Link href="/sign-in">Log in</Link>
-            </Button>
-            <Button asChild>
-              <Link href="/sign-up">Sign up</Link>
-            </Button>
-          </SignedOut>
-          <SignedIn>
-            <Button asChild>
-              <Link href="/kensai">Play Kensai</Link>
-            </Button>
-            <UserButton afterSignOutUrl="/" />
-          </SignedIn>
+          {!isSignedIn && (
+            <>
+              <Button variant="ghost" asChild>
+                <Link href="/sign-in">Log in</Link>
+              </Button>
+              <Button asChild>
+                <Link href="/sign-up">Sign up</Link>
+              </Button>
+            </>
+          )}
+          {isSignedIn && (
+            <>
+              <Button asChild>
+                <Link href="/kensai">Play Kensai</Link>
+              </Button>
+              <UserMenu />
+            </>
+          )}
         </nav>
       </header>
 
@@ -36,16 +44,15 @@ export default function Home() {
         <p className="text-muted-foreground text-lg mb-8 text-center max-w-md">
           Hack-and-slash action. Compete on the leaderboard. Master the arena.
         </p>
-        <SignedIn>
+        {isSignedIn ? (
           <Button size="lg" asChild>
             <Link href="/kensai">Play Kensai</Link>
           </Button>
-        </SignedIn>
-        <SignedOut>
+        ) : (
           <Button size="lg" asChild>
             <Link href="/sign-up">Get started</Link>
           </Button>
-        </SignedOut>
+        )}
       </main>
 
       <footer className="border-t border-border px-6 py-4 text-center text-sm text-muted-foreground">

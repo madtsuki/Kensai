@@ -1,16 +1,9 @@
-import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
+import NextAuth from "next-auth";
+import authConfig from "./auth.config";
 
-const isProtectedRoute = createRouteMatcher([
-  "/kensai(.*)",
-  "/api/sessions(.*)",
-  "/api/scores(.*)",
-]);
+const { auth } = NextAuth(authConfig);
 
-export default clerkMiddleware(async (auth, req) => {
-  if (isProtectedRoute(req)) {
-    await auth.protect();
-  }
-});
+export default auth;
 
 export const config = {
   matcher: [

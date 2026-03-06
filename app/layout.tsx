@@ -1,4 +1,4 @@
-import { ClerkProvider } from "@clerk/nextjs";
+import { Providers } from "@/components/providers";
 import type { Metadata } from "next";
 import "./globals.css";
 
@@ -13,10 +13,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <ClerkProvider>
-      <html lang="en">
-        <body>{children}</body>
-      </html>
-    </ClerkProvider>
+    <html lang="en">
+      <body>
+        <Providers>{children}</Providers>
+      </body>
+    </html>
   );
 }

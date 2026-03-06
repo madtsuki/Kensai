@@ -23,7 +23,7 @@ This spike reviews the Kensai codebase and proposes a reorganization plan to sup
 | **Config-driven constants** | `game/config/scoring.ts` | Single source of truth for scoring; shared with API validation. |
 | **BootScene → MainScene flow** | `game/scenes/` | Clear preload/create separation. |
 | **TypeScript standards** | `.cursor/rules/typescript-standards.mdc` | No `any`, no `as` assertions. |
-| **API route structure** | `app/api/*/route.ts` | Next.js Route Handlers, Clerk auth, Drizzle schema. |
+| **API route structure** | `app/api/*/route.ts` | Next.js Route Handlers, NextAuth auth, Drizzle schema. |
 
 ### Pain Points (Address in Reorg)
 
@@ -150,7 +150,7 @@ export class ApiService {
 | Game over (player death or quit) | `POST /api/scores` with GameState payload |
 | MenuScene "Leaderboard" tab | `GET /api/leaderboard` |
 
-**Auth:** Use `fetch` with credentials so Clerk cookies are sent. Ensure game page is under authenticated route if needed.
+**Auth:** Use `fetch` with credentials so NextAuth session cookies are sent. Ensure game page is under authenticated route if needed.
 
 ---
 

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { auth } from "@clerk/nextjs/server";
-import { UserButton } from "@clerk/nextjs";
+import { auth } from "@/auth";
+import { UserMenu } from "@/components/UserMenu";
 import { Gamepad2, User, BarChart3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -10,8 +10,8 @@ export default async function KensaiLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const { userId } = await auth();
-  if (!userId) {
+  const session = await auth();
+  if (!session?.user?.id) {
     redirect("/sign-in");
   }
 
@@ -28,7 +28,7 @@ export default async function KensaiLayout({
           <Link href="/kensai" className="font-bold text-lg">
             Kensai
           </Link>
-          <UserButton afterSignOutUrl="/" />
+          <UserMenu />
         </div>
         <nav className="flex-1 p-4 space-y-1">
           {navItems.map((item) => (

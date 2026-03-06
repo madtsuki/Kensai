@@ -40,7 +40,7 @@ async function fetchApi<T>(
     },
   });
 
-  // 401 = unauthorized; 404 = Clerk hides protected routes from unauthenticated API requests
+  // 401 = unauthorized; 404 = NextAuth middleware redirects unauthenticated API requests
   if (response.status === 401 || response.status === 404) {
     return null;
   }

@@ -44,32 +44,21 @@ export async function POST(request: Request) {
 - `{ ok: true, db: "not configured" }` – No DATABASE_URL
 - `{ ok: false, db: "error" }` – DB error
 
-## Future: Clerk Authentication
+## NextAuth.js Authentication
 
-To gate `/game` (or other routes) with Clerk:
+Authentication uses NextAuth.js v5 (Auth.js) with Credentials provider (email/password).
 
-1. Install: `pnpm add @clerk/nextjs`
-2. Add `NEXT_PUBLIC_CLERK_*` and `CLERK_SECRET_KEY` to `.env.local`
-3. Create `middleware.ts` (or `proxy.ts` in Next 16):
-
-```typescript
-import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
-
-const isProtectedRoute = createRouteMatcher(["/game(.*)"]);
-
-export default clerkMiddleware(async (auth, req) => {
-  if (isProtectedRoute(req)) await auth.protect();
-});
-```
-
-4. Wrap the app with `<ClerkProvider>` in the root layout
+1. Add `AUTH_SECRET` to `.env.local` (generate with `npx auth secret`)
+2. Sign up at `/sign-up` to create an account
+3. Sign in at `/sign-in`
+4. Protected routes: `/kensai(.*)`, `/api/sessions`, `/api/scores`
 
 ## Future: Paywall Schema
 
 When adding a paywall, consider tables like:
 
-- `users` – id, clerk_user_id, email, created_at
+- `users` – id, email, name, created_at (already exists)
 - `subscriptions` – user_id, plan, status, expires_at
 - `entitlements` – user_id, feature_key, granted_at
 
-API routes can use `auth()` from Clerk to get the current user, then query these tables before allowing access to premium content.
+API routes can use `auth()` from `@/auth` to get the current user, then query these tables before allowing access to premium content.
