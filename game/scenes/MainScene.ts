@@ -17,21 +17,21 @@ import {
   getSpawnCountForRound,
   PROJECTILE_DAMAGE,
 } from "../config/rounds";
+import { getSettings } from "@/lib/settings";
 
 export class MainScene extends Phaser.Scene {
   private map!: Phaser.Tilemaps.Tilemap;
   private player!: Phaser.Physics.Arcade.Sprite;
   private projectiles!: Phaser.Physics.Arcade.Group;
   private enemies!: Phaser.Physics.Arcade.Group;
-  private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
-  private wasd!: {
+  private moveKeys!: {
     up: Phaser.Input.Keyboard.Key;
     down: Phaser.Input.Keyboard.Key;
     left: Phaser.Input.Keyboard.Key;
     right: Phaser.Input.Keyboard.Key;
   };
-  private spaceKey!: Phaser.Input.Keyboard.Key;
-  private escapeKey!: Phaser.Input.Keyboard.Key;
+  private shootKey!: Phaser.Input.Keyboard.Key;
+  private pauseKey!: Phaser.Input.Keyboard.Key;
   private hud!: HUD;
   private roundOverlay!: RoundCompleteOverlay;
   private lastFacingDirection: { vx: number; vy: number } = { vx: 0, vy: 1 };
@@ -135,24 +135,22 @@ export class MainScene extends Phaser.Scene {
   }
 
   private setupInput() {
-    this.cursors = this.input.keyboard!.createCursorKeys();
-    this.wasd = {
-      up: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.W),
-      down: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.S),
-      left: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.A),
-      right: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.D),
+    const settings = getSettings();
+    const kb = settings.keybindings;
+
+    this.moveKeys = {
+      up: this.input.keyboard!.addKey(kb.moveUp),
+      down: this.input.keyboard!.addKey(kb.moveDown),
+      left: this.input.keyboard!.addKey(kb.moveLeft),
+      right: this.input.keyboard!.addKey(kb.moveRight),
     };
-    this.spaceKey = this.input.keyboard!.addKey(
-      Phaser.Input.Keyboard.KeyCodes.SPACE
-    );
-    this.escapeKey = this.input.keyboard!.addKey(
-      Phaser.Input.Keyboard.KeyCodes.ESC
-    );
+    this.shootKey = this.input.keyboard!.addKey(kb.shoot);
+    this.pauseKey = this.input.keyboard!.addKey(kb.pause);
 
     // Focus canvas on click so keyboard input works reliably
     this.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
       if (this.roundOverlayVisible) return;
-      if (pointer.leftButtonDown()) {
+      if (settings.aimMode === "aim" && pointer.leftButtonDown()) {
         this.shoot();
       }
       this.scale.canvas?.setAttribute("tabindex", "0");
@@ -191,21 +189,29 @@ export class MainScene extends Phaser.Scene {
       this.player.anims.play("player-attack", false);
     }
 
-    const pointer = this.input.activePointer;
-    pointer.updateWorldPoint(this.cameras.main);
-
+    const settings = getSettings();
     let targetX: number;
     let targetY: number;
-    const pointerValid =
-      Number.isFinite(pointer.worldX) && Number.isFinite(pointer.worldY);
-    if (pointerValid) {
-      targetX = pointer.worldX;
-      targetY = pointer.worldY;
-    } else {
+
+    if (settings.aimMode === "straight") {
       const { vx, vy } = this.lastFacingDirection;
       const len = Math.sqrt(vx * vx + vy * vy) || 1;
       targetX = this.player.x + (vx / len) * 100;
       targetY = this.player.y + (vy / len) * 100;
+    } else {
+      const pointer = this.input.activePointer;
+      pointer.updateWorldPoint(this.cameras.main);
+      const pointerValid =
+        Number.isFinite(pointer.worldX) && Number.isFinite(pointer.worldY);
+      if (pointerValid) {
+        targetX = pointer.worldX;
+        targetY = pointer.worldY;
+      } else {
+        const { vx, vy } = this.lastFacingDirection;
+        const len = Math.sqrt(vx * vx + vy * vy) || 1;
+        targetX = this.player.x + (vx / len) * 100;
+        targetY = this.player.y + (vy / len) * 100;
+      }
     }
 
     const baseAngle = Phaser.Math.Angle.Between(
@@ -245,8 +251,8 @@ export class MainScene extends Phaser.Scene {
     const spawnLayer = this.map.getObjectLayer("SpawnPoints");
     if (spawnLayer && spawnLayer.objects.length > 0) {
       const point = Phaser.Utils.Array.GetRandom(spawnLayer.objects);
-      x = point.x;
-      y = point.y;
+      x = point.x ?? 0;
+      y = point.y ?? 0;
     } else {
       const bounds = this.physics.world.bounds;
       const side = Phaser.Math.Between(0, 3);
@@ -353,14 +359,15 @@ export class MainScene extends Phaser.Scene {
     const e = "gameObject" in enemy ? enemy.gameObject : enemy;
     proj.destroy();
 
-    const currentHp = e.getData("hp");
+    const enemyObj = e as Phaser.GameObjects.GameObject;
+    const currentHp = enemyObj.getData("hp");
     const hp =
       typeof currentHp === "number" ? currentHp : 0;
     const newHp = Math.max(0, hp - PROJECTILE_DAMAGE);
-    e.setData("hp", newHp);
+    enemyObj.setData("hp", newHp);
 
     if (newHp <= 0) {
-      e.destroy();
+      enemyObj.destroy();
       GameState.get().addScore(POINTS_PER_KILL);
       GameState.get().incrementStat("kills", 1);
       GameState.get().incrementRoundKill();
@@ -408,8 +415,8 @@ export class MainScene extends Phaser.Scene {
 
     if (this.roundOverlayVisible) return;
 
-    // Game over on ESC
-    if (Phaser.Input.Keyboard.JustDown(this.escapeKey)) {
+    // Game over on pause key
+    if (Phaser.Input.Keyboard.JustDown(this.pauseKey)) {
       this.handleGameOver();
       return;
     }
@@ -421,13 +428,13 @@ export class MainScene extends Phaser.Scene {
       this.player.setAlpha(1);
     }
 
-    // Movement (WASD + Arrow keys)
+    // Movement (from keybindings)
     let vx = 0;
     let vy = 0;
-    if (this.cursors.left.isDown || this.wasd.left.isDown) vx -= 1;
-    if (this.cursors.right.isDown || this.wasd.right.isDown) vx += 1;
-    if (this.cursors.up.isDown || this.wasd.up.isDown) vy -= 1;
-    if (this.cursors.down.isDown || this.wasd.down.isDown) vy += 1;
+    if (this.moveKeys.left.isDown) vx -= 1;
+    if (this.moveKeys.right.isDown) vx += 1;
+    if (this.moveKeys.up.isDown) vy -= 1;
+    if (this.moveKeys.down.isDown) vy += 1;
 
     if (vx !== 0 || vy !== 0) {
       const len = Math.sqrt(vx * vx + vy * vy) || 1;
@@ -455,7 +462,7 @@ export class MainScene extends Phaser.Scene {
       }
     }
 
-    if (Phaser.Input.Keyboard.JustDown(this.spaceKey)) {
+    if (Phaser.Input.Keyboard.JustDown(this.shootKey)) {
       this.shoot();
     }
 

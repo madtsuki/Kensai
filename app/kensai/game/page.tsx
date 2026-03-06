@@ -1,6 +1,8 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import dynamic from "next/dynamic";
+import { getSettings, keyCodeToLabel } from "@/lib/settings";
 
 const PhaserGame = dynamic(
   () => import("@/components/PhaserGame").then((m) => m.PhaserGame),
@@ -14,17 +16,53 @@ const PhaserGame = dynamic(
   }
 );
 
+function ControlsHint() {
+  const [settings, setSettings] = useState<ReturnType<typeof getSettings> | null>(
+    null
+  );
+
+  useEffect(() => {
+    setSettings(getSettings());
+  }, []);
+
+  if (!settings) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        <span className="text-primary">WASD</span> Move &nbsp;|&nbsp;
+        <span className="text-primary">Mouse</span> Aim &nbsp;|&nbsp;
+        <span className="text-primary">Click</span> or{" "}
+        <span className="text-primary">SPACE</span> Shoot
+      </p>
+    );
+  }
+
+  const shootKey = keyCodeToLabel(settings.keybindings.shoot);
+
+  if (settings.aimMode === "straight") {
+    return (
+      <p className="text-sm text-muted-foreground">
+        <span className="text-primary">WASD</span> Move & Aim &nbsp;|&nbsp;
+        <span className="text-primary">{shootKey}</span> Shoot
+      </p>
+    );
+  }
+
+  return (
+    <p className="text-sm text-muted-foreground">
+      <span className="text-primary">WASD</span> Move &nbsp;|&nbsp;
+      <span className="text-primary">Mouse</span> Aim &nbsp;|&nbsp;
+      <span className="text-primary">Click</span> or{" "}
+      <span className="text-primary">{shootKey}</span> Shoot
+    </p>
+  );
+}
+
 export default function GamePage() {
   return (
     <div className="flex flex-col h-full w-full overflow-hidden">
       <div className="shrink-0 px-4 py-2 text-center">
         <h1 className="text-xl font-bold mb-1">Kensai</h1>
-        <p className="text-sm text-muted-foreground">
-          <span className="text-primary">WASD</span> Move &nbsp;|&nbsp;
-          <span className="text-primary">Mouse</span> Aim &nbsp;|&nbsp;
-          <span className="text-primary">Click</span> or{" "}
-          <span className="text-primary">SPACE</span> Shoot
-        </p>
+        <ControlsHint />
       </div>
       <div className="flex-1 min-h-0 w-full overflow-hidden">
         <PhaserGame />

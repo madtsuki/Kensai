@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { UserMenu } from "@/components/UserMenu";
-import { Gamepad2, User, BarChart3 } from "lucide-react";
+import { Gamepad2, User, BarChart3, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export default async function KensaiLayout({
@@ -19,6 +19,7 @@ export default async function KensaiLayout({
     { href: "/kensai/game", label: "Game", icon: Gamepad2 },
     { href: "/kensai/profile", label: "Profile", icon: User },
     { href: "/kensai/stats", label: "Stats", icon: BarChart3 },
+    { href: "/kensai/settings", label: "Settings", icon: Settings },
   ];
 
   return (

@@ -3,8 +3,12 @@ import { BootScene } from "./scenes/BootScene";
 import { MenuScene } from "./scenes/MenuScene";
 import { MainScene } from "./scenes/MainScene";
 import { GameOverScene } from "./scenes/GameOverScene";
+import { getSettings, getAllKeyCodes } from "@/lib/settings";
 
 export default function StartGame(containerId: string): Phaser.Game {
+  const settings = getSettings();
+  const captureKeys = getAllKeyCodes(settings);
+
   const config: Phaser.Types.Core.GameConfig = {
     type: Phaser.AUTO,
     width: 1280,
@@ -23,18 +27,7 @@ export default function StartGame(containerId: string): Phaser.Game {
     },
     input: {
       keyboard: {
-        capture: [
-          Phaser.Input.Keyboard.KeyCodes.W,
-          Phaser.Input.Keyboard.KeyCodes.A,
-          Phaser.Input.Keyboard.KeyCodes.S,
-          Phaser.Input.Keyboard.KeyCodes.D,
-          Phaser.Input.Keyboard.KeyCodes.SPACE,
-          Phaser.Input.Keyboard.KeyCodes.ESC,
-          Phaser.Input.Keyboard.KeyCodes.UP,
-          Phaser.Input.Keyboard.KeyCodes.DOWN,
-          Phaser.Input.Keyboard.KeyCodes.LEFT,
-          Phaser.Input.Keyboard.KeyCodes.RIGHT,
-        ],
+        capture: captureKeys,
       },
     },
     scene: [BootScene, MenuScene, MainScene, GameOverScene],
