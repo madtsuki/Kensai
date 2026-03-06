@@ -330,7 +330,7 @@ export class MainScene extends Phaser.Scene {
       | Phaser.Tilemaps.Tile
   ): void {
     if (this.gameOverTriggered) return;
-    const now = this.time.now;
+    const now = Date.now();
     if (now < this.invincibleUntil) return;
 
     this.invincibleUntil = now + PLAYER_INVINCIBILITY_MS;
@@ -396,6 +396,9 @@ export class MainScene extends Phaser.Scene {
     }
     gameState.advanceRound();
 
+    // Reset invincibility so player can take damage in the new round
+    this.invincibleUntil = 0;
+
     // Clear the field for the new round
     this.enemies.clear(true, true);
     this.projectiles.clear(true, true);
@@ -421,9 +424,10 @@ export class MainScene extends Phaser.Scene {
       return;
     }
 
-    // Invincibility flash
-    if (this.time.now < this.invincibleUntil) {
-      this.player.setAlpha(Math.sin(this.time.now * 0.015) > 0 ? 1 : 0.4);
+    // Invincibility flash (use Date.now() so timing isn't affected by physics pause / tab focus)
+    const now = Date.now();
+    if (now < this.invincibleUntil) {
+      this.player.setAlpha(Math.sin(now * 0.015) > 0 ? 1 : 0.4);
     } else {
       this.player.setAlpha(1);
     }
