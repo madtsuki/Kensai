@@ -43,6 +43,11 @@ export class MainScene extends Phaser.Scene {
     super({ key: "MainScene" });
   }
 
+  shutdown() {
+    this.hud?.destroy();
+    this.roundOverlay?.destroy();
+  }
+
   async create() {
     this.cameras.main.setBackgroundColor("#0a0a0f");
 

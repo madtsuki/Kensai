@@ -194,6 +194,7 @@ export class HUD {
   // ── Updates ─────────────────────────────────────────────────────────────────
 
   private updateAll(): void {
+    if (!this.root?.active) return;
     this.updateHealth();
     this.roundText?.setText(`ROUND ${this.gameState.getRound()}`);
     this.scoreText?.setText(String(this.gameState.getScore()));
