@@ -185,9 +185,11 @@ export class GameState {
     if (sessionId === null) {
       throw new Error("Cannot create API payload: no session");
     }
-    const stats = { ...this.state.stats };
-    stats.roundsCompleted = this.state.round - 1;
-    stats.maxRound = this.state.round;
+    const stats: Record<string, number> = {
+      ...this.state.stats,
+      roundsCompleted: this.state.round - 1,
+      maxRound: this.state.round,
+    };
     return {
       sessionId,
       score: this.state.score,
