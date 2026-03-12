@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import { BootScene } from "./scenes/BootScene";
 import { MenuScene } from "./scenes/MenuScene";
 import { MainScene } from "./scenes/MainScene";
+import { UIScene } from "./scenes/UIScene";
 import { GameOverScene } from "./scenes/GameOverScene";
 import { getSettings, getAllKeyCodes } from "@/lib/settings";
 
@@ -16,7 +17,7 @@ export default function StartGame(containerId: string): Phaser.Game {
     parent: containerId,
     backgroundColor: "#0a0a0f",
     scale: {
-      mode: Phaser.Scale.RESIZE,
+      mode: Phaser.Scale.FIT,
       autoCenter: Phaser.Scale.CENTER_BOTH,
     },
     physics: {
@@ -30,7 +31,7 @@ export default function StartGame(containerId: string): Phaser.Game {
         capture: captureKeys,
       },
     },
-    scene: [BootScene, MenuScene, MainScene, GameOverScene],
+    scene: [BootScene, MenuScene, MainScene, UIScene, GameOverScene],
   };
 
   return new Phaser.Game(config);

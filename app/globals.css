@@ -129,3 +129,9 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* Phaser canvas: fill container, no inline gap */
+#game-container canvas {
+  display: block;
+  margin: 0 auto;
+}

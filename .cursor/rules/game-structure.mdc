@@ -7,8 +7,12 @@ alwaysApply: false
 # Game Code Structure
 
 - Phaser game logic: `game/`
-- Scenes: `game/scenes/`
+- Entry point: `game/main.ts`
+- Scenes: `game/scenes/` (BootScene, MenuScene, MainScene, UIScene, GameOverScene)
 - Config/constants: `game/config/`
 - Global state: `game/state/GameState.ts`
 - API calls: `game/services/ApiService.ts`
-- UI components: `game/ui/`
+- UI components: `game/ui/` (HUD, RoundCompleteOverlay)
+- Event bus: `game/EventBus.ts`
+
+**Important:** If you make any change to the file structure (new folders, moved files, renamed modules), you must update this rule to reflect the new structure.

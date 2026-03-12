@@ -29,9 +29,9 @@ export class RoundCompleteOverlay {
     this.hide();
 
     const gameState = GameState.get();
-    const cam = this.scene.cameras.main;
-    const cx = cam.width / 2;
-    const cy = cam.height / 2;
+    // Use scale for fixed screen coordinates (UIScene has no camera scroll)
+    const cx = this.scene.scale.width / 2;
+    const cy = this.scene.scale.height / 2;
 
     const durationMs = gameState.getRoundDurationMs();
     const minutes = Math.floor(durationMs / 60000);
@@ -61,10 +61,13 @@ export class RoundCompleteOverlay {
       gameState.getTalentPoints() === 0 ||
       TALENT_IDS.every((id) => gameState.getTalentRank(id) >= getTalentDefinition(id).maxRanks);
 
-    // Full-screen dim
+    const w = this.scene.scale.width;
+    const h = this.scene.scale.height;
+
+    // Full-screen dim (cover viewport)
     add(
       this.scene.add
-        .rectangle(cx, cy, cam.width + 100, cam.height + 100, 0x000000, 0.72)
+        .rectangle(cx, cy, w + 100, h + 100, 0x000000, 0.72)
         .setInteractive({ useHandCursor: false })
     );
 

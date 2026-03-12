@@ -61,7 +61,7 @@ export const PhaserGame = forwardRef<IRefPhaserGame, PhaserGameProps>(
     return (
       <div
         id="game-container"
-        className="w-full h-full min-h-[400px]"
+        className="w-full h-full min-h-[400px] overflow-hidden"
       />
     );
   }

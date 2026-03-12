@@ -2,8 +2,6 @@ import Phaser from "phaser";
 import { EventBus } from "../EventBus";
 import { GameState } from "../state/GameState";
 import { ApiService } from "../services/ApiService";
-import { HUD } from "../ui/HUD";
-import { RoundCompleteOverlay } from "../ui/RoundCompleteOverlay";
 import { POINTS_PER_KILL } from "../config/scoring";
 import {
   PLAYER_SPEED,
@@ -32,8 +30,6 @@ export class MainScene extends Phaser.Scene {
   };
   private shootKey!: Phaser.Input.Keyboard.Key;
   private pauseKey!: Phaser.Input.Keyboard.Key;
-  private hud!: HUD;
-  private roundOverlay!: RoundCompleteOverlay;
   private lastFacingDirection: { vx: number; vy: number } = { vx: 0, vy: 1 };
   private gameOverTriggered = false;
   private invincibleUntil = 0;
@@ -44,8 +40,8 @@ export class MainScene extends Phaser.Scene {
   }
 
   shutdown() {
-    this.hud?.destroy();
-    this.roundOverlay?.destroy();
+    this.scene.stop("UIScene");
+    EventBus.removeListener("round-continue", this.onRoundContinue);
   }
 
   async create() {
@@ -122,12 +118,8 @@ export class MainScene extends Phaser.Scene {
       this
     );
 
-    this.hud = new HUD(this, GameState.get());
-    this.hud.create();
-
-    this.roundOverlay = new RoundCompleteOverlay(this, {
-      onContinue: () => this.onRoundContinue(),
-    });
+    this.scene.launch("UIScene");
+    EventBus.on("round-continue", this.onRoundContinue);
 
     this.startEnemySpawn();
 
@@ -377,12 +369,12 @@ export class MainScene extends Phaser.Scene {
         GameState.get().addTalentPoint();
         this.player.setVelocity(0, 0);
         this.physics.pause();
-        this.roundOverlay.show();
+        EventBus.emit("round-complete");
       }
     }
   }
 
-  private async onRoundContinue() {
+  private onRoundContinue = async () => {
     const gameState = GameState.get();
     const sessionId = gameState.getSessionId();
     if (sessionId !== null) {
@@ -408,14 +400,11 @@ export class MainScene extends Phaser.Scene {
     const mapHeightPx = this.map.heightInPixels;
     this.player.setPosition(mapWidthPx / 2, mapHeightPx / 2);
 
-    this.roundOverlay.hide();
     this.roundOverlayVisible = false;
     this.physics.resume();
-  }
+  };
 
   update() {
-    this.hud.update();
-
     if (this.roundOverlayVisible) return;
 
     // Game over on pause key
