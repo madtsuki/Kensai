@@ -19,10 +19,10 @@ export class BootScene extends Phaser.Scene {
     characterLoader.preload("player");
 
     // Projectile: shuriken
-    this.load.image("projectile", "/assets/items/projectile/Shuriken.png");
+    this.load.image("projectile", "/assets/items/fx/projectile/Shuriken.png");
 
     // Skull enemy: 64x64 sprite sheet, 4x4 grid of 16x16 frames
-    this.load.spritesheet("enemy", "/assets/actor/monsters/skull/SpriteSheet.png", {
+    this.load.spritesheet("enemy", "/assets/actor/monsters/skullblue/SpriteSheet.png", {
       frameWidth: 16,
       frameHeight: 16,
     });
