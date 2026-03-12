@@ -449,7 +449,7 @@ export class MainScene extends Phaser.Scene {
       this.lastFacingDirection = { vx, vy };
       this.player.setFlipX(false);
       const targetAnim = this.getWalkAnimForDirection(vx, vy);
-      if (this.player.anims.currentAnim?.key !== targetAnim) {
+      if (this.anims.exists(targetAnim) && this.player.anims.currentAnim?.key !== targetAnim) {
         this.player.anims.play(targetAnim, true);
       }
     } else {
@@ -459,7 +459,7 @@ export class MainScene extends Phaser.Scene {
         this.lastFacingDirection.vx,
         this.lastFacingDirection.vy
       );
-      if (this.player.anims.currentAnim?.key !== targetAnim) {
+      if (this.anims.exists(targetAnim) && this.player.anims.currentAnim?.key !== targetAnim) {
         this.player.anims.play(targetAnim, true);
       }
     }
