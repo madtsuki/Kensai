@@ -51,6 +51,11 @@ export class MainScene extends Phaser.Scene {
   async create() {
     this.cameras.main.setBackgroundColor("#0a0a0f");
 
+    // Reset scene state (persists across retry when Phaser reuses the scene instance)
+    this.gameOverTriggered = false;
+    this.invincibleUntil = 0;
+    this.roundOverlayVisible = false;
+
     // Set up input immediately so update() can use keys before any async work completes
     this.setupInput();
 
