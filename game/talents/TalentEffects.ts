@@ -3,31 +3,24 @@ import { getTalentDefinition, type TalentId } from "../config/talents";
 
 /** Returns speed multiplier (1 + swift value). Base is 1. */
 export function getPlayerSpeedMultiplier(gameState: GameState): number {
-  const rank = gameState.getTalentRank("swift");
-  const value = getTalentDefinition("swift").getValue(rank);
-  return 1 + value;
+  return 1 + gameState.getTalentValue("swift");
 }
 
 /** Returns shoot chance values for triple_shot and omnidirectional_burst. */
 export function getShootChances(gameState: {
-  getTalentRank(id: TalentId): number;
+  getTalentValue(id: TalentId): number;
 }): { triple_shot: number; omnidirectional_burst: number } {
-  const tripleRank = gameState.getTalentRank("triple_shot");
-  const omniRank = gameState.getTalentRank("omnidirectional_burst");
   return {
-    triple_shot: getTalentDefinition("triple_shot").getValue(tripleRank),
-    omnidirectional_burst: getTalentDefinition("omnidirectional_burst").getValue(
-      omniRank
-    ),
+    triple_shot: gameState.getTalentValue("triple_shot"),
+    omnidirectional_burst: gameState.getTalentValue("omnidirectional_burst"),
   };
 }
 
 /** Returns extra health bars from extra_health talent. */
 export function getMaxHealthModifier(gameState: {
-  getTalentRank(id: TalentId): number;
+  getTalentValue(id: TalentId): number;
 }): number {
-  const rank = gameState.getTalentRank("extra_health");
-  return getTalentDefinition("extra_health").getValue(rank);
+  return gameState.getTalentValue("extra_health");
 }
 
 /** Immediate effects when a talent is spent (e.g. extra_health heals). */
