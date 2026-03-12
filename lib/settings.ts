@@ -90,14 +90,32 @@ export function getSettings(): GameSettings {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_SETTINGS;
-    const parsed = JSON.parse(raw) as Partial<GameSettings>;
-    return {
-      aimMode: parsed.aimMode === "straight" ? "straight" : "aim",
-      keybindings: {
-        ...DEFAULT_KEYBINDINGS,
-        ...parsed.keybindings,
-      },
-    };
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null) return DEFAULT_SETTINGS;
+    const aimModeVal = Object.getOwnPropertyDescriptor(parsed, "aimMode")
+      ?.value;
+    const aimMode = aimModeVal === "straight" ? "straight" : "aim";
+    const keybindingsVal = Object.getOwnPropertyDescriptor(
+      parsed,
+      "keybindings"
+    )?.value;
+    const KEYBINDING_KEYS: (keyof Keybindings)[] = [
+      "moveUp",
+      "moveDown",
+      "moveLeft",
+      "moveRight",
+      "shoot",
+      "pause",
+    ];
+    const keybindings: Keybindings = { ...DEFAULT_KEYBINDINGS };
+    if (typeof keybindingsVal === "object" && keybindingsVal !== null) {
+      for (const key of KEYBINDING_KEYS) {
+        const val = Object.getOwnPropertyDescriptor(keybindingsVal, key)
+          ?.value;
+        if (typeof val === "number") keybindings[key] = val;
+      }
+    }
+    return { aimMode, keybindings };
   } catch {
     return DEFAULT_SETTINGS;
   }

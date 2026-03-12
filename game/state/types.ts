@@ -1,5 +1,4 @@
 import type { TalentId } from "../config/talents";
-import { TALENT_IDS } from "../config/talents";
 
 export type StatKey =
   | "kills"
@@ -23,12 +22,15 @@ export function createInitialStats(): Record<StatKey, number> {
   };
 }
 
+const INITIAL_TALENTS: Record<TalentId, number> = {
+  omnidirectional_burst: 0,
+  triple_shot: 0,
+  swift: 0,
+  extra_health: 0,
+};
+
 export function createInitialTalents(): Record<TalentId, number> {
-  const talents: Record<TalentId, number> = {} as Record<TalentId, number>;
-  for (const id of TALENT_IDS) {
-    talents[id] = 0;
-  }
-  return talents;
+  return { ...INITIAL_TALENTS };
 }
 
 export interface GameStateShape {

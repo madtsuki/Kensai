@@ -11,15 +11,19 @@ interface RoundSubmission {
   scoreAtEnd: number;
 }
 
+function getProp(obj: object, key: string): unknown {
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  return desc?.value;
+}
+
 function isRoundSubmission(body: unknown): body is RoundSubmission {
+  if (typeof body !== "object" || body === null) return false;
   return (
-    typeof body === "object" &&
-    body !== null &&
-    typeof (body as Record<string, unknown>).sessionId === "string" &&
-    typeof (body as Record<string, unknown>).roundNumber === "number" &&
-    typeof (body as Record<string, unknown>).kills === "number" &&
-    typeof (body as Record<string, unknown>).durationMs === "number" &&
-    typeof (body as Record<string, unknown>).scoreAtEnd === "number"
+    typeof getProp(body, "sessionId") === "string" &&
+    typeof getProp(body, "roundNumber") === "number" &&
+    typeof getProp(body, "kills") === "number" &&
+    typeof getProp(body, "durationMs") === "number" &&
+    typeof getProp(body, "scoreAtEnd") === "number"
   );
 }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import dynamic from "next/dynamic";
 import { getSettings, keyCodeToLabel } from "@/lib/settings";
 
@@ -17,25 +17,7 @@ const PhaserGame = dynamic(
 );
 
 function ControlsHint() {
-  const [settings, setSettings] = useState<ReturnType<typeof getSettings> | null>(
-    null
-  );
-
-  useEffect(() => {
-    setSettings(getSettings());
-  }, []);
-
-  if (!settings) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        <span className="text-primary">WASD</span> Move &nbsp;|&nbsp;
-        <span className="text-primary">Mouse</span> Aim &nbsp;|&nbsp;
-        <span className="text-primary">Click</span> or{" "}
-        <span className="text-primary">SPACE</span> Shoot
-      </p>
-    );
-  }
-
+  const [settings] = useState(() => getSettings());
   const shootKey = keyCodeToLabel(settings.keybindings.shoot);
 
   if (settings.aimMode === "straight") {

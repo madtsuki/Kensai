@@ -49,6 +49,8 @@ async function fetchApi<T>(
     throw new Error(`API error: ${response.status} ${response.statusText}`);
   }
 
+  // JSON.parse returns unknown; API responses are trusted per endpoint contract
+  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
   return response.json() as Promise<T>;
 }
 

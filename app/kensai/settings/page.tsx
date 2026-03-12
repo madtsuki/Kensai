@@ -20,6 +20,15 @@ import {
   type KeybindingAction,
 } from "@/lib/settings";
 
+const KEYBINDING_ACTIONS: KeybindingAction[] = [
+  "moveUp",
+  "moveDown",
+  "moveLeft",
+  "moveRight",
+  "shoot",
+  "pause",
+];
+
 const KEYBINDING_LABELS: Record<KeybindingAction, string> = {
   moveUp: "Move Up",
   moveDown: "Move Down",
@@ -30,14 +39,10 @@ const KEYBINDING_LABELS: Record<KeybindingAction, string> = {
 };
 
 export default function SettingsPage() {
-  const [settings, setSettings] = useState<GameSettings>(DEFAULT_SETTINGS);
+  const [settings, setSettings] = useState<GameSettings>(() => getSettings());
   const [listeningFor, setListeningFor] = useState<KeybindingAction | null>(
     null
   );
-
-  useEffect(() => {
-    setSettings(getSettings());
-  }, []);
 
   const persist = useCallback((next: GameSettings) => {
     setSettings(next);
@@ -49,7 +54,9 @@ export default function SettingsPage() {
     const handler = (e: KeyboardEvent) => {
       e.preventDefault();
       e.stopPropagation();
-      const code = e.keyCode ?? (e as unknown as { which?: number }).which;
+      const whichVal = Object.getOwnPropertyDescriptor(e, "which")?.value;
+      const code =
+        e.keyCode ?? (typeof whichVal === "number" ? whichVal : undefined);
       if (typeof code !== "number" || code === 0) return;
       if (code === 27) {
         setListeningFor(null);
@@ -114,16 +121,7 @@ export default function SettingsPage() {
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-3">
-            {(
-              [
-                "moveUp",
-                "moveDown",
-                "moveLeft",
-                "moveRight",
-                "shoot",
-                "pause",
-              ] as KeybindingAction[]
-            ).map((action) => (
+            {KEYBINDING_ACTIONS.map((action) => (
               <div
                 key={action}
                 className="flex items-center justify-between gap-4 py-2"

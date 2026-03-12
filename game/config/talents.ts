@@ -76,9 +76,12 @@ export const TALENT_DEFINITIONS: Record<TalentId, TalentDefinition> = {
   },
 };
 
-export const TALENT_IDS: TalentId[] = Object.keys(
-  TALENT_DEFINITIONS
-) as TalentId[];
+export const TALENT_IDS: TalentId[] = [
+  "omnidirectional_burst",
+  "triple_shot",
+  "swift",
+  "extra_health",
+];
 
 export function getTalentDefinition(id: TalentId): TalentDefinition {
   return TALENT_DEFINITIONS[id];

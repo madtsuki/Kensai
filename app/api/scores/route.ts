@@ -13,12 +13,16 @@ interface ScoreSubmission {
   stats?: Record<string, number>;
 }
 
+function getProp(obj: object, key: string): unknown {
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  return desc?.value;
+}
+
 function isScoreSubmission(body: unknown): body is ScoreSubmission {
+  if (typeof body !== "object" || body === null) return false;
   return (
-    typeof body === "object" &&
-    body !== null &&
-    typeof (body as Record<string, unknown>).sessionId === "string" &&
-    typeof (body as Record<string, unknown>).score === "number"
+    typeof getProp(body, "sessionId") === "string" &&
+    typeof getProp(body, "score") === "number"
   );
 }
 

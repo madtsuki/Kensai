@@ -47,11 +47,11 @@ export class RoundCompleteOverlay {
     const halfH = overlayHeight / 2;
 
     const add = <T extends Phaser.GameObjects.GameObject>(obj: T): T => {
-      if ("setScrollFactor" in obj) {
-        (obj as unknown as Phaser.GameObjects.Components.ScrollFactor).setScrollFactor(0);
+      if ("setScrollFactor" in obj && typeof obj.setScrollFactor === "function") {
+        Reflect.apply(obj.setScrollFactor, obj, [0]);
       }
-      if ("setDepth" in obj) {
-        (obj as unknown as Phaser.GameObjects.Components.Depth).setDepth(200);
+      if ("setDepth" in obj && typeof obj.setDepth === "function") {
+        Reflect.apply(obj.setDepth, obj, [200]);
       }
       this.objects.push(obj);
       return obj;

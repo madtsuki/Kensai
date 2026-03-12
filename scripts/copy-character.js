@@ -10,6 +10,7 @@
  * If assetPrefix is omitted, it derives from characterId (e.g. NinjaRed -> ninja-red).
  */
 
+/* eslint-disable @typescript-eslint/no-require-imports */
 const fs = require("fs");
 const path = require("path");
 

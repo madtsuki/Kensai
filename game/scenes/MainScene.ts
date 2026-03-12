@@ -319,12 +319,12 @@ export class MainScene extends Phaser.Scene {
   }
 
   private playerHitByEnemy(
-    playerObj:
+    _playerObj:
       | Phaser.Types.Physics.Arcade.GameObjectWithBody
       | Phaser.Physics.Arcade.Body
       | Phaser.Physics.Arcade.StaticBody
       | Phaser.Tilemaps.Tile,
-    enemyObj:
+    _enemyObj:
       | Phaser.Types.Physics.Arcade.GameObjectWithBody
       | Phaser.Physics.Arcade.Body
       | Phaser.Physics.Arcade.StaticBody
@@ -360,7 +360,7 @@ export class MainScene extends Phaser.Scene {
     const e = "gameObject" in enemy ? enemy.gameObject : enemy;
     proj.destroy();
 
-    const enemyObj = e as Phaser.GameObjects.GameObject;
+    const enemyObj = "gameObject" in e ? e.gameObject : e;
     const currentHp = enemyObj.getData("hp");
     const hp =
       typeof currentHp === "number" ? currentHp : 0;
