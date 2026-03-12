@@ -2,11 +2,12 @@ import Phaser from "phaser";
 import type { CharacterConfig } from "./config/CharacterConfig";
 import { NINJA_ADVENTURE_FRAME_LAYOUT } from "./config/CharacterConfig";
 
-const ASSETS_ACTOR_BASE = "/assets/actor";
+const ASSETS_BASE = "/assets";
 
 /**
  * Loads and registers character animations from the Ninja Adventure pack.
  * Use in BootScene to load any character by config.
+ * Assets are expected at: public/assets/Actor/Characters/{Name}/SeparateAnim/
  */
 export class CharacterLoader {
   constructor(
@@ -19,7 +20,7 @@ export class CharacterLoader {
    * Textures are registered with outputPrefix so MainScene can use "player-idle", etc.
    */
   preload(outputPrefix: string = "player"): void {
-    const base = `${ASSETS_ACTOR_BASE}/${this.config.assetPath}/animations`;
+    const base = `${ASSETS_BASE}/${this.config.assetPath}/SeparateAnim`;
     this.scene.load.spritesheet(`${outputPrefix}-idle`, `${base}/Idle.png`, {
       frameWidth: 16,
       frameHeight: 16,
