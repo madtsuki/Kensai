@@ -15,6 +15,10 @@ import {
   getSpawnCountForRound,
   PROJECTILE_DAMAGE,
 } from "../config/rounds";
+import {
+  getPlayerSpeedMultiplier,
+  getShootChances,
+} from "../talents/TalentEffects";
 import { getSettings } from "@/lib/settings";
 
 export class MainScene extends Phaser.Scene {
@@ -214,8 +218,8 @@ export class MainScene extends Phaser.Scene {
     );
 
     const gameState = GameState.get();
-    const tripleChance = gameState.getTalentValue("triple_shot");
-    const omniChance = gameState.getTalentValue("omnidirectional_burst");
+    const { triple_shot: tripleChance, omnidirectional_burst: omniChance } =
+      getShootChances(gameState);
 
     // Triple Shot: chance to fire 3 projectiles (aimed, -15°, +15°)
     if (tripleChance > 0 && Math.random() < tripleChance) {
@@ -431,8 +435,8 @@ export class MainScene extends Phaser.Scene {
 
     if (vx !== 0 || vy !== 0) {
       const len = Math.sqrt(vx * vx + vy * vy) || 1;
-      const swiftMult = 1 + GameState.get().getTalentValue("swift");
-      const speed = PLAYER_SPEED * swiftMult;
+      const speedMult = getPlayerSpeedMultiplier(GameState.get());
+      const speed = PLAYER_SPEED * speedMult;
       this.player.setVelocity(
         (vx / len) * speed,
         (vy / len) * speed

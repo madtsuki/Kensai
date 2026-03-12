@@ -4,12 +4,11 @@ export type TalentId =
   | "swift"
   | "extra_health";
 
-export const TALENT_IDS: TalentId[] = [
-  "omnidirectional_burst",
-  "triple_shot",
-  "swift",
-  "extra_health",
-];
+export type TalentEffectType =
+  | "playerSpeed"
+  | "maxHealth"
+  | "shootChance"
+  | "onSpend";
 
 export interface TalentDefinition {
   id: TalentId;
@@ -17,6 +16,8 @@ export interface TalentDefinition {
   description: string;
   maxRanks: number;
   getValue: (rank: number) => number;
+  /** Which gameplay systems this talent affects (for discoverability) */
+  effectTypes?: TalentEffectType[];
 }
 
 /** Chance values (0–1) for Omnidirectional Burst and Triple Shot per rank. */
@@ -47,6 +48,7 @@ export const TALENT_DEFINITIONS: Record<TalentId, TalentDefinition> = {
     description: "Chance to fire projectiles in every direction",
     maxRanks: 3,
     getValue: (rank) => CHANCE_VALUES[rank] ?? 0,
+    effectTypes: ["shootChance"],
   },
   triple_shot: {
     id: "triple_shot",
@@ -54,6 +56,7 @@ export const TALENT_DEFINITIONS: Record<TalentId, TalentDefinition> = {
     description: "Chance to shoot 3 projectiles at once",
     maxRanks: 3,
     getValue: (rank) => CHANCE_VALUES[rank] ?? 0,
+    effectTypes: ["shootChance"],
   },
   swift: {
     id: "swift",
@@ -61,6 +64,7 @@ export const TALENT_DEFINITIONS: Record<TalentId, TalentDefinition> = {
     description: "Increased run speed",
     maxRanks: 3,
     getValue: (rank) => SWIFT_VALUES[rank] ?? 0,
+    effectTypes: ["playerSpeed"],
   },
   extra_health: {
     id: "extra_health",
@@ -68,8 +72,13 @@ export const TALENT_DEFINITIONS: Record<TalentId, TalentDefinition> = {
     description: "Additional health bars",
     maxRanks: 3,
     getValue: (rank) => EXTRA_HEALTH_VALUES[rank] ?? 0,
+    effectTypes: ["maxHealth", "onSpend"],
   },
 };
+
+export const TALENT_IDS: TalentId[] = Object.keys(
+  TALENT_DEFINITIONS
+) as TalentId[];
 
 export function getTalentDefinition(id: TalentId): TalentDefinition {
   return TALENT_DEFINITIONS[id];

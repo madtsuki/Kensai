@@ -4,6 +4,7 @@ import { createInitialStats, createInitialTalents } from "./types";
 import { PLAYER_MAX_HEALTH } from "../config/gameplay";
 import { KILLS_TO_ADVANCE_ROUND } from "../config/rounds";
 import { getTalentDefinition, type TalentId } from "../config/talents";
+import { getMaxHealthModifier, onTalentSpent } from "../talents/TalentEffects";
 
 export class GameState {
   private static instance: GameState | null = null;
@@ -53,7 +54,7 @@ export class GameState {
   }
 
   getMaxHealth(): number {
-    return PLAYER_MAX_HEALTH + this.getTalentValue("extra_health");
+    return PLAYER_MAX_HEALTH + getMaxHealthModifier(this);
   }
 
   getTalentPoints(): number {
@@ -83,13 +84,7 @@ export class GameState {
     this.state.talentPoints -= 1;
     this.state.talents[id] = currentRank + 1;
 
-    if (id === "extra_health") {
-      const healthGain = def.getValue(currentRank + 1) - def.getValue(currentRank);
-      this.state.health = Math.min(
-        this.getMaxHealth(),
-        this.state.health + healthGain
-      );
-    }
+    onTalentSpent(id, this, currentRank, currentRank + 1);
 
     EventBus.emit("game-state-changed");
     return true;
@@ -101,6 +96,15 @@ export class GameState {
 
   takeDamage(amount: number): void {
     this.state.health = Math.max(0, this.state.health - amount);
+    EventBus.emit("game-state-changed");
+  }
+
+  /** Heal by amount, capped at max health. Used by talents (e.g. extra_health on spend). */
+  heal(amount: number): void {
+    this.state.health = Math.min(
+      this.getMaxHealth(),
+      this.state.health + amount
+    );
     EventBus.emit("game-state-changed");
   }
 
