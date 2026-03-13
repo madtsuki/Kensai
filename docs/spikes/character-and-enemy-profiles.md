@@ -458,7 +458,39 @@ function assetPath(relative: string): string {
 
 ---
 
-## 6. Summary
+## 6. What Could Be Stronger
+
+### 6.1 `abilities?: string[]` is too vague
+
+Listing ability keys as plain strings (`abilities: ["dash", "fireball"]`) gives no type safety and no way to know what a key actually does. It is fine as a placeholder for now, but an `AbilityProfile` type must be defined before this field is wired up. Do not leave it as `string[]` at implementation time.
+
+### 6.2 Boss phases are not described in the profile
+
+A boss with `behavior: "boss_phase"` cannot describe which phases it has, in what order, or at what HP thresholds they trigger. `EnemyProfile` will need to be extended — or a `BossProfile extends EnemyProfile` created — to carry phase definitions before `Boss.ts` can be implemented:
+
+```typescript
+interface BossPhase {
+  readonly hpThreshold: number;  // 0.0–1.0 fraction of maxHp
+  readonly behavior: "charge" | "idle" | "vulnerable";
+  readonly durationMs?: number;
+}
+```
+
+### 6.3 `setData` / `getData` bypasses TypeScript
+
+The spike uses Phaser's built-in `setData("hp", ...)` / `getData("speed")` for runtime state, which is stringly-typed and invisible to the compiler. Mutable runtime state (current HP, current speed) should be typed class properties on `Enemy.ts`. Reserve `setData` only for values that must cross scene or plugin boundaries.
+
+### 6.4 No profile validation for JSON loading
+
+The spike mentions JSON as an optional loading strategy but does not address runtime validation. If profiles are ever loaded from JSON rather than TypeScript imports, a schema validator (e.g. Zod) is required to catch missing fields or typos at load time rather than silently at runtime. TypeScript-first imports are safer until this is addressed.
+
+### 6.5 Asset path case sensitivity needs enforcement
+
+The `assetPath()` helper is a good start, but the real fix is a check — lint rule or test — that verifies every `assetPath` value in the profile registries resolves on a case-sensitive filesystem. Without it, silent 404s on Linux will continue to appear whenever a new profile is added.
+
+---
+
+## 7. Summary
 
 | Area | Current | Proposed |
 |------|---------|----------|
