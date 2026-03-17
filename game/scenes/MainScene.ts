@@ -184,7 +184,12 @@ export class MainScene extends Phaser.Scene {
     const spawnY = this.player.y + Math.sin(angle) * spawnOffset;
     const vx = Math.cos(angle) * PROJECTILE_SPEED;
     const vy = Math.sin(angle) * PROJECTILE_SPEED;
-    const projectile = this.physics.add.image(spawnX, spawnY, "projectile");
+    const projectileTextureKey = GameState.get().getProjectileTextureKey();
+    const projectile = this.physics.add.image(
+      spawnX,
+      spawnY,
+      projectileTextureKey
+    );
     projectile.body.setAllowGravity(false);
     this.projectiles.add(projectile);
     projectile.body.setVelocity(vx, vy);

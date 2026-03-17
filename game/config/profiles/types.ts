@@ -15,6 +15,10 @@ export interface HeroProfile {
     readonly maxHealth: number;
     readonly projectileDamage: number;
   };
+  /** Phaser texture key for this hero's projectile. Loaded in BootScene. */
+  readonly projectileTextureKey: string;
+  /** Asset path under /assets/ for the projectile image. */
+  readonly projectileAssetPath: string;
   /** Placeholder for future talent IDs or ability keys. Do not wire until AbilityProfile exists. */
   readonly abilities?: readonly string[];
 }

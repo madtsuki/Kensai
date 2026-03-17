@@ -12,6 +12,7 @@ export class GameState {
   private state: GameStateShape;
   private baseMaxHealth = PLAYER_MAX_HEALTH;
   private projectileDamage = 1;
+  private projectileTextureKey = "projectile-shuriken";
 
   private constructor() {
     this.state = {
@@ -42,9 +43,11 @@ export class GameState {
       if (heroProfile !== undefined) {
         instance.baseMaxHealth = heroProfile.stats.maxHealth;
         instance.projectileDamage = heroProfile.stats.projectileDamage;
+        instance.projectileTextureKey = heroProfile.projectileTextureKey;
       } else {
         instance.baseMaxHealth = PLAYER_MAX_HEALTH;
         instance.projectileDamage = 1;
+        instance.projectileTextureKey = "projectile-shuriken";
       }
       const { sessionId, startedAt } = instance.state;
       instance.state = {
@@ -66,6 +69,10 @@ export class GameState {
 
   getProjectileDamage(): number {
     return this.projectileDamage;
+  }
+
+  getProjectileTextureKey(): string {
+    return this.projectileTextureKey;
   }
 
   getMaxHealth(): number {

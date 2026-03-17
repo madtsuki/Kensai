@@ -20,8 +20,19 @@ export class BootScene extends Phaser.Scene {
     const characterLoader = new CharacterLoader(this, heroProfile);
     characterLoader.preload("player");
 
-    // Projectile: shuriken
-    this.load.image("projectile", "/assets/items/fx/projectile/Shuriken.png");
+    // Projectiles: load unique textures from hero profiles
+    const projectileAssets = new Map<string, string>();
+    for (const profile of Object.values(HERO_PROFILES)) {
+      if (!projectileAssets.has(profile.projectileTextureKey)) {
+        projectileAssets.set(
+          profile.projectileTextureKey,
+          profile.projectileAssetPath
+        );
+      }
+    }
+    for (const [key, path] of projectileAssets) {
+      this.load.image(key, `/assets/${path}`);
+    }
 
     // Enemies: load from profiles (case-sensitive paths)
     for (const profile of Object.values(ALL_ENEMY_PROFILES)) {
