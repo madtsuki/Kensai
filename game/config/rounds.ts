@@ -1,3 +1,5 @@
+import type { EnemyProfile } from "./profiles/types";
+
 /** Kills required in a round to advance to the next round. */
 export const KILLS_TO_ADVANCE_ROUND = 10;
 
@@ -16,8 +18,18 @@ export const SPAWN_MULTIPLIER_PER_ROUND = 2;
 /** Damage dealt per projectile hit. */
 export const PROJECTILE_DAMAGE = 1;
 
-export function getEnemyHpForRound(round: number): number {
-  return BASE_ENEMY_HP + (round - 1) * ENEMY_HP_PER_ROUND;
+/**
+ * Returns HP for an enemy in the given round.
+ * When profile is provided, uses profile.stats.baseHp as multiplier.
+ */
+export function getEnemyHpForRound(
+  round: number,
+  profile?: EnemyProfile
+): number {
+  const baseFormula = BASE_ENEMY_HP + (round - 1) * ENEMY_HP_PER_ROUND;
+  if (profile === undefined) return baseFormula;
+  const profileMultiplier = profile.stats.baseHp / BASE_ENEMY_HP;
+  return Math.max(1, Math.floor(baseFormula * profileMultiplier));
 }
 
 export function getSpawnCountForRound(round: number): number {

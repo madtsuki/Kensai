@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { registerPhaserExtensions } from "./phaserExtensions";
 import { BootScene } from "./scenes/BootScene";
 import { MenuScene } from "./scenes/MenuScene";
 import { MainScene } from "./scenes/MainScene";
@@ -34,5 +35,6 @@ export default function StartGame(containerId: string): Phaser.Game {
     scene: [BootScene, MenuScene, MainScene, UIScene, GameOverScene],
   };
 
+  registerPhaserExtensions();
   return new Phaser.Game(config);
 }

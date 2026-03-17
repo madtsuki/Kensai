@@ -1,20 +1,21 @@
 import Phaser from "phaser";
+import type {} from "../phaserExtensions";
 import { EventBus } from "../EventBus";
 import { GameState } from "../state/GameState";
 import { ApiService } from "../services/ApiService";
-import { POINTS_PER_KILL } from "../config/scoring";
 import {
-  PLAYER_SPEED,
   PROJECTILE_SPEED,
-  ENEMY_SPEED,
   PLAYER_INVINCIBILITY_MS,
 } from "../config/gameplay";
 import { ENEMY_SPAWN_INTERVAL as SPAWN_INTERVAL } from "../config/spawn";
+import { getEnemyHpForRound, getSpawnCountForRound } from "../config/rounds";
 import {
-  getEnemyHpForRound,
-  getSpawnCountForRound,
-  PROJECTILE_DAMAGE,
-} from "../config/rounds";
+  getHeroProfile,
+  PLAYER_CHARACTER_ID,
+  HERO_PROFILES,
+} from "../config/profiles/heroes";
+import { pickWeightedMonster } from "../config/profiles/enemies/spawn";
+import { Enemy } from "../entities/Enemy";
 import {
   getPlayerSpeedMultiplier,
   getShootChances,
@@ -23,7 +24,9 @@ import { getSettings } from "@/lib/settings";
 
 export class MainScene extends Phaser.Scene {
   private map!: Phaser.Tilemaps.Tilemap;
-  private player!: Phaser.Physics.Arcade.Sprite;
+  /** Exposed for Monster AI (SceneWithPlayer) */
+  player!: Phaser.Physics.Arcade.Sprite;
+  private heroProfile!: import("../config/profiles/types").HeroProfile;
   private projectiles!: Phaser.Physics.Arcade.Group;
   private enemies!: Phaser.Physics.Arcade.Group;
   private moveKeys!: {
@@ -59,7 +62,9 @@ export class MainScene extends Phaser.Scene {
     // Set up input immediately so update() can use keys before any async work completes
     this.setupInput();
 
-    GameState.reset();
+    this.heroProfile =
+      getHeroProfile(PLAYER_CHARACTER_ID) ?? HERO_PROFILES["Boy"];
+    GameState.reset(this.heroProfile);
     if (GameState.get().getSessionId() === null) {
       const session = await ApiService.createSession();
       if (session !== null) {
@@ -103,10 +108,10 @@ export class MainScene extends Phaser.Scene {
       runChildUpdate: false,
     });
 
-    // Enemies group
+    // Enemies group (Monster entities use preUpdate for AI)
     this.enemies = this.physics.add.group({
-      classType: Phaser.Physics.Arcade.Image,
-      runChildUpdate: false,
+      classType: Phaser.Physics.Arcade.Sprite,
+      runChildUpdate: true,
     });
 
     // Collisions: projectiles hit enemies
@@ -273,10 +278,9 @@ export class MainScene extends Phaser.Scene {
     }
 
     const round = GameState.get().getRound();
-    const hp = getEnemyHpForRound(round);
-    const enemy = this.physics.add.image(x, y, "enemy", 0);
-    enemy.setDisplaySize(32, 32);
-    enemy.setData("hp", hp);
+    const profile = pickWeightedMonster(round);
+    const hp = getEnemyHpForRound(round, profile);
+    const enemy = this.add.enemy(x, y, profile, hp);
     this.enemies.add(enemy);
   }
 
@@ -285,7 +289,8 @@ export class MainScene extends Phaser.Scene {
       delay: SPAWN_INTERVAL,
       callback: () => {
         if (this.roundOverlayVisible) return;
-        const count = getSpawnCountForRound(GameState.get().getRound());
+        const round = GameState.get().getRound();
+        const count = getSpawnCountForRound(round);
         for (let i = 0; i < count; i++) {
           this.spawnEnemy();
         }
@@ -324,7 +329,7 @@ export class MainScene extends Phaser.Scene {
       | Phaser.Physics.Arcade.Body
       | Phaser.Physics.Arcade.StaticBody
       | Phaser.Tilemaps.Tile,
-    _enemyObj:
+    enemyObj:
       | Phaser.Types.Physics.Arcade.GameObjectWithBody
       | Phaser.Physics.Arcade.Body
       | Phaser.Physics.Arcade.StaticBody
@@ -334,8 +339,11 @@ export class MainScene extends Phaser.Scene {
     const now = Date.now();
     if (now < this.invincibleUntil) return;
 
+    const enemy = "gameObject" in enemyObj ? enemyObj.gameObject : enemyObj;
+    const damage = enemy instanceof Enemy ? enemy.getDamage() : 1;
+
     this.invincibleUntil = now + PLAYER_INVINCIBILITY_MS;
-    GameState.get().takeDamage(1);
+    GameState.get().takeDamage(damage);
 
     if (GameState.get().getHealth() <= 0) {
       GameState.get().incrementStat("deaths", 1);
@@ -361,15 +369,14 @@ export class MainScene extends Phaser.Scene {
     proj.destroy();
 
     const enemyObj = "gameObject" in e ? e.gameObject : e;
-    const currentHp = enemyObj.getData("hp");
-    const hp =
-      typeof currentHp === "number" ? currentHp : 0;
-    const newHp = Math.max(0, hp - PROJECTILE_DAMAGE);
-    enemyObj.setData("hp", newHp);
+    if (!(enemyObj instanceof Enemy)) return;
 
-    if (newHp <= 0) {
+    const projectileDamage = GameState.get().getProjectileDamage();
+    enemyObj.takeDamage(projectileDamage);
+
+    if (enemyObj.isDead()) {
       enemyObj.destroy();
-      GameState.get().addScore(POINTS_PER_KILL);
+      GameState.get().addScore(enemyObj.getPoints());
       GameState.get().incrementStat("kills", 1);
       GameState.get().incrementRoundKill();
 
@@ -441,7 +448,7 @@ export class MainScene extends Phaser.Scene {
     if (vx !== 0 || vy !== 0) {
       const len = Math.sqrt(vx * vx + vy * vy) || 1;
       const speedMult = getPlayerSpeedMultiplier(GameState.get());
-      const speed = PLAYER_SPEED * speedMult;
+      const speed = this.heroProfile.stats.speed * speedMult;
       this.player.setVelocity(
         (vx / len) * speed,
         (vy / len) * speed
@@ -468,22 +475,7 @@ export class MainScene extends Phaser.Scene {
       this.shoot();
     }
 
-    // Enemies move toward player
-    this.enemies.getChildren().forEach((child) => {
-      if (!(child instanceof Phaser.Physics.Arcade.Image)) return;
-      const enemy = child;
-      if (!enemy.active) return;
-      const angleToPlayer = Phaser.Math.Angle.Between(
-        enemy.x,
-        enemy.y,
-        this.player.x,
-        this.player.y
-      );
-      enemy.setVelocity(
-        Math.cos(angleToPlayer) * ENEMY_SPEED,
-        Math.sin(angleToPlayer) * ENEMY_SPEED
-      );
-    });
+    // Enemy movement is handled by Monster.preUpdate
 
     // Remove projectiles that go off-screen
     const bounds = this.physics.world.bounds;

@@ -1,6 +1,7 @@
 import type { CharacterConfig } from "./CharacterConfig";
 
 /**
+ * @deprecated Use HERO_PROFILES from config/profiles/heroes.ts instead.
  * Registry of available characters. Add entries for characters whose assets
  * live under public/assets/Actor/Characters/{Name}/SeparateAnim/ (Idle.png, Walk.png, Attack.png).
  *

@@ -8,9 +8,14 @@ alwaysApply: false
 
 - Phaser game logic: `game/`
 - Entry point: `game/main.ts`
+- Phaser factory extensions: `game/phaserExtensions.ts` (registers `this.add.enemy()`)
 - Scenes: `game/scenes/` (BootScene, MenuScene, MainScene, UIScene, GameOverScene)
 - Config/constants: `game/config/`
+  - Profiles: `game/config/profiles/` (types, heroes, enemies, assetPath)
+- Entities: `game/entities/` (Enemy, Monster)
+- Loaders: `game/loaders/EnemyLoader.ts`; `game/CharacterLoader.ts` (root)
 - Global state: `game/state/GameState.ts`
+- Talents: `game/talents/` (TalentEffects)
 - API calls: `game/services/ApiService.ts`
 - UI components: `game/ui/` (HUD, RoundCompleteOverlay)
 - Event bus: `game/EventBus.ts`

@@ -3,12 +3,15 @@ import type { GameStateShape, StatKey } from "./types";
 import { createInitialStats, createInitialTalents } from "./types";
 import { PLAYER_MAX_HEALTH } from "../config/gameplay";
 import { KILLS_TO_ADVANCE_ROUND } from "../config/rounds";
+import type { HeroProfile } from "../config/profiles/types";
 import { getTalentDefinition, type TalentId } from "../config/talents";
 import { getMaxHealthModifier, onTalentSpent } from "../talents/TalentEffects";
 
 export class GameState {
   private static instance: GameState | null = null;
   private state: GameStateShape;
+  private baseMaxHealth = PLAYER_MAX_HEALTH;
+  private projectileDamage = 1;
 
   private constructor() {
     this.state = {
@@ -33,28 +36,40 @@ export class GameState {
     return GameState.instance;
   }
 
-  static reset(): void {
+  static reset(heroProfile?: HeroProfile): void {
     if (GameState.instance !== null) {
-      const { sessionId, startedAt } = GameState.instance.state;
-      GameState.instance.state = {
+      const instance = GameState.instance;
+      if (heroProfile !== undefined) {
+        instance.baseMaxHealth = heroProfile.stats.maxHealth;
+        instance.projectileDamage = heroProfile.stats.projectileDamage;
+      } else {
+        instance.baseMaxHealth = PLAYER_MAX_HEALTH;
+        instance.projectileDamage = 1;
+      }
+      const { sessionId, startedAt } = instance.state;
+      instance.state = {
         sessionId,
         score: 0,
         startedAt,
         stats: createInitialStats(),
         inventory: [],
-        health: PLAYER_MAX_HEALTH,
+        health: instance.baseMaxHealth,
         round: 1,
         roundKills: 0,
         roundStartedAt: Date.now(),
         talents: createInitialTalents(),
         talentPoints: 0,
       };
-      GameState.instance.state.health = GameState.instance.getMaxHealth();
+      instance.state.health = instance.getMaxHealth();
     }
   }
 
+  getProjectileDamage(): number {
+    return this.projectileDamage;
+  }
+
   getMaxHealth(): number {
-    return PLAYER_MAX_HEALTH + getMaxHealthModifier(this);
+    return this.baseMaxHealth + getMaxHealthModifier(this);
   }
 
   getTalentPoints(): number {

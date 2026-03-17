@@ -25,6 +25,7 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     "node_modules/**",
     "assets/tilesets/*.tsx",
+    "public/assets/tilesets/**",
   ]),
 ]);
 

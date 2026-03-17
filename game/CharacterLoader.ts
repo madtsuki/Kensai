@@ -1,8 +1,12 @@
 import Phaser from "phaser";
-import type { CharacterConfig } from "./config/CharacterConfig";
 import { NINJA_ADVENTURE_FRAME_LAYOUT } from "./config/CharacterConfig";
-
-const ASSETS_BASE = "/assets";
+import { assetPath } from "./config/profiles/assetPath";
+/**
+ * Config shape for CharacterLoader (HeroProfile or legacy CharacterConfig).
+ */
+interface CharacterLoaderConfig {
+  readonly assetPath: string;
+}
 
 /**
  * Loads and registers character animations from the Ninja Adventure pack.
@@ -12,7 +16,7 @@ const ASSETS_BASE = "/assets";
 export class CharacterLoader {
   constructor(
     private scene: Phaser.Scene,
-    private config: CharacterConfig
+    private config: CharacterLoaderConfig
   ) {}
 
   /**
@@ -20,7 +24,7 @@ export class CharacterLoader {
    * Textures are registered with outputPrefix so MainScene can use "player-idle", etc.
    */
   preload(outputPrefix: string = "player"): void {
-    const base = `${ASSETS_BASE}/${this.config.assetPath}/SeparateAnim`;
+    const base = assetPath(`${this.config.assetPath}/SeparateAnim`);
     this.scene.load.spritesheet(`${outputPrefix}-idle`, `${base}/Idle.png`, {
       frameWidth: 16,
       frameHeight: 16,

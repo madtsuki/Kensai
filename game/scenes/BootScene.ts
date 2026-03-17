@@ -1,10 +1,12 @@
 import Phaser from "phaser";
 import { CharacterLoader } from "../CharacterLoader";
 import {
-  getCharacterConfig,
+  getHeroProfile,
   PLAYER_CHARACTER_ID,
-  CHARACTER_REGISTRY,
-} from "../config/characters";
+  HERO_PROFILES,
+} from "../config/profiles/heroes";
+import { preloadEnemy } from "../loaders/EnemyLoader";
+import { ALL_ENEMY_PROFILES } from "../config/profiles/enemies";
 
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -12,20 +14,19 @@ export class BootScene extends Phaser.Scene {
   }
 
   preload() {
-    // Load player character (change PLAYER_CHARACTER_ID in config/characters.ts to switch)
-    const characterConfig =
-      getCharacterConfig(PLAYER_CHARACTER_ID) ?? CHARACTER_REGISTRY["Boy"];
-    const characterLoader = new CharacterLoader(this, characterConfig);
+    // Load player character (change PLAYER_CHARACTER_ID in config/profiles/heroes.ts to switch)
+    const heroProfile =
+      getHeroProfile(PLAYER_CHARACTER_ID) ?? HERO_PROFILES["Boy"];
+    const characterLoader = new CharacterLoader(this, heroProfile);
     characterLoader.preload("player");
 
     // Projectile: shuriken
     this.load.image("projectile", "/assets/items/fx/projectile/Shuriken.png");
 
-    // Skull enemy: 64x64 sprite sheet, 4x4 grid of 16x16 frames
-    this.load.spritesheet("enemy", "/assets/actor/monsters/skullblue/SpriteSheet.png", {
-      frameWidth: 16,
-      frameHeight: 16,
-    });
+    // Enemies: load from profiles (case-sensitive paths)
+    for (const profile of Object.values(ALL_ENEMY_PROFILES)) {
+      preloadEnemy(this, profile);
+    }
 
     // Tilemap: test map (Phaser requires fixed-size maps, not infinite)
     this.load.tilemapTiledJSON("map", "/assets/maps/test.json");
@@ -33,9 +34,9 @@ export class BootScene extends Phaser.Scene {
   }
 
   create() {
-    const characterConfig =
-      getCharacterConfig(PLAYER_CHARACTER_ID) ?? CHARACTER_REGISTRY["Boy"];
-    const characterLoader = new CharacterLoader(this, characterConfig);
+    const heroProfile =
+      getHeroProfile(PLAYER_CHARACTER_ID) ?? HERO_PROFILES["Boy"];
+    const characterLoader = new CharacterLoader(this, heroProfile);
     characterLoader.createAnimations("player");
 
     this.scene.start("MenuScene");
