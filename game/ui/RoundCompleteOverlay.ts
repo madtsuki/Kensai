@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { GameState } from "../state/GameState";
+import { getAudioManager } from "../services/AudioManager";
 import {
   HUD_ACCENT_COLOR,
   HUD_FONT_FAMILY,
@@ -27,6 +28,8 @@ export class RoundCompleteOverlay {
 
   show(): void {
     this.hide();
+
+    getAudioManager(this.scene)?.playSfx("roundComplete");
 
     const gameState = GameState.get();
     // Use scale for fixed screen coordinates (UIScene has no camera scroll)

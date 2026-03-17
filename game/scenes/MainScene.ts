@@ -21,6 +21,7 @@ import {
   getShootChances,
 } from "../talents/TalentEffects";
 import { getSettings } from "@/lib/settings";
+import { getAudioManager } from "../services/AudioManager";
 
 export class MainScene extends Phaser.Scene {
   private map!: Phaser.Tilemaps.Tilemap;
@@ -41,6 +42,7 @@ export class MainScene extends Phaser.Scene {
   private gameOverTriggered = false;
   private invincibleUntil = 0;
   private roundOverlayVisible = false;
+  private paused = false;
 
   constructor() {
     super({ key: "MainScene" });
@@ -49,6 +51,8 @@ export class MainScene extends Phaser.Scene {
   shutdown() {
     this.scene.stop("UIScene");
     EventBus.removeListener("round-continue", this.onRoundContinue);
+    EventBus.removeListener("pause-resume", this.onPauseResume);
+    EventBus.removeListener("pause-quit", this.onPauseQuit);
   }
 
   async create() {
@@ -58,6 +62,7 @@ export class MainScene extends Phaser.Scene {
     this.gameOverTriggered = false;
     this.invincibleUntil = 0;
     this.roundOverlayVisible = false;
+    this.paused = false;
 
     // Set up input immediately so update() can use keys before any async work completes
     this.setupInput();
@@ -134,6 +139,11 @@ export class MainScene extends Phaser.Scene {
 
     this.scene.launch("UIScene");
     EventBus.on("round-continue", this.onRoundContinue);
+    EventBus.on("pause-resume", this.onPauseResume);
+    EventBus.on("pause-quit", this.onPauseQuit);
+
+    getAudioManager(this)?.stopMusic();
+    getAudioManager(this)?.playMusic("combat");
 
     this.startEnemySpawn();
 
@@ -196,6 +206,7 @@ export class MainScene extends Phaser.Scene {
   }
 
   private shoot() {
+    getAudioManager(this)?.playSfx("shoot");
     if (this.anims.exists("player-attack")) {
       this.player.anims.play("player-attack", false);
     }
@@ -308,6 +319,8 @@ export class MainScene extends Phaser.Scene {
     if (this.gameOverTriggered) return;
     this.gameOverTriggered = true;
 
+    getAudioManager(this)?.stopMusic();
+
     const gameState = GameState.get();
     const sessionId = gameState.getSessionId();
     let rank: number | null = null;
@@ -378,8 +391,10 @@ export class MainScene extends Phaser.Scene {
 
     const projectileDamage = GameState.get().getProjectileDamage();
     enemyObj.takeDamage(projectileDamage);
+    getAudioManager(this)?.playSfx("hit");
 
     if (enemyObj.isDead()) {
+      getAudioManager(this)?.playSfx("enemyDeath");
       enemyObj.destroy();
       GameState.get().addScore(enemyObj.getPoints());
       GameState.get().incrementStat("kills", 1);
@@ -394,6 +409,15 @@ export class MainScene extends Phaser.Scene {
       }
     }
   }
+
+  private onPauseResume = (): void => {
+    this.paused = false;
+    this.physics.resume();
+  };
+
+  private onPauseQuit = (): void => {
+    this.handleGameOver();
+  };
 
   private onRoundContinue = async () => {
     const gameState = GameState.get();
@@ -428,11 +452,15 @@ export class MainScene extends Phaser.Scene {
   update() {
     if (this.roundOverlayVisible) return;
 
-    // Game over on pause key
+    // Pause menu on pause key
     if (Phaser.Input.Keyboard.JustDown(this.pauseKey)) {
-      this.handleGameOver();
+      this.paused = true;
+      this.physics.pause();
+      EventBus.emit("pause-requested");
       return;
     }
+
+    if (this.paused) return;
 
     // Invincibility flash (use Date.now() so timing isn't affected by physics pause / tab focus)
     const now = Date.now();

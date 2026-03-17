@@ -11,9 +11,11 @@ import {
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
+import { Slider } from "@/components/ui/slider";
 import {
   getSettings,
   saveSettings,
+  loadSettingsFromApi,
   keyCodeToLabel,
   DEFAULT_SETTINGS,
   type GameSettings,
@@ -43,6 +45,12 @@ export default function SettingsPage() {
   const [listeningFor, setListeningFor] = useState<KeybindingAction | null>(
     null
   );
+
+  useEffect(() => {
+    loadSettingsFromApi().then(() => {
+      setSettings(getSettings());
+    });
+  }, []);
 
   const persist = useCallback((next: GameSettings) => {
     setSettings(next);
@@ -109,6 +117,55 @@ export default function SettingsPage() {
               ? "Aim with the mouse cursor. Click or press shoot to fire toward the cursor."
               : "Shoot straight in the direction you are moving. Keyboard only."}
           </p>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Audio</CardTitle>
+          <CardDescription>
+            Adjust music and sound effects volume
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-4">
+              <Label>Music Volume</Label>
+              <span className="text-sm text-muted-foreground w-12 text-right">
+                {Math.round(settings.musicVolume * 100)}%
+              </span>
+            </div>
+            <Slider
+              min={0}
+              max={100}
+              value={[Math.round(settings.musicVolume * 100)]}
+              onValueChange={([v]) =>
+                persist({
+                  ...settings,
+                  musicVolume: Math.max(0, Math.min(1, (v ?? 0) / 100)),
+                })
+              }
+            />
+          </div>
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-4">
+              <Label>SFX Volume</Label>
+              <span className="text-sm text-muted-foreground w-12 text-right">
+                {Math.round(settings.sfxVolume * 100)}%
+              </span>
+            </div>
+            <Slider
+              min={0}
+              max={100}
+              value={[Math.round(settings.sfxVolume * 100)]}
+              onValueChange={([v]) =>
+                persist({
+                  ...settings,
+                  sfxVolume: Math.max(0, Math.min(1, (v ?? 0) / 100)),
+                })
+              }
+            />
+          </div>
         </CardContent>
       </Card>
 

@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { GameState } from "../state/GameState";
 import { ApiService } from "../services/ApiService";
+import { getAudioManager } from "../services/AudioManager";
 import {
   HUD_SCORE_COLOR,
   HUD_FONT_FAMILY,
@@ -19,6 +20,9 @@ export class GameOverScene extends Phaser.Scene {
 
   create(data: GameOverData) {
     this.cameras.main.setBackgroundColor("#0a0a0f");
+
+    getAudioManager(this)?.stopMusic();
+    getAudioManager(this)?.playSfx("gameOver");
 
     const centerX = this.scale.width / 2;
     const centerY = this.scale.height / 2;
@@ -77,7 +81,10 @@ export class GameOverScene extends Phaser.Scene {
       .setOrigin(0.5, 0.5)
       .setInteractive({ useHandCursor: true });
 
-    retryText.on("pointerdown", () => this.onRetry());
+    retryText.on("pointerdown", () => {
+      getAudioManager(this)?.playSfx("menuAccept");
+      this.onRetry();
+    });
 
     // Back to Menu button
     const menuText = this.add
@@ -89,7 +96,10 @@ export class GameOverScene extends Phaser.Scene {
       .setOrigin(0.5, 0.5)
       .setInteractive({ useHandCursor: true });
 
-    menuText.on("pointerdown", () => this.onMenu());
+    menuText.on("pointerdown", () => {
+      getAudioManager(this)?.playSfx("menuAccept");
+      this.onMenu();
+    });
   }
 
   private async onRetry() {

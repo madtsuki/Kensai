@@ -20,6 +20,8 @@ export interface Keybindings {
 export interface GameSettings {
   aimMode: AimMode;
   keybindings: Keybindings;
+  musicVolume: number;
+  sfxVolume: number;
 }
 
 const STORAGE_KEY = "kensai-settings";
@@ -36,6 +38,8 @@ const DEFAULT_KEYBINDINGS: Keybindings = {
 export const DEFAULT_SETTINGS: GameSettings = {
   aimMode: "aim",
   keybindings: { ...DEFAULT_KEYBINDINGS },
+  musicVolume: 0.7,
+  sfxVolume: 0.7,
 };
 
 const KEY_CODE_LABELS: Record<number, string> = {
@@ -115,7 +119,19 @@ export function getSettings(): GameSettings {
         if (typeof val === "number") keybindings[key] = val;
       }
     }
-    return { aimMode, keybindings };
+    const musicVolumeVal = Object.getOwnPropertyDescriptor(parsed, "musicVolume")
+      ?.value;
+    const sfxVolumeVal = Object.getOwnPropertyDescriptor(parsed, "sfxVolume")
+      ?.value;
+    const musicVolume =
+      typeof musicVolumeVal === "number" && musicVolumeVal >= 0 && musicVolumeVal <= 1
+        ? musicVolumeVal
+        : 0.7;
+    const sfxVolume =
+      typeof sfxVolumeVal === "number" && sfxVolumeVal >= 0 && sfxVolumeVal <= 1
+        ? sfxVolumeVal
+        : 0.7;
+    return { aimMode, keybindings, musicVolume, sfxVolume };
   } catch {
     return DEFAULT_SETTINGS;
   }
@@ -128,6 +144,80 @@ export function saveSettings(settings: GameSettings): void {
   } catch {
     // Ignore storage errors
   }
+  syncSettingsToApi(settings);
+}
+
+async function syncSettingsToApi(settings: GameSettings): Promise<void> {
+  try {
+    const res = await fetch("/api/settings", {
+      method: "PUT",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(settings),
+    });
+    if (res.status === 401 || res.status === 404) return;
+    if (!res.ok) throw new Error(`API error: ${res.status}`);
+  } catch {
+    // Ignore - settings are in localStorage
+  }
+}
+
+function isValidGameSettings(value: unknown): value is GameSettings {
+  if (typeof value !== "object" || value === null) return false;
+  const aimMode = Object.getOwnPropertyDescriptor(value, "aimMode")?.value;
+  if (aimMode !== "aim" && aimMode !== "straight") return false;
+  const keybindings = Object.getOwnPropertyDescriptor(value, "keybindings")
+    ?.value;
+  if (typeof keybindings !== "object" || keybindings === null) return false;
+  const keys = [
+    "moveUp",
+    "moveDown",
+    "moveLeft",
+    "moveRight",
+    "shoot",
+    "pause",
+  ] as const;
+  for (const key of keys) {
+    const val = Object.getOwnPropertyDescriptor(keybindings, key)?.value;
+    if (typeof val !== "number") return false;
+  }
+  const musicVolume = Object.getOwnPropertyDescriptor(value, "musicVolume")
+    ?.value;
+  const sfxVolume = Object.getOwnPropertyDescriptor(value, "sfxVolume")?.value;
+  return (
+    typeof musicVolume === "number" &&
+    musicVolume >= 0 &&
+    musicVolume <= 1 &&
+    typeof sfxVolume === "number" &&
+    sfxVolume >= 0 &&
+    sfxVolume <= 1
+  );
+}
+
+export async function loadSettingsFromApi(): Promise<void> {
+  if (typeof window === "undefined") return;
+  try {
+    const res = await fetch("/api/settings", { credentials: "include" });
+    if (res.status === 401 || res.status === 404) return;
+    if (!res.ok) throw new Error(`API error: ${res.status}`);
+    const data: unknown = await res.json();
+    const settings =
+      typeof data === "object" &&
+      data !== null &&
+      "settings" in data
+        ? Object.getOwnPropertyDescriptor(data, "settings")?.value
+        : undefined;
+    if (settings && isValidGameSettings(settings)) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+    }
+  } catch {
+    // Ignore - keep existing localStorage
+  }
+}
+
+export async function getSettingsAsync(): Promise<GameSettings> {
+  await loadSettingsFromApi();
+  return getSettings();
 }
 
 export function getAllKeyCodes(settings: GameSettings): number[] {

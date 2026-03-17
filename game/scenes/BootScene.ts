@@ -7,6 +7,7 @@ import {
 } from "../config/profiles/heroes";
 import { preloadEnemy } from "../loaders/EnemyLoader";
 import { ALL_ENEMY_PROFILES } from "../config/profiles/enemies";
+import { preloadAudio, AudioManager } from "../services/AudioManager";
 
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -42,6 +43,9 @@ export class BootScene extends Phaser.Scene {
     // Tilemap: test map (Phaser requires fixed-size maps, not infinite)
     this.load.tilemapTiledJSON("map", "/assets/maps/test.json");
     this.load.image("TilesetField", "/assets/tilesets/TilesetField.png");
+
+    // Audio
+    preloadAudio(this);
   }
 
   create() {
@@ -49,6 +53,8 @@ export class BootScene extends Phaser.Scene {
       getHeroProfile(PLAYER_CHARACTER_ID) ?? HERO_PROFILES["Boy"];
     const characterLoader = new CharacterLoader(this, heroProfile);
     characterLoader.createAnimations("player");
+
+    this.registry.set("audioManager", new AudioManager(this));
 
     this.scene.start("MenuScene");
   }

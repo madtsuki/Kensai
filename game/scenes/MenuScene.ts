@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { GameState } from "../state/GameState";
 import { ApiService } from "../services/ApiService";
+import { getAudioManager } from "../services/AudioManager";
 import { HUD_SCORE_COLOR, HUD_FONT_FAMILY } from "../config/ui";
 
 export class MenuScene extends Phaser.Scene {
@@ -12,6 +13,9 @@ export class MenuScene extends Phaser.Scene {
 
   create() {
     this.cameras.main.setBackgroundColor("#0a0a0f");
+
+    const audio = getAudioManager(this);
+    audio?.playMusic("menu");
 
     const centerX = this.scale.width / 2;
     const centerY = this.scale.height / 2;
@@ -36,7 +40,10 @@ export class MenuScene extends Phaser.Scene {
       .setOrigin(0.5, 0.5)
       .setInteractive({ useHandCursor: true });
 
-    playText.on("pointerdown", () => this.onPlay());
+    playText.on("pointerdown", () => {
+      getAudioManager(this)?.playSfx("menuAccept");
+      this.onPlay();
+    });
 
     // Settings placeholder (commented out for now)
     // this.add

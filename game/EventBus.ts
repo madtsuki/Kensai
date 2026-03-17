@@ -11,6 +11,9 @@ interface EventMap {
   "game-over": [score: number, rank: number | null];
   "round-complete": [];
   "round-continue": [];
+  "pause-requested": [];
+  "pause-resume": [];
+  "pause-quit": [];
 }
 
 class EventBusClass {
