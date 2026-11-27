@@ -5,20 +5,21 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { auth } from "@/auth";
 import { handleRoute, jsonError, readJson } from "@/lib/api";
+import { emailSchema, firstIssue, passwordSchema } from "@/lib/accountSchemas";
+import { sendVerificationEmail } from "@/lib/accountEmails";
+import { validateDisplayName } from "@/lib/displayName";
 import { clientIp, RATE_LIMITS, rateLimited } from "@/lib/rateLimit";
 
 const registerSchema = z.object({
-  email: z.email("Invalid email"),
-  password: z
-    .string()
-    .min(8, "Password must be at least 8 characters")
-    .max(72, "Password must be less than 72 characters"),
-  name: z.string().trim().min(1, "Name is required").max(32, "Name too long"),
+  email: emailSchema,
+  password: passwordSchema,
+  name: z.string().max(64, "Name too long"),
 });
 
 /**
  * Create an account. If the caller is signed in as a guest, the guest row is
- * upgraded in place so runs, souls and unlocks carry over.
+ * upgraded in place so runs, souls and unlocks carry over. A verification email
+ * goes out; the name appears on public boards once the email is verified.
  */
 async function register(request: Request): Promise<Response> {
   const limited = await rateLimited(getDb(), `register:${clientIp(request)}`, RATE_LIMITS.register);
@@ -28,12 +29,12 @@ async function register(request: Request): Promise<Response> {
   if (!json.ok) return jsonError(400, "Invalid JSON");
 
   const parsed = registerSchema.safeParse(json.body);
-  if (!parsed.success) {
-    return jsonError(400, parsed.error.issues[0]?.message ?? "Validation failed");
-  }
+  if (!parsed.success) return jsonError(400, firstIssue(parsed.error));
+  const displayName = validateDisplayName(parsed.data.name);
+  if (!displayName.ok) return jsonError(400, displayName.error);
 
-  const email = parsed.data.email.trim().toLowerCase();
-  const { password, name } = parsed.data;
+  const { email, password } = parsed.data;
+  const name = displayName.name;
   const db = getDb();
 
   const [existing] = await db
@@ -53,10 +54,14 @@ async function register(request: Request): Promise<Response> {
       .set({ email, name, displayName: name, passwordHash, isGuest: false })
       .where(and(eq(users.id, guestId), eq(users.isGuest, true)))
       .returning({ id: users.id });
-    if (upgraded) return Response.json({ ok: true, upgraded: true }, { status: 200 });
+    if (upgraded) {
+      await sendVerificationEmail(db, request, upgraded.id, email);
+      return Response.json({ ok: true, upgraded: true }, { status: 200 });
+    }
   }
 
-  await db.insert(users).values({ email, name, displayName: name, passwordHash });
+  const [created] = await db.insert(users).values({ email, name, displayName: name, passwordHash }).returning({ id: users.id });
+  if (created) await sendVerificationEmail(db, request, created.id, email);
   return Response.json({ ok: true, upgraded: false }, { status: 201 });
 }
 

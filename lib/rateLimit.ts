@@ -16,6 +16,14 @@ export const RATE_LIMITS = {
   register: { capacity: 5, refillPerSecond: 5 / 600 },
   guestSignIn: { capacity: 10, refillPerSecond: 10 / 600 },
   unlock: { capacity: 20, refillPerSecond: 20 / 60 },
+  signInIp: { capacity: 20, refillPerSecond: 20 / 600 },
+  signInEmail: { capacity: 5, refillPerSecond: 5 / 900 },
+  passwordResetIp: { capacity: 5, refillPerSecond: 5 / 3600 },
+  passwordResetEmail: { capacity: 3, refillPerSecond: 3 / 3600 },
+  verificationEmail: { capacity: 3, refillPerSecond: 3 / 3600 },
+  tokenRedeem: { capacity: 10, refillPerSecond: 10 / 600 },
+  accountUpdate: { capacity: 10, refillPerSecond: 10 / 600 },
+  accountExport: { capacity: 5, refillPerSecond: 5 / 3600 },
 } as const satisfies Record<string, RateLimitRule>;
 
 /**

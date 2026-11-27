@@ -7,6 +7,8 @@ const protectedRoutes = [
   /^\/api\/profile(\/.*)?$/,
   /^\/api\/guest\/token$/,
   /^\/api\/settings(\/.*)?$/,
+  /^\/api\/account(\/.*)?$/,
+  /^\/api\/auth\/resend-verification$/,
 ];
 
 export default {

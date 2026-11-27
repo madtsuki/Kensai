@@ -16,6 +16,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Icons } from "@/components/ui/icons";
+import { OAuthButtons } from "@/components/OAuthButtons";
 
 export default function SignInPage() {
   const [isLoading, setIsLoading] = useState(false);
@@ -54,7 +55,7 @@ export default function SignInPage() {
       });
 
       if (result?.error) {
-        setError("Invalid email or password");
+        setError("Invalid email or password. After many attempts, wait a few minutes.");
         return;
       }
 
@@ -80,6 +81,7 @@ export default function SignInPage() {
         </CardHeader>
         <form onSubmit={handleSubmit}>
           <CardContent className="grid gap-y-4">
+            <OAuthButtons callbackUrl={callbackUrl} />
             {errorMessage && (
               <p className="text-sm text-destructive">{errorMessage}</p>
             )}
@@ -104,6 +106,9 @@ export default function SignInPage() {
                 autoComplete="current-password"
                 disabled={isLoading}
               />
+              <Link href="/forgot-password" className="text-xs text-muted-foreground underline">
+                Forgot your password?
+              </Link>
             </div>
           </CardContent>
           <CardFooter>

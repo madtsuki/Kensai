@@ -22,7 +22,9 @@ const rowSchema = z.object({
 
 /**
  * Best score per player on a board: daily (one UTC day), weekly (Mon-Sun) or
- * all-time, per mode. Display names only, never emails.
+ * all-time, per mode. Display names only, never emails. An account's chosen
+ * name shows once its email is verified (masked until then, matching
+ * maskedDisplayName in lib/displayName.ts); guest names are generated.
  */
 export async function GET(request: Request) {
   return handleRoute(async () => {
@@ -42,7 +44,9 @@ export async function GET(request: Request) {
     const result = await getDb().execute(sql`
       SELECT best.score, best.hero_id, best.display_name, best.ended_at, best.revived
       FROM (
-        SELECT DISTINCT ON (r.user_id) r.user_id, r.score, r.hero_id, r.ended_at, u.display_name,
+        SELECT DISTINCT ON (r.user_id) r.user_id, r.score, r.hero_id, r.ended_at,
+          CASE WHEN u.is_guest OR u.email_verified_at IS NOT NULL THEN u.display_name
+            ELSE 'Player-' || upper(substr(u.id::text, 1, 4)) END AS display_name,
           COALESCE((r.result->>'revives')::int, 0) > 0 AS revived
         FROM runs r
         JOIN users u ON u.id = r.user_id

@@ -1,12 +1,36 @@
-import NextAuth from "next-auth";
+import NextAuth, { type NextAuthConfig } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
+import Discord from "next-auth/providers/discord";
+import Google from "next-auth/providers/google";
+import { cookies } from "next/headers";
 import bcrypt from "bcryptjs";
 import { and, eq, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { users } from "@/lib/db/schema";
 import { guestDisplayName, verifyGuestToken } from "@/lib/guest";
+import { LINK_GUEST_COOKIE, profileEmailVerified, resolveOAuthUser } from "@/lib/oauth";
 import { clientIp, consumeToken, RATE_LIMITS } from "@/lib/rateLimit";
 import authConfig from "./auth.config";
+
+/** OAuth providers are enabled only when their credentials are configured. */
+function oauthProviders(): NonNullable<NextAuthConfig["providers"]> {
+  const providers: NonNullable<NextAuthConfig["providers"]> = [];
+  if (process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET) providers.push(Google);
+  if (process.env.AUTH_DISCORD_ID && process.env.AUTH_DISCORD_SECRET) providers.push(Discord);
+  return providers;
+}
+
+/** The guest who started an OAuth sign-in (see /api/auth/link-guest), read once. */
+async function takeLinkingGuest(): Promise<string | null> {
+  try {
+    const store = await cookies();
+    const value = store.get(LINK_GUEST_COOKIE)?.value;
+    store.delete(LINK_GUEST_COOKIE);
+    return value ? verifyGuestToken(value) : null;
+  } catch {
+    return null;
+  }
+}
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
@@ -18,14 +42,18 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         email: {},
         password: {},
       },
-      authorize: async (credentials) => {
+      authorize: async (credentials, request) => {
         if (!credentials?.email || !credentials?.password) {
           return null;
         }
         const email = String(credentials.email).trim().toLowerCase();
         const password = String(credentials.password);
+        const db = getDb();
+        // Slows down password guessing per IP and per account.
+        if (!(await consumeToken(db, `signin:${clientIp(request)}`, RATE_LIMITS.signInIp))) return null;
+        if (!(await consumeToken(db, `signin-email:${email}`, RATE_LIMITS.signInEmail))) return null;
 
-        const [user] = await getDb()
+        const [user] = await db
           .select()
           .from(users)
           .where(sql`lower(${users.email}) = ${email}`)
@@ -72,10 +100,29 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         return { id: created.id, email: null, name: created.displayName, isGuest: true };
       },
     }),
+    ...oauthProviders(),
   ],
   callbacks: {
     ...authConfig.callbacks,
-    jwt({ token, user, trigger, session }) {
+    async jwt({ token, user, account, profile, trigger, session }) {
+      if (account?.type === "oauth" || account?.type === "oidc") {
+        const resolved = await resolveOAuthUser(
+          getDb(),
+          {
+            provider: account.provider,
+            providerAccountId: account.providerAccountId,
+            email: typeof user?.email === "string" ? user.email.trim().toLowerCase() : null,
+            emailVerified: profileEmailVerified(profile),
+            name: typeof user?.name === "string" ? user.name : null,
+          },
+          await takeLinkingGuest()
+        );
+        token.id = resolved.id;
+        token.email = resolved.email;
+        token.name = resolved.name;
+        token.isGuest = false;
+        return token;
+      }
       if (user) {
         token.id = user.id;
         token.email = user.email ?? null;

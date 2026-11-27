@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { ApiService, type Profile } from "@/game/services/ApiService";
 import { MetaState } from "@/game/state/MetaState";
 import { UNLOCKS } from "@/game/shared/meta";
+import { AccountCard } from "@/components/AccountCard";
 
 type LoadState =
   | { status: "loading" }
@@ -88,6 +89,11 @@ export default function ProfilePage() {
           </dl>
         </CardContent>
       </Card>
+
+      <AccountCard
+        profile={profile}
+        onRenamed={(displayName) => setState({ status: "ready", profile: { ...profile, displayName } })}
+      />
 
       <Card>
         <CardHeader>

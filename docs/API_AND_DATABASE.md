@@ -61,7 +61,9 @@ export const dynamic = "force-dynamic";
 
 export const POST = (request: Request) =>
   handleRoute(async () => {
-    const body = await readJson(request, mySchema);
+    const json = await readJson(request);
+    if (!json.ok) return jsonError(400, "Invalid JSON");
+    const body = mySchema.safeParse(json.body);
     if (!body.success) return jsonError(400, "Invalid body");
     const db = getDb(); // throws DatabaseNotConfiguredError → handleRoute answers 503
     // ...
@@ -78,4 +80,15 @@ NextAuth.js v5 with two Credentials providers:
 - `credentials`: email and password accounts (`/sign-up`, `/sign-in`).
 - `guest`: every visitor gets a guest user (`components/GuestSession.tsx`); signing up upgrades the guest row in place.
 
+- `google`, `discord`: enabled when `AUTH_GOOGLE_ID`/`AUTH_GOOGLE_SECRET` or `AUTH_DISCORD_ID`/`AUTH_DISCORD_SECRET` are set. An OAuth sign-in links to an existing identity, then to an account with the same verified email, then upgrades the current guest (`/api/auth/link-guest` sets a short-lived cookie before the redirect), else creates an account.
+
 Routes call `auth()` from `@/auth` to read the current user.
+
+### Account basics
+
+- **Email:** `lib/email.ts` sends through Resend when `RESEND_API_KEY` is set (`EMAIL_FROM` as sender; verify the sender domain in Resend). Without a key, local and preview servers print the email, including its link, to the server console. Production refuses to send.
+- **Verification:** sign-up sends a link (24 h). Until verified, leaderboards show `Player-XXXX` instead of the chosen name. Resend from the profile page.
+- **Password reset:** `/forgot-password` emails a single-use link (1 h). The endpoint answers the same for unknown emails. Redeeming it also verifies the email.
+- **Delete and export:** the profile page deletes the user (runs, profile, settings, tokens and OAuth links cascade; analytics events keep no user id) and downloads all stored data as JSON.
+- **Display names:** 3-20 characters, letters, numbers, spaces, `_` and `-`, no reserved prefixes (`Guest`, `Player-`, `Admin`...), basic profanity filter (`lib/displayName.ts`).
+- **Rate limits:** sign-in per IP and per email, reset per IP and per email, verification emails per user, token redemption per IP.

@@ -114,6 +114,8 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `app/admin/analytics` | Dashboard (D1 retention, median floor/run length, ad completion, deaths by floor) for ADMIN_EMAILS |
 | `game/shared/meta.ts` | Souls formula and unlock catalog (heroes, wider drafts, augment pools, skins), shared with the API |
 | `lib/profiles.ts`, `lib/guest.ts`, `lib/runSchemas.ts` | Server helpers: profiles and souls, guest tokens, run request schemas |
+| `lib/displayName.ts`, `lib/authTokens.ts`, `lib/email.ts`, `lib/accountEmails.ts`, `lib/oauth.ts` | Account basics: display-name rules and profanity filter, single-use email tokens, email sending (Resend or console fallback), OAuth user linking |
+| `app/forgot-password`, `app/reset-password`, `app/verify-email`, `components/AccountCard.tsx`, `components/OAuthButtons.tsx` | Account pages: password reset, email verification, profile account card (rename, export, delete), OAuth buttons |
 | `components/GuestSession.tsx` | Guest sign-in, settings and profile sync for /kensai pages |
 | `game/state/types.ts` | Run counters, initial talent ranks |
 | `game/services/ApiService.ts` | All API calls go through here |
@@ -295,17 +297,20 @@ The project uses:
 | Run ends (death, quit, victory) | `POST /api/runs/:id/complete` with `RunState.toRunLog()`; the server regenerates floors, validates (`game/shared/validation/validateRun.ts`) and computes the score → rank, score, souls |
 | Page load (/kensai) | `GET /api/profile` → souls and unlocks into `MetaState` |
 | Unlock bought (hero select or profile page) | `POST /api/profile/unlock` |
+| Account (profile page) | `POST /api/auth/forgot-password`, `/reset-password`, `/verify-email`, `/resend-verification`; `PATCH /api/account` (rename), `DELETE /api/account` (`{ confirm: "DELETE" }`), `GET /api/account/export`; `POST /api/auth/link-guest` before OAuth so the guest is upgraded |
 | Stats page, menu leaderboard | `GET /api/runs` (history), `GET /api/leaderboard?board=daily|weekly|alltime&mode=standard|daily&date=&limit=` (best per player) |
 
 ### Database
 
 | Table | Purpose |
 |-------|---------|
-| `users` | Accounts and guests (`is_guest`, nullable email/password, `display_name`) |
+| `users` | Accounts and guests (`is_guest`, nullable email/password, `display_name`, `email_verified_at`; names show on boards only once verified) |
+| `auth_tokens` | Single-use email tokens (verify-email, reset-password), SHA-256 hashed, expiring |
+| `oauth_accounts` | Google/Discord identities linked to a user |
 | `runs` | One row per run: seed, mode, hero, status (active → submitted/rejected), result, score, souls |
 | `player_profiles` | Souls, unlocks, stat totals per user |
 | `user_settings` | Game settings JSON |
-| `rate_limits` | Token buckets (`lib/rateLimit.ts`) for run start/complete, register, guest creation, unlocks |
+| `rate_limits` | Token buckets (`lib/rateLimit.ts`) for run start/complete, register, sign-in, password reset, verification emails, guest creation, unlocks, account changes and export |
 
 The client never sends a score: `game/shared/scoring.ts` (`computeScore`) is the single score formula, used for the HUD and recomputed by the server from the validated run log.
 

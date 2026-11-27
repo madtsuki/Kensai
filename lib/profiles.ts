@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { auth } from "@/auth";
 import type { Database } from "@/lib/db";
-import { playerProfiles, users, type PlayerProfile, type StatsTotals } from "@/lib/db/schema";
+import { oauthAccounts, playerProfiles, users, type PlayerProfile, type StatsTotals } from "@/lib/db/schema";
 
 export const EMPTY_TOTALS: StatsTotals = { runs: 0, kills: 0, victories: 0, bestScore: 0, deepestFloor: 0 };
 
@@ -29,6 +29,10 @@ export async function ensureProfile(db: Database, userId: string): Promise<Playe
 export interface ProfileView {
   readonly displayName: string;
   readonly isGuest: boolean;
+  readonly email: string | null;
+  readonly emailVerified: boolean;
+  readonly hasPassword: boolean;
+  readonly linkedProviders: readonly string[];
   readonly souls: number;
   readonly unlocks: readonly string[];
   readonly totals: StatsTotals;
@@ -36,15 +40,26 @@ export interface ProfileView {
 
 export async function loadProfileView(db: Database, userId: string): Promise<ProfileView | null> {
   const [user] = await db
-    .select({ displayName: users.displayName, isGuest: users.isGuest })
+    .select({
+      displayName: users.displayName,
+      isGuest: users.isGuest,
+      email: users.email,
+      emailVerifiedAt: users.emailVerifiedAt,
+      passwordHash: users.passwordHash,
+    })
     .from(users)
     .where(eq(users.id, userId))
     .limit(1);
   if (!user) return null;
   const profile = await ensureProfile(db, userId);
+  const linked = await db.select({ provider: oauthAccounts.provider }).from(oauthAccounts).where(eq(oauthAccounts.userId, userId));
   return {
     displayName: user.displayName,
     isGuest: user.isGuest,
+    email: user.email,
+    emailVerified: user.emailVerifiedAt !== null,
+    hasPassword: user.passwordHash !== null,
+    linkedProviders: linked.map((row) => row.provider),
     souls: profile.souls,
     unlocks: profile.unlocks,
     totals: profile.statsTotals ?? EMPTY_TOTALS,

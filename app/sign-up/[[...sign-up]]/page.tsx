@@ -15,6 +15,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Icons } from "@/components/ui/icons";
+import { OAuthButtons } from "@/components/OAuthButtons";
 
 export default function SignUpPage() {
   const [isLoading, setIsLoading] = useState(false);
@@ -87,6 +88,7 @@ export default function SignUpPage() {
         </CardHeader>
         <form onSubmit={handleSubmit}>
           <CardContent className="grid gap-y-4">
+            <OAuthButtons callbackUrl="/kensai" />
             {error && <p className="text-sm text-destructive">{error}</p>}
             <div className="space-y-2">
               <Label htmlFor="email">Email address</Label>
@@ -107,8 +109,13 @@ export default function SignUpPage() {
                 type="text"
                 required
                 autoComplete="username"
+                minLength={3}
+                maxLength={20}
                 disabled={isLoading}
               />
+              <p className="text-xs text-muted-foreground">
+                3-20 letters, numbers, spaces, _ or -. Shown on leaderboards once you verify your email.
+              </p>
             </div>
             <div className="space-y-2">
               <Label htmlFor="password">Password</Label>

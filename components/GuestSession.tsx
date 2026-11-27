@@ -24,6 +24,15 @@ function storeGuestToken(token: string): void {
   }
 }
 
+/** Forget the stored guest (after account deletion), so the next visit starts fresh. */
+export function clearGuestToken(): void {
+  try {
+    localStorage.removeItem(GUEST_TOKEN_KEY);
+  } catch {
+    // Nothing stored.
+  }
+}
+
 async function rememberGuest(): Promise<void> {
   const response = await fetch("/api/guest/token", { credentials: "include" });
   if (!response.ok) return;

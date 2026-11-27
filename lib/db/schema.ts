@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   date,
+  primaryKey,
   index,
   integer,
   jsonb,
@@ -27,6 +28,8 @@ export const users = pgTable(
     /** Null for guests until they sign up. */
     passwordHash: text("password_hash"),
     isGuest: boolean("is_guest").notNull().default(false),
+    /** Set once the player proves they own the email (link, reset or OAuth). Names show on boards only after this. */
+    emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [uniqueIndex("users_email_lower_idx").on(sql`lower(${table.email})`)]
@@ -127,3 +130,39 @@ export const rateLimits = pgTable("rate_limits", {
 
 export type UserSetting = typeof userSettings.$inferSelect;
 export type NewUserSetting = typeof userSettings.$inferInsert;
+
+export const AUTH_TOKEN_PURPOSES = ["verify-email", "reset-password"] as const;
+export type AuthTokenPurpose = (typeof AUTH_TOKEN_PURPOSES)[number];
+
+/** Single-use, expiring tokens for email links. Only the SHA-256 hash is stored. */
+export const authTokens = pgTable(
+  "auth_tokens",
+  {
+    tokenHash: text("token_hash").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    purpose: text("purpose").$type<AuthTokenPurpose>().notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("auth_tokens_user_purpose_idx").on(table.userId, table.purpose)]
+);
+
+/** OAuth identities (Google, Discord) linked to a user. */
+export const oauthAccounts = pgTable(
+  "oauth_accounts",
+  {
+    provider: text("provider").notNull(),
+    providerAccountId: text("provider_account_id").notNull(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.provider, table.providerAccountId] }),
+    index("oauth_accounts_user_idx").on(table.userId),
+  ]
+);

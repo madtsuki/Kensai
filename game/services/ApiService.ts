@@ -23,6 +23,10 @@ export type LeaderboardBoard = "daily" | "weekly" | "alltime";
 export const profileSchema = z.object({
   displayName: z.string(),
   isGuest: z.boolean(),
+  email: z.string().nullable().default(null),
+  emailVerified: z.boolean().default(false),
+  hasPassword: z.boolean().default(false),
+  linkedProviders: z.array(z.string()).default([]),
   souls: z.number(),
   unlocks: z.array(z.string()),
   totals: z.object({
@@ -70,7 +74,13 @@ async function fetchApi<T>(url: string, schema: z.ZodType<T>, options: RequestIn
   }
 
   if (!response.ok) {
-    throw new ApiError(response.status, `API error: ${response.status} ${response.statusText}`);
+    // Routes answer { error: "..." }; surface that message (e.g. a display-name rule).
+    const errorBody: unknown = await response.json().catch(() => null);
+    const message =
+      typeof errorBody === "object" && errorBody !== null && "error" in errorBody && typeof errorBody.error === "string"
+        ? errorBody.error
+        : `API error: ${response.status} ${response.statusText}`;
+    throw new ApiError(response.status, message);
   }
 
   const body: unknown = await response.json();
@@ -120,6 +130,29 @@ export class ApiService {
       body: JSON.stringify({ unlockId }),
     });
     return response?.profile ?? null;
+  }
+
+  /** Ask for a new verification email for the signed-in account. */
+  static async resendVerification(): Promise<{ alreadyVerified: boolean } | null> {
+    return fetchApi("/api/auth/resend-verification", z.object({ alreadyVerified: z.boolean() }), { method: "POST" });
+  }
+
+  /** Change the account's display name; throws ApiError (400) when the name breaks the rules. */
+  static async renameAccount(displayName: string): Promise<string | null> {
+    const response = await fetchApi("/api/account", z.object({ displayName: z.string() }), {
+      method: "PATCH",
+      body: JSON.stringify({ displayName }),
+    });
+    return response?.displayName ?? null;
+  }
+
+  /** Permanently delete the signed-in player and all their data. */
+  static async deleteAccount(): Promise<boolean> {
+    const response = await fetchApi("/api/account", z.object({ ok: z.boolean() }), {
+      method: "DELETE",
+      body: JSON.stringify({ confirm: "DELETE" }),
+    });
+    return response?.ok === true;
   }
 
   static async getLeaderboard(
