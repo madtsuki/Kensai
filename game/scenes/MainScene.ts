@@ -1,26 +1,22 @@
 import * as Phaser from "phaser";
 import type {} from "../phaserExtensions";
 import { EventBus } from "../EventBus";
-import { GameState } from "../state/GameState";
+import { RunState } from "../state/RunState";
 import { ApiService } from "../services/ApiService";
 import type { MainSceneData } from "./startRun";
 import {
   PROJECTILE_SPEED,
   PLAYER_INVINCIBILITY_MS,
 } from "../config/gameplay";
-import { ENEMY_SPAWN_INTERVAL_MS } from "../config/scoring";
+import { ENEMY_SPAWN_INTERVAL_MS } from "../shared/scoring";
 import { getEnemyHpForRound, getSpawnCountForRound } from "../config/rounds";
 import {
   getHeroProfile,
   PLAYER_CHARACTER_ID,
   DEFAULT_HERO_PROFILE,
-} from "../config/profiles/heroes";
-import { pickWeightedMonster } from "../config/profiles/enemies/spawn";
+} from "../content/heroes";
+import { pickWeightedMonster } from "../content/enemies/spawn";
 import { Enemy } from "../entities/Enemy";
-import {
-  getPlayerSpeedMultiplier,
-  getShootChances,
-} from "../talents/TalentEffects";
 import { getSettings } from "@/lib/settings";
 import { getAudioManager } from "../services/AudioManager";
 
@@ -28,7 +24,7 @@ export class MainScene extends Phaser.Scene {
   private map!: Phaser.Tilemaps.Tilemap;
   /** Exposed for Monster AI (SceneWithPlayer) */
   player!: Phaser.Physics.Arcade.Sprite;
-  private heroProfile!: import("../config/profiles/types").HeroProfile;
+  private heroProfile!: import("../content/types").HeroProfile;
   private projectiles!: Phaser.Physics.Arcade.Group;
   private enemies!: Phaser.Physics.Arcade.Group;
   private moveKeys!: {
@@ -75,7 +71,7 @@ export class MainScene extends Phaser.Scene {
     this.setupInput();
 
     this.heroProfile = getHeroProfile(PLAYER_CHARACTER_ID) ?? DEFAULT_HERO_PROFILE;
-    GameState.reset(this.heroProfile, this.sessionId);
+    RunState.start({ hero: this.heroProfile, sessionId: this.sessionId });
 
     // Load tilemap
     this.map = this.make.tilemap({ key: "map" });
@@ -194,7 +190,7 @@ export class MainScene extends Phaser.Scene {
     const spawnY = this.player.y + Math.sin(angle) * spawnOffset;
     const vx = Math.cos(angle) * PROJECTILE_SPEED;
     const vy = Math.sin(angle) * PROJECTILE_SPEED;
-    const projectileTextureKey = GameState.get().getProjectileTextureKey();
+    const projectileTextureKey = RunState.get().getProjectileTextureKey();
     const projectile = this.physics.add.image(
       spawnX,
       spawnY,
@@ -243,58 +239,58 @@ export class MainScene extends Phaser.Scene {
       targetY
     );
 
-    const gameState = GameState.get();
-    const { triple_shot: tripleChance, omnidirectional_burst: omniChance } =
-      getShootChances(gameState);
+    const runState = RunState.get();
+    const combatRng = runState.rng.stream("combat");
 
     // Triple Shot: chance to fire 3 projectiles (aimed, -15°, +15°)
-    if (tripleChance > 0 && Math.random() < tripleChance) {
-      const deg15 = Phaser.Math.DegToRad(15);
+    if (combatRng.chance(runState.getStat("tripleShotChance"))) {
+      const spread = Phaser.Math.DegToRad(15);
       this.spawnProjectileAtAngle(baseAngle);
-      this.spawnProjectileAtAngle(baseAngle - deg15);
-      this.spawnProjectileAtAngle(baseAngle + deg15);
+      this.spawnProjectileAtAngle(baseAngle - spread);
+      this.spawnProjectileAtAngle(baseAngle + spread);
     } else {
       this.spawnProjectileAtAngle(baseAngle);
     }
 
     // Omnidirectional Burst: chance to add 8 projectiles in a circle
-    if (omniChance > 0 && Math.random() < omniChance) {
-      for (let i = 0; i < 8; i++) {
-        const angle = (i / 8) * Math.PI * 2;
-        this.spawnProjectileAtAngle(angle);
+    if (combatRng.chance(runState.getStat("burstShotChance"))) {
+      const burstCount = 8;
+      for (let index = 0; index < burstCount; index += 1) {
+        this.spawnProjectileAtAngle((index / burstCount) * Math.PI * 2);
       }
     }
   }
 
   private spawnEnemy() {
+    const spawnRng = RunState.get().rng.stream("spawns");
     let x: number;
     let y: number;
 
     const spawnLayer = this.map.getObjectLayer("SpawnPoints");
     if (spawnLayer && spawnLayer.objects.length > 0) {
-      const point = Phaser.Utils.Array.GetRandom(spawnLayer.objects);
+      const point = spawnRng.pick(spawnLayer.objects);
       x = point.x ?? 0;
       y = point.y ?? 0;
     } else {
       const bounds = this.physics.world.bounds;
-      const side = Phaser.Math.Between(0, 3);
+      const side = spawnRng.int(0, 3);
       if (side === 0) {
         x = bounds.left;
-        y = Phaser.Math.Between(bounds.top, bounds.bottom);
+        y = spawnRng.int(bounds.top, bounds.bottom);
       } else if (side === 1) {
         x = bounds.right;
-        y = Phaser.Math.Between(bounds.top, bounds.bottom);
+        y = spawnRng.int(bounds.top, bounds.bottom);
       } else if (side === 2) {
-        x = Phaser.Math.Between(bounds.left, bounds.right);
+        x = spawnRng.int(bounds.left, bounds.right);
         y = bounds.top;
       } else {
-        x = Phaser.Math.Between(bounds.left, bounds.right);
+        x = spawnRng.int(bounds.left, bounds.right);
         y = bounds.bottom;
       }
     }
 
-    const round = GameState.get().getRound();
-    const profile = pickWeightedMonster();
+    const round = RunState.get().getRound();
+    const profile = pickWeightedMonster(spawnRng.next());
     const hp = getEnemyHpForRound(round, profile);
     const enemy = this.add.enemy(x, y, profile, hp);
     this.enemies.add(enemy);
@@ -305,9 +301,9 @@ export class MainScene extends Phaser.Scene {
       delay: ENEMY_SPAWN_INTERVAL_MS,
       callback: () => {
         if (this.roundOverlayVisible) return;
-        const round = GameState.get().getRound();
+        const round = RunState.get().getRound();
         const count = getSpawnCountForRound(round);
-        for (let i = 0; i < count; i++) {
+        for (let spawned = 0; spawned < count; spawned += 1) {
           this.spawnEnemy();
         }
       },
@@ -321,7 +317,7 @@ export class MainScene extends Phaser.Scene {
 
     getAudioManager(this)?.stopMusic();
 
-    const gameState = GameState.get();
+    const gameState = RunState.get();
     const sessionId = gameState.getSessionId();
     let rank: number | null = null;
 
@@ -359,10 +355,10 @@ export class MainScene extends Phaser.Scene {
     const damage = enemy instanceof Enemy ? enemy.getDamage() : 1;
 
     this.invincibleUntil = now + PLAYER_INVINCIBILITY_MS;
-    GameState.get().takeDamage(damage);
+    RunState.get().takeDamage(damage);
 
-    if (GameState.get().getHealth() <= 0) {
-      GameState.get().incrementStat("deaths", 1);
+    if (RunState.get().getHealth() <= 0) {
+      RunState.get().incrementCounter("deaths", 1);
       void this.handleGameOver();
     }
   }
@@ -387,20 +383,20 @@ export class MainScene extends Phaser.Scene {
     const enemyObj = "gameObject" in e ? e.gameObject : e;
     if (!(enemyObj instanceof Enemy)) return;
 
-    const projectileDamage = GameState.get().getProjectileDamage();
+    const projectileDamage = RunState.get().getProjectileDamage();
     enemyObj.takeDamage(projectileDamage);
     getAudioManager(this)?.playSfx("hit");
 
     if (enemyObj.isDead()) {
       getAudioManager(this)?.playSfx("enemyDeath");
       enemyObj.destroy();
-      GameState.get().addScore(enemyObj.getPoints());
-      GameState.get().incrementStat("kills", 1);
-      GameState.get().incrementRoundKill();
+      RunState.get().addScore(enemyObj.getPoints());
+      RunState.get().incrementCounter("kills", 1);
+      RunState.get().incrementRoundKill();
 
-      if (GameState.get().canAdvanceRound() && !this.roundOverlayVisible) {
+      if (RunState.get().canAdvanceRound() && !this.roundOverlayVisible) {
         this.roundOverlayVisible = true;
-        GameState.get().addTalentPoint();
+        RunState.get().addTalentPoint();
         this.player.setVelocity(0, 0);
         this.physics.pause();
         EventBus.emit("round-complete");
@@ -418,7 +414,7 @@ export class MainScene extends Phaser.Scene {
   };
 
   private onRoundContinue = (): void => {
-    const gameState = GameState.get();
+    const gameState = RunState.get();
     const sessionId = gameState.getSessionId();
     if (sessionId !== null) {
       // Fire-and-forget: round telemetry must never stall the game.
@@ -479,8 +475,7 @@ export class MainScene extends Phaser.Scene {
 
     if (vx !== 0 || vy !== 0) {
       const len = Math.sqrt(vx * vx + vy * vy) || 1;
-      const speedMult = getPlayerSpeedMultiplier(GameState.get());
-      const speed = this.heroProfile.stats.speed * speedMult;
+      const speed = RunState.get().getStat("moveSpeed");
       this.player.setVelocity(
         (vx / len) * speed,
         (vy / len) * speed

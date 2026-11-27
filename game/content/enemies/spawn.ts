@@ -21,8 +21,8 @@ export function pickWeighted(
 
 /**
  * Picks a monster profile based on spawn weights.
- * @param unitRoll a number in [0, 1); defaults to Math.random()
+ * @param unitRoll a number in [0, 1), from the run's "spawns" RNG stream
  */
-export function pickWeightedMonster(unitRoll: number = Math.random()): EnemyProfile {
+export function pickWeightedMonster(unitRoll: number): EnemyProfile {
   return pickWeighted(Object.values(MONSTER_PROFILES), unitRoll);
 }

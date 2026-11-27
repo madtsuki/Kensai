@@ -1,5 +1,5 @@
 import type * as Phaser from "phaser";
-import { GameState } from "../state/GameState";
+import { RunState } from "../state/RunState";
 
 /** Read-only hooks for Playwright. Only installed in development or when NEXT_PUBLIC_E2E=1. */
 export interface KensaiTestHook {
@@ -26,9 +26,9 @@ export function installTestHook(game: Phaser.Game): void {
     ready: false,
     getActiveSceneKeys: () =>
       game.scene.getScenes(true).map((scene) => scene.scene.key),
-    getScore: () => GameState.get().getScore(),
-    getHealth: () => GameState.get().getHealth(),
-    getRound: () => GameState.get().getRound(),
+    getScore: () => RunState.get().getScore(),
+    getHealth: () => RunState.get().getHealth(),
+    getRound: () => RunState.get().getRound(),
   };
 }
 

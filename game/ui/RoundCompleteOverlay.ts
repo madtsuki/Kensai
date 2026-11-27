@@ -1,5 +1,5 @@
 import * as Phaser from "phaser";
-import { GameState } from "../state/GameState";
+import { RunState } from "../state/RunState";
 import { getAudioManager } from "../services/AudioManager";
 import {
   HUD_ACCENT_COLOR,
@@ -7,7 +7,7 @@ import {
   HUD_LABEL_COLOR,
   HUD_VALUE_COLOR,
 } from "../config/ui";
-import { TALENT_IDS, getTalentDefinition } from "../config/talents";
+import { TALENT_IDS, getTalentDefinition } from "../content/talents";
 
 export interface RoundCompleteOverlayCallbacks {
   onContinue: () => void;
@@ -31,7 +31,7 @@ export class RoundCompleteOverlay {
 
     getAudioManager(this.scene)?.playSfx("roundComplete");
 
-    const gameState = GameState.get();
+    const gameState = RunState.get();
     // Use scale for fixed screen coordinates (UIScene has no camera scroll)
     const cx = this.scene.scale.width / 2;
     const cy = this.scene.scale.height / 2;

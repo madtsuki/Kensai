@@ -1,5 +1,5 @@
 import * as Phaser from "phaser";
-import type { EnemyProfile } from "../config/profiles/types";
+import type { EnemyProfile } from "../content/types";
 
 /**
  * Base enemy entity. Uses typed class properties for runtime state (not setData/getData).

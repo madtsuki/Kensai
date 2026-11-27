@@ -17,6 +17,19 @@ const eslintConfig = defineConfig([
     },
   },
   {
+    // Runs must be reproducible from their seed: draw from RunState rng streams instead.
+    files: ["game/**/*.ts"],
+    ignores: ["game/**/*.test.ts"],
+    rules: {
+      "no-restricted-properties": [
+        "error",
+        { object: "Math", property: "random", message: "Use a RunState rng stream (game/core/rng.ts)." },
+        { object: "Phaser.Math", property: "Between", message: "Use a RunState rng stream (game/core/rng.ts)." },
+        { object: "Phaser.Math", property: "FloatBetween", message: "Use a RunState rng stream (game/core/rng.ts)." },
+      ],
+    },
+  },
+  {
     // Next.js, NextAuth and tool configs require default exports.
     files: [
       "app/**/page.tsx",

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { pickWeighted, pickWeightedMonster } from "./spawn";
-import { makeEnemyProfile } from "../../testProfiles";
+import { makeEnemyProfile } from "../testProfiles";
 
 describe("pickWeighted", () => {
   const common = makeEnemyProfile({ id: "common", spawnWeight: 3 });

@@ -1,0 +1,284 @@
+import { EventBus } from "../EventBus";
+import { createRunRng, generateSeed, type RunRng } from "../core/rng";
+import { GameplayHooks } from "../core/hooks";
+import {
+  computeStats,
+  makeBaseStats,
+  withoutSource,
+  type StatBlock,
+  type StatId,
+  type StatModifier,
+} from "../core/stats";
+import { KILLS_TO_ADVANCE_ROUND } from "../config/rounds";
+import { DEFAULT_HERO_PROFILE } from "../content/heroes";
+import type { HeroProfile } from "../content/types";
+import { getTalentDefinition, talentModifiers, type TalentId } from "../content/talents";
+import {
+  createInitialCounters,
+  createInitialTalents,
+  type RunCounterKey,
+} from "./types";
+
+export interface StartRunOptions {
+  readonly hero: HeroProfile;
+  readonly sessionId: string | null;
+  /** Omit for a fresh random seed. */
+  readonly seed?: string;
+}
+
+export interface ScorePayload {
+  readonly sessionId: string;
+  readonly score: number;
+  readonly stats: Record<string, number>;
+}
+
+export function heroBaseStats(hero: HeroProfile): StatBlock {
+  return makeBaseStats({
+    maxHealth: hero.stats.maxHealth,
+    moveSpeed: hero.stats.speed,
+    rangedDamage: hero.stats.projectileDamage,
+    ...hero.baseStats,
+  });
+}
+
+/**
+ * State for one run (floor 1 until death or victory). Reset on every new run.
+ * Persistent progression lives in MetaState.
+ */
+export class RunState {
+  private static instance: RunState | null = null;
+
+  readonly hero: HeroProfile;
+  readonly sessionId: string | null;
+  readonly rng: RunRng;
+  readonly hooks = new GameplayHooks();
+  readonly startedAt: number;
+
+  private baseStats: StatBlock;
+  private modifiers: StatModifier[] = [];
+  private stats: StatBlock;
+
+  private score = 0;
+  private health: number;
+  private gold = 0;
+  private counters = createInitialCounters();
+  private talents = createInitialTalents();
+  private talentPoints = 0;
+  private round = 1;
+  private roundKills = 0;
+  private roundStartedAt: number;
+
+  private constructor(options: StartRunOptions, now: number) {
+    this.hero = options.hero;
+    this.sessionId = options.sessionId;
+    this.rng = createRunRng(options.seed ?? generateSeed());
+    this.startedAt = now;
+    this.roundStartedAt = now;
+    this.baseStats = heroBaseStats(options.hero);
+    this.stats = computeStats(this.baseStats, this.modifiers);
+    this.health = this.stats.maxHealth;
+  }
+
+  /** Current run. Creates a default offline run if none was started (e.g. HUD in isolation). */
+  static get(): RunState {
+    if (RunState.instance === null) {
+      RunState.instance = new RunState({ hero: DEFAULT_HERO_PROFILE, sessionId: null }, Date.now());
+    }
+    return RunState.instance;
+  }
+
+  static start(options: StartRunOptions): RunState {
+    RunState.instance?.hooks.clear();
+    RunState.instance = new RunState(options, Date.now());
+    EventBus.emit("game-state-changed");
+    return RunState.instance;
+  }
+
+  /** Test-only: drop the singleton so each test starts clean. */
+  static clearForTests(): void {
+    RunState.instance = null;
+  }
+
+  get seed(): string {
+    return this.rng.seed;
+  }
+
+  // ---- Stats -------------------------------------------------------------
+
+  getStat(id: StatId): number {
+    return this.stats[id];
+  }
+
+  getStats(): StatBlock {
+    return this.stats;
+  }
+
+  getModifiers(): readonly StatModifier[] {
+    return this.modifiers;
+  }
+
+  /** Replace all modifiers from `source` with `next`, then recompute stats. */
+  setModifiersFrom(source: string, next: readonly StatModifier[]): void {
+    this.modifiers = [...withoutSource(this.modifiers, source), ...next];
+    this.recomputeStats();
+  }
+
+  private recomputeStats(): void {
+    const previousMax = this.stats.maxHealth;
+    this.stats = computeStats(this.baseStats, this.modifiers);
+    const gained = this.stats.maxHealth - previousMax;
+    // Raising max health heals by the same amount; lowering it clamps.
+    this.health = Math.min(this.stats.maxHealth, this.health + Math.max(0, gained));
+    EventBus.emit("game-state-changed");
+  }
+
+  getMaxHealth(): number {
+    return Math.round(this.stats.maxHealth);
+  }
+
+  getProjectileDamage(): number {
+    return this.stats.rangedDamage;
+  }
+
+  getProjectileTextureKey(): string {
+    return this.hero.projectileTextureKey;
+  }
+
+  // ---- Health ------------------------------------------------------------
+
+  getHealth(): number {
+    return this.health;
+  }
+
+  takeDamage(amount: number, sourceId = "unknown"): void {
+    const reduced = amount * (1 - this.stats.armor);
+    this.health = Math.max(0, this.health - reduced);
+    this.hooks.emit("onDamaged", { amount: reduced, sourceId });
+    EventBus.emit("game-state-changed");
+  }
+
+  heal(amount: number): void {
+    this.health = Math.min(this.getMaxHealth(), this.health + amount);
+    EventBus.emit("game-state-changed");
+  }
+
+  isDead(): boolean {
+    return this.health <= 0;
+  }
+
+  // ---- Score, gold, counters ---------------------------------------------
+
+  getScore(): number {
+    return this.score;
+  }
+
+  addScore(delta: number): void {
+    this.score += delta;
+    EventBus.emit("game-state-changed");
+  }
+
+  getGold(): number {
+    return this.gold;
+  }
+
+  addGold(delta: number): void {
+    this.gold = Math.max(0, this.gold + delta);
+    EventBus.emit("game-state-changed");
+  }
+
+  /** Spend gold if affordable. */
+  spendGold(amount: number): boolean {
+    if (amount > this.gold) return false;
+    this.gold -= amount;
+    EventBus.emit("game-state-changed");
+    return true;
+  }
+
+  getCounters(): Readonly<Record<RunCounterKey, number>> {
+    return { ...this.counters };
+  }
+
+  incrementCounter(key: RunCounterKey, delta = 1): void {
+    this.counters[key] += delta;
+    EventBus.emit("game-state-changed");
+  }
+
+  // ---- Talents -----------------------------------------------------------
+
+  getTalentPoints(): number {
+    return this.talentPoints;
+  }
+
+  getTalentRank(id: TalentId): number {
+    return this.talents[id];
+  }
+
+  addTalentPoint(): void {
+    this.talentPoints += 1;
+    EventBus.emit("game-state-changed");
+  }
+
+  spendTalentPoint(id: TalentId): boolean {
+    if (this.talentPoints < 1) return false;
+    const currentRank = this.getTalentRank(id);
+    if (currentRank >= getTalentDefinition(id).maxRanks) return false;
+
+    this.talentPoints -= 1;
+    this.talents[id] = currentRank + 1;
+    this.setModifiersFrom(`talent:${id}`, talentModifiers(id, currentRank + 1));
+    return true;
+  }
+
+  // ---- Rounds (removed once rooms land in Phase 3) -----------------------
+
+  getRound(): number {
+    return this.round;
+  }
+
+  getRoundKills(): number {
+    return this.roundKills;
+  }
+
+  incrementRoundKill(): void {
+    this.roundKills += 1;
+    EventBus.emit("game-state-changed");
+  }
+
+  canAdvanceRound(): boolean {
+    return this.roundKills >= KILLS_TO_ADVANCE_ROUND;
+  }
+
+  advanceRound(): void {
+    this.round += 1;
+    this.roundKills = 0;
+    this.roundStartedAt = Date.now();
+    EventBus.emit("game-state-changed");
+  }
+
+  getRoundDurationMs(): number {
+    return Date.now() - this.roundStartedAt;
+  }
+
+  getElapsedMs(): number {
+    return Date.now() - this.startedAt;
+  }
+
+  getSessionId(): string | null {
+    return this.sessionId;
+  }
+
+  toApiPayload(): ScorePayload {
+    if (this.sessionId === null) {
+      throw new Error("Cannot create API payload: no session");
+    }
+    return {
+      sessionId: this.sessionId,
+      score: this.score,
+      stats: {
+        ...this.counters,
+        roundsCompleted: this.round - 1,
+        maxRound: this.round,
+      },
+    };
+  }
+}

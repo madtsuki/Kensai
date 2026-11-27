@@ -1,13 +1,13 @@
 import * as Phaser from "phaser";
-import { CharacterLoader } from "../CharacterLoader";
+import { CharacterLoader } from "../loaders/CharacterLoader";
 import {
   getHeroProfile,
   PLAYER_CHARACTER_ID,
   HERO_PROFILES,
   DEFAULT_HERO_PROFILE,
-} from "../config/profiles/heroes";
+} from "../content/heroes";
 import { preloadEnemy } from "../loaders/EnemyLoader";
-import { ALL_ENEMY_PROFILES } from "../config/profiles/enemies";
+import { ALL_ENEMY_PROFILES } from "../content/enemies";
 import { preloadAudio, AudioManager } from "../services/AudioManager";
 
 export class BootScene extends Phaser.Scene {
@@ -16,7 +16,7 @@ export class BootScene extends Phaser.Scene {
   }
 
   preload() {
-    // Load player character (change PLAYER_CHARACTER_ID in config/profiles/heroes.ts to switch)
+    // Load player character (change PLAYER_CHARACTER_ID in content/heroes.ts to switch)
     const heroProfile =
       getHeroProfile(PLAYER_CHARACTER_ID) ?? DEFAULT_HERO_PROFILE;
     const characterLoader = new CharacterLoader(this, heroProfile);

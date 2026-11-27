@@ -1,5 +1,5 @@
 import * as Phaser from "phaser";
-import { GameState } from "../state/GameState";
+import { RunState } from "../state/RunState";
 import { startRun } from "./startRun";
 import { getAudioManager } from "../services/AudioManager";
 import {
@@ -30,9 +30,9 @@ export class GameOverScene extends Phaser.Scene {
     const centerX = this.scale.width / 2;
     const centerY = this.scale.height / 2;
 
-    const score = data.score ?? GameState.get().getScore();
+    const score = data.score ?? RunState.get().getScore();
     const rank = data.rank ?? null;
-    const gameState = GameState.get();
+    const gameState = RunState.get();
     const roundsCompleted = gameState.getRound() - 1;
 
     // Game Over title

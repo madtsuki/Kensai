@@ -1,4 +1,4 @@
-import type { EnemyProfile } from "./profiles/types";
+import type { EnemyProfile } from "../content/types";
 
 /** Kills required in a round to advance to the next round. */
 export const KILLS_TO_ADVANCE_ROUND = 10;

@@ -1,6 +1,7 @@
 import * as Phaser from "phaser";
 import { Enemy } from "./Enemy";
-import type { EnemyProfile } from "../config/profiles/types";
+import { RunState } from "../state/RunState";
+import type { EnemyProfile } from "../content/types";
 
 /** Scene that has a player sprite for enemy AI to target */
 export interface SceneWithPlayer extends Phaser.Scene {
@@ -27,7 +28,7 @@ export class Monster extends Enemy {
     hp: number
   ) {
     super(scene, x, y, profile, hp);
-    this.patrolTimer = Math.random() * 1000;
+    this.patrolTimer = RunState.get().rng.stream("ai").float(0, 1000);
   }
 
   preUpdate(time: number, delta: number): void {

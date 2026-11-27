@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getEnemyHpForRound, getSpawnCountForRound } from "./rounds";
-import { MAX_POINTS_PER_SECOND, POINTS_PER_KILL } from "./scoring";
-import { makeEnemyProfile } from "./testProfiles";
+import { MAX_POINTS_PER_SECOND, POINTS_PER_KILL } from "../shared/scoring";
+import { makeEnemyProfile } from "../content/testProfiles";
 
 describe("round scaling", () => {
   it("starts at 1 HP and 1 spawn in round 1", () => {

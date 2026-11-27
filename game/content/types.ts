@@ -1,4 +1,5 @@
-import type { NINJA_ADVENTURE_FRAME_LAYOUT } from "../CharacterConfig";
+import type { NINJA_ADVENTURE_FRAME_LAYOUT } from "../config/CharacterConfig";
+import type { StatId } from "../core/stats";
 
 /** Frame layout for character spritesheets. Reuses Ninja Adventure standard. */
 export type FrameLayout = typeof NINJA_ADVENTURE_FRAME_LAYOUT;
@@ -15,6 +16,8 @@ export interface HeroProfile {
     readonly maxHealth: number;
     readonly projectileDamage: number;
   };
+  /** Overrides for the stat pipeline (see core/stats.ts). */
+  readonly baseStats?: Readonly<Partial<Record<StatId, number>>>;
   /** Phaser texture key for this hero's projectile. Loaded in BootScene. */
   readonly projectileTextureKey: string;
   /** Asset path under /assets/ for the projectile image. */

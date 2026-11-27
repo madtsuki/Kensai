@@ -1,6 +1,6 @@
 import * as Phaser from "phaser";
 import { EventBus } from "../EventBus";
-import { GameState } from "../state/GameState";
+import { RunState } from "../state/RunState";
 import {
   HUD_ACCENT_COLOR,
   HUD_LABEL_COLOR,
@@ -22,7 +22,7 @@ export interface HUDCreateOptions {
 
 export class HUD {
   private scene: Phaser.Scene;
-  private gameState: GameState;
+  private gameState: RunState;
   private root!: Phaser.GameObjects.Container;
   private width: number;
 
@@ -35,7 +35,7 @@ export class HUD {
 
   private gameStateChangedHandler: () => void;
 
-  constructor(scene: Phaser.Scene, gameState: GameState) {
+  constructor(scene: Phaser.Scene, gameState: RunState) {
     this.scene = scene;
     this.gameState = gameState;
     this.width = 1280; // default, overridden in create
@@ -184,7 +184,7 @@ export class HUD {
     this.updateHealth();
     this.roundText?.setText(`ROUND ${this.gameState.getRound()}`);
     this.scoreText?.setText(String(this.gameState.getScore()));
-    this.killsText?.setText(String(this.gameState.getStats().kills));
+    this.killsText?.setText(String(this.gameState.getCounters().kills));
     this.timerText?.setText(this.formatTimer());
   }
 

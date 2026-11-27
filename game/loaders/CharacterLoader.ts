@@ -1,6 +1,6 @@
 import * as Phaser from "phaser";
-import { NINJA_ADVENTURE_FRAME_LAYOUT } from "./config/CharacterConfig";
-import { assetPath } from "./config/profiles/assetPath";
+import { NINJA_ADVENTURE_FRAME_LAYOUT } from "../config/CharacterConfig";
+import { assetPath } from "./assetPath";
 /**
  * Config shape for CharacterLoader (HeroProfile or legacy CharacterConfig).
  */

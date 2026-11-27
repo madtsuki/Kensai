@@ -3,7 +3,7 @@ import { scores, sessions } from "@/lib/db/schema";
 import {
   MAX_POINTS_PER_SECOND,
   MIN_SESSION_DURATION_MS,
-} from "@/game/config/scoring";
+} from "@/game/shared/scoring";
 import { auth } from "@/auth";
 import { and, count, eq, gt } from "drizzle-orm";
 import { z } from "zod";

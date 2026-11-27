@@ -81,15 +81,17 @@ API routes (e.g. /api/health, /api/sessions, /api/scores)
 | `game/phaserExtensions.ts` | Registers `this.add.enemy()` factory extension |
 | `game/scenes/` | BootScene, MenuScene, MainScene, UIScene, GameOverScene |
 | `game/config/` | Config/constants |
-| `game/config/profiles/` | types, heroes, enemies, assetPath |
 | `game/config/ui.ts` | HUD styling (colors, font sizes, positions) |
 | `game/config/gameplay.ts` | PLAYER_SPEED, PROJECTILE_SPEED, ENEMY_SPEED, etc. |
 | `game/entities/` | Enemy, Monster |
 | `game/loaders/EnemyLoader.ts` | Enemy asset loading |
-| `game/CharacterLoader.ts` | Character asset loading (root of game/) |
-| `game/state/GameState.ts` | Global game state singleton |
-| `game/state/types.ts` | GameStateShape, StatKey, etc. |
-| `game/talents/TalentEffects.ts` | Talent logic |
+| `game/loaders/CharacterLoader.ts` | Character asset loading |
+| `game/core/` | Phaser-free building blocks: `rng.ts` (seeded streams), `stats.ts` (stat pipeline), `hooks.ts` (gameplay hooks), `time.ts` (cooldowns) |
+| `game/shared/` | Phaser-free code shared with `app/api/` (scoring) |
+| `game/content/` | Data-only content: heroes, enemies, talents, types |
+| `game/state/RunState.ts` | Per-run state: health, score, gold, talents, stats, seed, RNG, hooks |
+| `game/state/MetaState.ts` | Persistent progression: souls, unlocks, selected hero (localStorage) |
+| `game/state/types.ts` | Run counters, initial talent ranks |
 | `game/services/ApiService.ts` | All API calls go through here |
 | `game/ui/` | HUD, RoundCompleteOverlay, PauseOverlay |
 | `lib/db/index.ts` | Lazy Drizzle client: `getDb()` throws `DatabaseNotConfiguredError` when `DATABASE_URL` is missing |
@@ -221,7 +223,9 @@ The project uses:
 
 ## 4. Game State Rules
 
-- Use `GameState.get()` for reading/writing score and stats.
+- Use `RunState.get()` for the current run (score, health, stats, RNG, hooks) and `MetaState.get()` for persistent progression.
+- Read combat numbers through the stat pipeline (`runState.getStat(...)`); talents and augments add `StatModifier`s.
+- Draw randomness from `runState.rng.stream(name)`. `Math.random()` is banned in `game/` by ESLint.
 - Emit EventBus `"game-state-changed"` when state changes.
 - Do not store score/stats in scene properties (e.g. `this.score`).
 
@@ -245,8 +249,8 @@ The project uses:
 
 | Event | API Call |
 |-------|----------|
-| User clicks "Play" in MenuScene | `POST /api/sessions` → store `sessionId` in GameState |
-| Game over (player death or quit) | `POST /api/scores` with GameState payload |
+| User clicks "Play" in MenuScene | `POST /api/sessions` → pass `sessionId` to `RunState.start` |
+| Game over (player death or quit) | `POST /api/scores` with `RunState.toApiPayload()` |
 | MenuScene "Leaderboard" tab | `GET /api/leaderboard` |
 
 ---
@@ -294,3 +298,19 @@ Add `.env.local` with `DATABASE_URL` for the health API. See `docs/API_AND_DATAB
 ## 9. Rules Evolution
 
 If you modify any files/styles/structures/configurations/workflows mentioned in this file, **update this AGENTS.md** to keep it up-to-date.
+
+---
+
+## 10. Glossary
+
+| Term | Meaning |
+|---|---|
+| **Run** | One attempt from floor 1 until death or victory. Replaces "session" and "round". |
+| **Floor** | One generated dungeon level (graph of rooms) ending in a boss room. |
+| **Room template** | Hand-made room layout (walls, doors, spawn markers, props). |
+| **Talent** | Per-hero tree node; points come from leveling up during a run. Resets each run. |
+| **Augment** | Random drafted modifier (pick 1 of 3) with rarity and tags. Resets each run. |
+| **Gold** | In-run currency for shop rooms. |
+| **Souls** | Persistent meta currency earned per run; spent on unlocks. |
+
+Roadmap and stacked-PR branches: `docs/ROADMAP.md`.

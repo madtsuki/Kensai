@@ -1,6 +1,6 @@
 import * as Phaser from "phaser";
 import { EventBus } from "../EventBus";
-import { GameState } from "../state/GameState";
+import { RunState } from "../state/RunState";
 import { HUD } from "../ui/HUD";
 import { RoundCompleteOverlay } from "../ui/RoundCompleteOverlay";
 import { PauseOverlay } from "../ui/PauseOverlay";
@@ -28,7 +28,7 @@ export class UIScene extends Phaser.Scene {
 
     const width = this.scale.width;
 
-    this.hud = new HUD(this, GameState.get());
+    this.hud = new HUD(this, RunState.get());
     this.hud.create({ width });
 
     this.roundOverlay = new RoundCompleteOverlay(this, {

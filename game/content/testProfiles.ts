@@ -1,4 +1,4 @@
-import type { EnemyProfile } from "./profiles/types";
+import type { EnemyProfile } from "./types";
 
 /** Builds an EnemyProfile for unit tests. */
 export function makeEnemyProfile(overrides: Partial<EnemyProfile> = {}): EnemyProfile {

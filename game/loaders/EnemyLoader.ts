@@ -1,6 +1,6 @@
 import type Phaser from "phaser";
-import { assetPath } from "../config/profiles/assetPath";
-import type { EnemyProfile } from "../config/profiles/types";
+import { assetPath } from "./assetPath";
+import type { EnemyProfile } from "../content/types";
 
 /**
  * Loads enemy textures from profiles.
