@@ -25,7 +25,7 @@ describe("RunState", () => {
   });
 
   it("a new run keeps nothing from the old one", () => {
-    startRun("first").addScore(50);
+    startRun("first").recordKill(false);
     const next = startRun(null);
     expect(next.getScore()).toBe(0);
     expect(next.getRunId()).toBeNull();
@@ -113,14 +113,24 @@ describe("RunState", () => {
     expect(run.getGold()).toBe(0);
   });
 
-  it("summarises the run for the server", () => {
+  it("scores from the shared rules and logs kills per room", () => {
+    const run = startRun(null, "LOGSEED");
+    run.recordKill(false);
+    run.recordKill(false);
+    expect(run.getScore()).toBe(20);
+    const log = run.toRunLog();
+    expect(log.rooms[0]).toMatchObject({ floor: 1, roomId: run.getFloorPlan().startRoomId, kills: 2 });
+    expect(log.clientScore).toBe(20);
+  });
+
+  it("logs augment picks with their room for the server", () => {
     const run = startRun();
     run.recordBossKill();
     run.addAugment("vitality");
-    const summary = run.toRunResult();
-    expect(summary.floorReached).toBe(1);
-    expect(summary.bossesKilled).toBe(1);
-    expect(summary.augments).toEqual(["vitality"]);
-    expect(summary.victory).toBe(false);
+    const log = run.toRunLog();
+    expect(log.floorReached).toBe(1);
+    expect(log.bossesKilled).toBe(1);
+    expect(log.augments).toEqual([{ augmentId: "vitality", floor: 1, roomId: run.getFloorPlan().startRoomId }]);
+    expect(log.victory).toBe(false);
   });
 });

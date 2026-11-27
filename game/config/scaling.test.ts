@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getBossHp, getEnemyDamage, getEnemyHp } from "./scaling";
-import { MAX_POINTS_PER_SECOND, POINTS_PER_KILL } from "../shared/scoring";
+import { computeScore, SCORE_RULES } from "../shared/scoring";
 import { makeEnemyProfile } from "../content/testProfiles";
 
 describe("enemy scaling", () => {
@@ -31,8 +31,12 @@ describe("enemy scaling", () => {
   });
 });
 
-describe("scoring limits", () => {
-  it("allows at least one kill per second", () => {
-    expect(MAX_POINTS_PER_SECOND).toBeGreaterThanOrEqual(POINTS_PER_KILL);
+describe("computeScore", () => {
+  it("adds kills, clears, bosses and victory", () => {
+    const base = { kills: 0, eliteKills: 0, bossesKilled: 0, roomsCleared: 0, floorsCleared: 0, victory: false };
+    expect(computeScore(base)).toBe(0);
+    expect(computeScore({ ...base, kills: 3, eliteKills: 1 })).toBe(2 * SCORE_RULES.kill + SCORE_RULES.eliteKill);
+    expect(computeScore({ ...base, kills: 1, bossesKilled: 1, floorsCleared: 1 })).toBe(SCORE_RULES.bossKill + SCORE_RULES.floorClear);
+    expect(computeScore({ ...base, victory: true })).toBe(SCORE_RULES.victory);
   });
 });

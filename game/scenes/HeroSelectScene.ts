@@ -1,12 +1,16 @@
 import * as Phaser from "phaser";
 import { startRun } from "./startRun";
 import { getAudioManager } from "../services/AudioManager";
-import { ApiService } from "../services/ApiService";
+import { ApiService, type RunMode } from "../services/ApiService";
 import { MetaState } from "../state/MetaState";
 import { HERO_PROFILES, heroFacesetKey, PLAYER_CHARACTER_ID, V1_HERO_IDS } from "../content/heroes";
 import { getTalentTree } from "../content/talents";
 import { getUnlock, isHeroUnlocked, UNLOCKS } from "../shared/meta";
 import { HUD_ACCENT_COLOR, HUD_FONT_FAMILY, HUD_LABEL_COLOR, HUD_SCORE_COLOR, HUD_VALUE_COLOR } from "../config/ui";
+
+export interface HeroSelectData {
+  readonly mode: RunMode;
+}
 
 const CARD_WIDTH = 260;
 const CARD_HEIGHT = 320;
@@ -21,9 +25,14 @@ function ownedSkins(heroId: string, unlocks: readonly string[]): string[] {
 export class HeroSelectScene extends Phaser.Scene {
   private starting = false;
   private message: Phaser.GameObjects.Text | null = null;
+  private mode: RunMode = "standard";
 
   constructor() {
     super({ key: "HeroSelectScene" });
+  }
+
+  init(data: Partial<HeroSelectData>) {
+    this.mode = data.mode ?? "standard";
   }
 
   create() {
@@ -40,7 +49,7 @@ export class HeroSelectScene extends Phaser.Scene {
     const centerY = this.scale.height / 2;
 
     this.add
-      .text(centerX, 100, "Choose your hero", { fontSize: "32px", color: HUD_SCORE_COLOR, fontFamily: HUD_FONT_FAMILY, fontStyle: "bold" })
+      .text(centerX, 100, this.mode === "daily" ? "Daily Run: choose your hero" : "Choose your hero", { fontSize: "32px", color: HUD_SCORE_COLOR, fontFamily: HUD_FONT_FAMILY, fontStyle: "bold" })
       .setOrigin(0.5, 0.5);
     this.add
       .text(centerX, 140, `${meta.getSouls()} souls`, { fontSize: "14px", color: "#b35cff", fontFamily: HUD_FONT_FAMILY })
@@ -145,6 +154,6 @@ export class HeroSelectScene extends Phaser.Scene {
     this.starting = true;
     getAudioManager(this)?.playSfx("menuAccept");
     MetaState.get().selectHero(heroId);
-    void startRun(this, heroId);
+    void startRun(this, heroId, this.mode);
   }
 }

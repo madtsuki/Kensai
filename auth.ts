@@ -5,6 +5,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { users } from "@/lib/db/schema";
 import { guestDisplayName, verifyGuestToken } from "@/lib/guest";
+import { clientIp, consumeToken, RATE_LIMITS } from "@/lib/rateLimit";
 import authConfig from "./auth.config";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
@@ -49,7 +50,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       credentials: {
         token: {},
       },
-      authorize: async (credentials) => {
+      authorize: async (credentials, request) => {
         const db = getDb();
         const token = typeof credentials?.token === "string" ? credentials.token : "";
         const restoredId = token ? verifyGuestToken(token) : null;
@@ -61,6 +62,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             .limit(1);
           if (existing) return { id: existing.id, email: null, name: existing.displayName, isGuest: true };
         }
+        // Creating guests is rate limited per IP; restoring an existing guest is not.
+        if (!(await consumeToken(db, `guest:${clientIp(request)}`, RATE_LIMITS.guestSignIn))) return null;
         const [created] = await db
           .insert(users)
           .values({ displayName: guestDisplayName(), isGuest: true })

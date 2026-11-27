@@ -10,9 +10,7 @@ import {
   ELITE_SCALE,
   getBossHp,
   getEnemyDamage,
-  FLOOR_CLEAR_POINTS,
   getEnemyHp,
-  ROOM_CLEAR_POINTS,
   type EncounterRank,
 } from "../config/scaling";
 import { DUNGEON_CAMERA } from "../config/ui";
@@ -437,7 +435,6 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     const runState = RunState.get();
     this.floor.unlockDoors(room);
     if (!runState.clearRoom(room.id)) return;
-    runState.addScore(ROOM_CLEAR_POINTS);
     runState.hooks.emit("onRoomClear", { roomId: room.id, roomType: room.type });
     getAudioManager(this)?.playSfx("roundComplete");
 
@@ -574,7 +571,6 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
 
   private onBossCleared(room: RoomPlan): void {
     const runState = RunState.get();
-    runState.addScore(FLOOR_CLEAR_POINTS);
     if (runState.isFinalFloor()) {
       runState.markVictory();
       this.gameOverTriggered = true;
@@ -753,7 +749,6 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     const xp = enemy.profile.xp * (enemy.rank === "elite" ? BALANCE.rewards.eliteXpMultiplier : 1);
     this.dropPickups(enemy.x, enemy.y, "xp", xp);
     if (lootRng.chance(HEART_DROP_CHANCE)) this.dropPickups(enemy.x, enemy.y, "heart", 1);
-    runState.addScore(enemy.getPoints() * (enemy.rank === "elite" ? BALANCE.rewards.eliteKillPointsMultiplier : 1));
     if (isBoss) {
       runState.recordBossKill();
       EventBus.emit("boss-defeated", enemy.profile.id);
@@ -765,8 +760,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
       this.telegraphCircle(x, y, 60, 450);
       this.time.delayedCall(450, () => this.damagePlayerInRadius(x, y, 60, 1, "explosive"));
     }
-    runState.incrementCounter("kills", 1);
-    runState.incrementFloorKill();
+    runState.recordKill(enemy.rank === "elite");
     runState.hooks.emit("onKill", { targetId: enemy.enemyId, enemyId: enemy.profile.id, x: enemy.x, y: enemy.y });
   }
 
@@ -1126,12 +1120,14 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     let rank: number | null = null;
 
     let soulsEarned = 0;
+    let officialScore = runState.getScore();
     const runId = runState.getRunId();
     if (runId !== null) {
       try {
-        const response = await ApiService.completeRun(runId, runState.getScore(), runState.toRunResult());
+        const response = await ApiService.completeRun(runId, runState.toRunLog());
         if (response !== null) {
           rank = response.rank;
+          officialScore = response.score;
           soulsEarned = response.soulsEarned;
           MetaState.get().setSouls(response.souls);
         }
@@ -1140,10 +1136,10 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
         console.warn("Run submission failed", error);
       }
     }
-    MetaState.get().recordRunEnd(runState.getScore(), 0);
+    MetaState.get().recordRunEnd(officialScore, 0);
 
-    EventBus.emit("game-over", runState.getScore(), rank);
-    const data: GameOverData = { score: runState.getScore(), rank, victory, soulsEarned };
+    EventBus.emit("game-over", officialScore, rank);
+    const data: GameOverData = { score: officialScore, rank, victory, soulsEarned };
     this.scene.start("GameOverScene", data);
   }
 

@@ -3,7 +3,15 @@
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { ApiService, type LeaderboardEntry } from "@/game/services/ApiService";
+import { ApiService, type LeaderboardBoard, type LeaderboardEntry, type RunMode } from "@/game/services/ApiService";
+import { Button } from "@/components/ui/button";
+
+const BOARD_TABS: ReadonlyArray<{ readonly label: string; readonly board: LeaderboardBoard; readonly mode: RunMode }> = [
+  { label: "Daily run", board: "daily", mode: "daily" },
+  { label: "Today", board: "daily", mode: "standard" },
+  { label: "This week", board: "weekly", mode: "standard" },
+  { label: "All time", board: "alltime", mode: "standard" },
+];
 import { HERO_PROFILES } from "@/game/content/heroes";
 
 const runHistorySchema = z.object({
@@ -31,22 +39,35 @@ export default function StatsPage() {
   const [runs, setRuns] = useState<RunRow[] | null>(null);
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState(3);
 
   useEffect(() => {
     void (async () => {
       try {
-        const [historyResponse, board] = await Promise.all([
-          fetch("/api/runs", { credentials: "include" }),
-          ApiService.getLeaderboard(10),
-        ]);
+        const historyResponse = await fetch("/api/runs", { credentials: "include" });
         const parsed = runHistorySchema.safeParse(historyResponse.ok ? await historyResponse.json() : null);
         setRuns(parsed.success ? parsed.data.runs : []);
-        setLeaderboard(board ?? []);
       } catch {
         setError("Could not load stats.");
       }
     })();
   }, []);
+
+  useEffect(() => {
+    const selected = BOARD_TABS[tab];
+    if (selected === undefined) return;
+    let cancelled = false;
+    ApiService.getLeaderboard({ board: selected.board, mode: selected.mode, limit: 10 })
+      .then((board) => {
+        if (!cancelled) setLeaderboard(board ?? []);
+      })
+      .catch(() => {
+        if (!cancelled) setError("Could not load the leaderboard.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tab]);
 
   if (error) return <div className="p-8 text-destructive">{error}</div>;
 
@@ -55,7 +76,14 @@ export default function StatsPage() {
       <Card>
         <CardHeader>
           <CardTitle>Leaderboard</CardTitle>
-          <CardDescription>Top runs (standard mode)</CardDescription>
+          <CardDescription>Best score per player. The daily run uses the same seed for everyone each UTC day.</CardDescription>
+          <div className="flex gap-2 pt-2">
+            {BOARD_TABS.map((entry, index) => (
+              <Button key={entry.label} size="sm" variant={index === tab ? "default" : "outline"} onClick={() => setTab(index)}>
+                {entry.label}
+              </Button>
+            ))}
+          </div>
         </CardHeader>
         <CardContent>
           {leaderboard === null ? (

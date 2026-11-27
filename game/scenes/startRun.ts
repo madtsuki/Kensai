@@ -1,5 +1,5 @@
 import type * as Phaser from "phaser";
-import { ApiService } from "../services/ApiService";
+import { ApiService, type RunMode } from "../services/ApiService";
 import { MetaState } from "../state/MetaState";
 import { isHeroUnlocked, STARTER_HERO_IDS } from "../shared/meta";
 
@@ -12,6 +12,7 @@ export interface DungeonSceneData {
   continueRun?: boolean;
   /** Hero to play; defaults to the selected hero in MetaState. */
   heroId?: string;
+  mode?: RunMode;
 }
 
 /**
@@ -19,15 +20,15 @@ export interface DungeonSceneData {
  * DungeonScene, so the scene's create() never has to await anything. A failed
  * request still starts the run offline, just without submission.
  */
-export async function startRun(scene: Phaser.Scene, heroId?: string): Promise<void> {
+export async function startRun(scene: Phaser.Scene, heroId?: string, mode: RunMode = "standard"): Promise<void> {
   const meta = MetaState.get();
   const requested = heroId ?? meta.getSelectedHeroId() ?? STARTER_HERO_IDS[0] ?? "NinjaDark";
   // A stored choice can be stale (e.g. a new guest on a device that picked a locked hero).
   const chosenHero = isHeroUnlocked(requested, meta.getUnlocks()) ? requested : STARTER_HERO_IDS[0] ?? "NinjaDark";
-  let data: DungeonSceneData = { runId: null, heroId: chosenHero };
+  let data: DungeonSceneData = { runId: null, heroId: chosenHero, mode };
   try {
-    const run = await ApiService.startRun(chosenHero);
-    if (run !== null) data = { runId: run.runId, seed: run.seed, heroId: chosenHero };
+    const run = await ApiService.startRun(chosenHero, mode);
+    if (run !== null) data = { runId: run.runId, seed: run.seed, heroId: chosenHero, mode };
   } catch (error) {
     console.warn("Could not start a server run; playing offline", error);
   }

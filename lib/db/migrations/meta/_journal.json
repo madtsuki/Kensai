@@ -36,6 +36,13 @@
       "when": 1795811151713,
       "tag": "0004_drop_sessions_scores_rounds",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795811884708,
+      "tag": "0005_rate_limits",
+      "breakpoints": true
     }
   ]
 }

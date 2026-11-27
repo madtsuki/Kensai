@@ -6,12 +6,14 @@ import {
   integer,
   jsonb,
   pgTable,
+  real,
   text,
   timestamp,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import type { GameSettings } from "../settings";
+import type { RunLog } from "../../game/shared/runLog";
 
 export const users = pgTable(
   "users",
@@ -35,18 +37,8 @@ export type RunMode = (typeof RUN_MODES)[number];
 export const RUN_STATUSES = ["active", "submitted", "rejected"] as const;
 export type RunStatus = (typeof RUN_STATUSES)[number];
 
-/** Summary the client sends when a run ends (validated server side). */
-export interface RunResult {
-  readonly floorReached: number;
-  readonly floorsCleared: number;
-  readonly roomsCleared: number;
-  readonly kills: number;
-  readonly bossesKilled: number;
-  readonly victory: boolean;
-  readonly augments: readonly string[];
-  readonly level: number;
-  readonly durationMs: number;
-}
+/** The validated run log, plus the reason when a run was rejected. */
+export type RunResult = RunLog & { readonly rejectionReason?: string };
 
 /** One run: floor 1 until death or victory. Replaces the old sessions, scores and rounds tables. */
 export const runs = pgTable(
@@ -110,5 +102,12 @@ export type NewUser = typeof users.$inferInsert;
 export type Run = typeof runs.$inferSelect;
 export type NewRun = typeof runs.$inferInsert;
 export type PlayerProfile = typeof playerProfiles.$inferSelect;
+/** Token buckets for rate limiting (key = action + user or IP). */
+export const rateLimits = pgTable("rate_limits", {
+  key: text("key").primaryKey(),
+  tokens: real("tokens").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export type UserSetting = typeof userSettings.$inferSelect;
 export type NewUserSetting = typeof userSettings.$inferInsert;

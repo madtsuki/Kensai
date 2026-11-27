@@ -5,22 +5,18 @@ import { playerProfiles, runs } from "@/lib/db/schema";
 import { handleRoute, jsonError, readJson } from "@/lib/api";
 import { addRunToTotals, currentUser, EMPTY_TOTALS, ensureProfile } from "@/lib/profiles";
 import { completeRunSchema } from "@/lib/runSchemas";
+import { RATE_LIMITS, rateLimited } from "@/lib/rateLimit";
 import { soulsForRun } from "@/game/shared/meta";
-import { MAX_POINTS_PER_SECOND, MIN_SESSION_DURATION_MS } from "@/game/shared/scoring";
-
-class RunRejected extends Error {
-  constructor(
-    readonly status: number,
-    message: string
-  ) {
-    super(message);
-    this.name = "RunRejected";
-  }
-}
+import { MIN_SESSION_DURATION_MS } from "@/game/shared/scoring";
+import { validateRun } from "@/game/shared/validation/validateRun";
 
 const idSchema = z.uuid();
 
-/** Finish a run: claim it atomically (active -> submitted), award souls, update totals. */
+/**
+ * Finish a run. The server regenerates the floors from the run's seed, checks
+ * the log, and computes the score itself. Valid runs go active -> submitted
+ * (atomically) and earn souls; invalid ones are kept as rejected.
+ */
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
   return handleRoute(async () => {
     const user = await currentUser();
@@ -32,59 +28,77 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const json = await readJson(request);
     if (!json.ok) return jsonError(400, "Invalid JSON");
     const parsed = completeRunSchema.safeParse(json.body);
-    if (!parsed.success) return jsonError(400, "Invalid body: score and result are required");
-    const { score, result } = parsed.data;
+    if (!parsed.success) return jsonError(400, "Invalid body: a run log is required");
+    const { log } = parsed.data;
 
     const db = getDb();
-    let soulsEarned = 0;
-    try {
-      await db.transaction(async (transaction) => {
-        const [claimed] = await transaction
-          .update(runs)
-          .set({ status: "submitted", endedAt: new Date() })
-          .where(and(eq(runs.id, id), eq(runs.userId, user.id), eq(runs.status, "active")))
-          .returning({ startedAt: runs.startedAt });
-        if (!claimed) throw new RunRejected(403, "Run not found, already finished, or not yours");
+    const limited = await rateLimited(db, `run-complete:${user.id}`, RATE_LIMITS.runComplete);
+    if (limited !== null) return limited;
 
-        const elapsedMs = Date.now() - claimed.startedAt.getTime();
-        if (elapsedMs < MIN_SESSION_DURATION_MS) throw new RunRejected(422, "Run too short");
-        if (score > Math.ceil(MAX_POINTS_PER_SECOND * (elapsedMs / 1000))) {
-          throw new RunRejected(422, "Score is not plausible for the run duration");
-        }
+    const [run] = await db
+      .select({ seed: runs.seed, startedAt: runs.startedAt, status: runs.status })
+      .from(runs)
+      .where(and(eq(runs.id, id), eq(runs.userId, user.id)))
+      .limit(1);
+    if (!run || run.status !== "active") return jsonError(403, "Run not found, already finished, or not yours");
 
-        soulsEarned = soulsForRun(result);
-        await transaction.update(runs).set({ score, result, soulsEarned }).where(eq(runs.id, id));
+    const profile = await ensureProfile(db, user.id);
+    const serverElapsedMs = Date.now() - run.startedAt.getTime();
+    const validation =
+      serverElapsedMs < MIN_SESSION_DURATION_MS
+        ? { ok: false as const, reason: "run too short" }
+        : log.durationMs > serverElapsedMs + 5000
+          ? { ok: false as const, reason: "run log longer than the real run" }
+          : validateRun(run.seed, log, profile.unlocks);
 
-        const profile = await ensureProfile(transaction, user.id);
-        await transaction
-          .update(playerProfiles)
-          .set({
-            souls: profile.souls + soulsEarned,
-            statsTotals: addRunToTotals(profile.statsTotals ?? EMPTY_TOTALS, {
-              score,
-              kills: result.kills,
-              floorReached: result.floorReached,
-              victory: result.victory,
-            }),
-            updatedAt: new Date(),
-          })
-          .where(eq(playerProfiles.userId, user.id));
-      });
-    } catch (error) {
-      if (error instanceof RunRejected) {
-        // Keep a record of the rejection without touching souls.
-        await db.update(runs).set({ status: "rejected", endedAt: new Date() }).where(and(eq(runs.id, id), eq(runs.userId, user.id), eq(runs.status, "active")));
-        return jsonError(error.status, error.message);
-      }
-      throw error;
+    if (!validation.ok) {
+      await db
+        .update(runs)
+        .set({ status: "rejected", endedAt: new Date(), result: { ...log, rejectionReason: validation.reason } })
+        .where(and(eq(runs.id, id), eq(runs.status, "active")));
+      return jsonError(422, `Run rejected: ${validation.reason}`);
     }
+
+    const score = validation.score;
+    const soulsEarned = soulsForRun({
+      floorsCleared: log.floorsCleared,
+      roomsCleared: log.rooms.filter((room) => room.clearedAtMs !== null).length,
+      kills: log.rooms.reduce((sum, room) => sum + room.kills, 0),
+      bossesKilled: log.bossesKilled,
+      victory: log.victory,
+    });
+
+    const submitted = await db.transaction(async (transaction) => {
+      const [claimed] = await transaction
+        .update(runs)
+        .set({ status: "submitted", endedAt: new Date(), score, result: log, soulsEarned })
+        .where(and(eq(runs.id, id), eq(runs.userId, user.id), eq(runs.status, "active")))
+        .returning({ id: runs.id });
+      if (!claimed) return false;
+      const current = await ensureProfile(transaction, user.id);
+      await transaction
+        .update(playerProfiles)
+        .set({
+          souls: current.souls + soulsEarned,
+          statsTotals: addRunToTotals(current.statsTotals ?? EMPTY_TOTALS, {
+            score,
+            kills: log.rooms.reduce((sum, room) => sum + room.kills, 0),
+            floorReached: log.floorReached,
+            victory: log.victory,
+          }),
+          updatedAt: new Date(),
+        })
+        .where(eq(playerProfiles.userId, user.id));
+      return true;
+    });
+    if (!submitted) return jsonError(403, "Run already finished");
 
     const [higher] = await db
       .select({ value: count() })
       .from(runs)
       .where(and(eq(runs.status, "submitted"), gt(runs.score, score)));
-    const profile = await ensureProfile(db, user.id);
+    const updated = await ensureProfile(db, user.id);
 
-    return Response.json({ rank: (higher?.value ?? 0) + 1, soulsEarned, souls: profile.souls }, { status: 200 });
+    return Response.json({ rank: (higher?.value ?? 0) + 1, score, soulsEarned, souls: updated.souls });
   });
 }

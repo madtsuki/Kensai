@@ -97,6 +97,9 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `game/content/` | Data-only content: heroes, enemies, talents, types |
 | `game/state/RunState.ts` | Per-run state: health, score, gold, talents, stats, seed, RNG, hooks |
 | `game/state/MetaState.ts` | Persistent progression mirror: souls, unlocks (from the server profile), selected hero and skins |
+| `game/shared/runLog.ts`, `game/shared/validation/` | Run log schema and server-side run validation against the seed |
+| `lib/boards.ts` | UTC days, ISO weeks, HMAC daily seeds |
+| `game/ui/LeaderboardPanel.ts` | In-game leaderboard (daily run, week, all time) |
 | `game/shared/meta.ts` | Souls formula and unlock catalog (heroes, wider drafts, augment pools, skins), shared with the API |
 | `lib/profiles.ts`, `lib/guest.ts`, `lib/runSchemas.ts` | Server helpers: profiles and souls, guest tokens, run request schemas |
 | `components/GuestSession.tsx` | Guest sign-in, settings and profile sync for /kensai pages |
@@ -274,11 +277,11 @@ The project uses:
 
 | Event | API Call |
 |-------|----------|
-| Hero picked in HeroSelectScene | `POST /api/runs` → `{ runId, seed }`; the server picks the seed; pass both to `RunState.start` |
-| Run ends (death, quit, victory) | `POST /api/runs/:id/complete` with score and `RunState.toRunResult()` → rank, souls earned |
+| Hero picked in HeroSelectScene | `POST /api/runs` `{ heroId, mode }` → `{ runId, seed, boardDate }`; standard = random seed, daily = the UTC day's seed |
+| Run ends (death, quit, victory) | `POST /api/runs/:id/complete` with `RunState.toRunLog()`; the server regenerates floors, validates (`game/shared/validation/validateRun.ts`) and computes the score → rank, score, souls |
 | Page load (/kensai) | `GET /api/profile` → souls and unlocks into `MetaState` |
 | Unlock bought (hero select or profile page) | `POST /api/profile/unlock` |
-| Stats page | `GET /api/runs` (history), `GET /api/leaderboard` |
+| Stats page, menu leaderboard | `GET /api/runs` (history), `GET /api/leaderboard?board=daily|weekly|alltime&mode=standard|daily&date=&limit=` (best per player) |
 
 ### Database
 
@@ -288,6 +291,9 @@ The project uses:
 | `runs` | One row per run: seed, mode, hero, status (active → submitted/rejected), result, score, souls |
 | `player_profiles` | Souls, unlocks, stat totals per user |
 | `user_settings` | Game settings JSON |
+| `rate_limits` | Token buckets (`lib/rateLimit.ts`) for run start/complete, register, guest creation, unlocks |
+
+The client never sends a score: `game/shared/scoring.ts` (`computeScore`) is the single score formula, used for the HUD and recomputed by the server from the validated run log.
 
 ---
 

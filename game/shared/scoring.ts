@@ -1,31 +1,37 @@
 /**
- * Points awarded per enemy kill.
- * Enemy point values live in content/enemies; this is the baseline used for plausibility.
+ * Score rules shared by client (HUD) and server (the authoritative score).
+ * The server recomputes the score from the validated run log; the client's
+ * number is only for display.
  */
-export const POINTS_PER_KILL = 10;
+export const SCORE_RULES = {
+  kill: 10,
+  eliteKill: 25,
+  bossKill: 500,
+  roomClear: 25,
+  floorClear: 250,
+  victory: 1000,
+} as const;
 
-/**
- * Enemies spawn every 2 seconds (one per interval).
- * A perfect player cannot kill more than one enemy per spawn interval,
- * so the theoretical maximum score per second is:
- *   POINTS_PER_KILL / (ENEMY_SPAWN_INTERVAL_MS / 1000)
- */
-export const ENEMY_SPAWN_INTERVAL_MS = 2000;
+export interface ScoreInputs {
+  readonly kills: number;
+  readonly eliteKills: number;
+  readonly bossesKilled: number;
+  readonly roomsCleared: number;
+  readonly floorsCleared: number;
+  readonly victory: boolean;
+}
 
-/**
- * Maximum achievable score per second under ideal conditions.
- * Used by the server to reject implausible score submissions.
- *
- * Base: POINTS_PER_KILL * (1000 / ENEMY_SPAWN_INTERVAL_MS) = 5 points/second
- *
- * Round-based mode: enemies scale in HP and spawn count, so kills/sec grows.
- * We apply a 10x multiplier to allow for round scaling (e.g. round 5+ with
- * many enemies and multi-hit kills).
- */
-export const MAX_POINTS_PER_SECOND = (POINTS_PER_KILL * (1000 / ENEMY_SPAWN_INTERVAL_MS)) * 10;
+export function computeScore(inputs: ScoreInputs): number {
+  const regularKills = Math.max(0, inputs.kills - inputs.eliteKills - inputs.bossesKilled);
+  return (
+    regularKills * SCORE_RULES.kill +
+    inputs.eliteKills * SCORE_RULES.eliteKill +
+    inputs.bossesKilled * SCORE_RULES.bossKill +
+    inputs.roomsCleared * SCORE_RULES.roomClear +
+    inputs.floorsCleared * SCORE_RULES.floorClear +
+    (inputs.victory ? SCORE_RULES.victory : 0)
+  );
+}
 
-/**
- * Minimum session duration in milliseconds before a score submission
- * is considered valid. Prevents instant submissions.
- */
+/** Runs shorter than this are rejected outright. */
 export const MIN_SESSION_DURATION_MS = 3000;

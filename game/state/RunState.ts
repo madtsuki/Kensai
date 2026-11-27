@@ -11,6 +11,9 @@ import {
 } from "../core/stats";
 import { generateFloor, FLOOR_COUNT } from "../shared/dungeon/generateFloor";
 import type { FloorPlan } from "../shared/dungeon/types";
+import { findRoom } from "../shared/dungeon/generateFloor";
+import { computeScore } from "../shared/scoring";
+import type { AugmentPick, RoomLog, RunLog } from "../shared/runLog";
 import { DEFAULT_HERO_PROFILE } from "../content/heroes";
 import type { HeroProfile } from "../content/types";
 import {
@@ -33,18 +36,6 @@ export interface StartRunOptions {
   readonly runId: string | null;
   /** Omit for a fresh random seed. */
   readonly seed?: string;
-}
-
-export interface RunResultSummary {
-  readonly floorReached: number;
-  readonly floorsCleared: number;
-  readonly roomsCleared: number;
-  readonly kills: number;
-  readonly bossesKilled: number;
-  readonly victory: boolean;
-  readonly augments: readonly string[];
-  readonly level: number;
-  readonly durationMs: number;
 }
 
 export function heroBaseStats(hero: HeroProfile): StatBlock {
@@ -73,7 +64,6 @@ export class RunState {
   private modifiers: StatModifier[] = [];
   private stats: StatBlock;
 
-  private score = 0;
   private health: number;
   private gold = 0;
   private counters = createInitialCounters();
@@ -94,6 +84,11 @@ export class RunState {
   private clearedRooms = new Set<string>();
   private roomsCleared = 0;
   private floorsCleared = 0;
+  private eliteKills = 0;
+  private fightingRoomsCleared = 0;
+  private damageTaken = 0;
+  private readonly roomLog: RoomLog[] = [];
+  private readonly augmentPicks: AugmentPick[] = [];
   private bossesKilled = 0;
   private victory = false;
 
@@ -108,6 +103,7 @@ export class RunState {
     this.currentRoomId = this.floorPlan.startRoomId;
     this.visitedRooms.add(this.currentRoomId);
     this.clearedRooms.add(this.currentRoomId);
+    this.logRoomEntry(this.currentRoomId, true);
     this.baseStats = heroBaseStats(options.hero);
     this.stats = computeStats(this.baseStats, this.modifiers);
     this.health = this.stats.maxHealth;
@@ -192,6 +188,7 @@ export class RunState {
       return;
     }
     const reduced = amount * (1 - this.stats.armor);
+    this.damageTaken += reduced;
     this.health = Math.max(0, this.health - reduced);
     this.hooks.emit("onDamaged", { amount: reduced, sourceId });
     EventBus.emit("game-state-changed");
@@ -208,13 +205,16 @@ export class RunState {
 
   // ---- Score, gold, counters ---------------------------------------------
 
+  /** Score from the shared rules (the server recomputes the same number from the run log). */
   getScore(): number {
-    return this.score;
-  }
-
-  addScore(delta: number): void {
-    this.score += delta;
-    EventBus.emit("game-state-changed");
+    return computeScore({
+      kills: this.counters.kills,
+      eliteKills: this.eliteKills,
+      bossesKilled: this.bossesKilled,
+      roomsCleared: this.fightingRoomsCleared,
+      floorsCleared: this.floorsCleared,
+      victory: this.victory,
+    });
   }
 
   getGold(): number {
@@ -328,6 +328,7 @@ export class RunState {
     const stacks = this.getAugmentStacks(id);
     if (stacks >= augment.maxStacks) return false;
     this.augments.set(id, stacks + 1);
+    this.augmentPicks.push({ augmentId: id, floor: this.floor, roomId: this.currentRoomId });
     this.setModifiersFrom(`augment:${id}`, augmentModifiers(augment, stacks + 1));
     EventBus.emit("augments-changed");
     return true;
@@ -387,6 +388,32 @@ export class RunState {
     EventBus.emit("game-state-changed");
   }
 
+  /** Count a kill in the current room's log entry (and the run counters). */
+  recordKill(isElite: boolean): void {
+    this.counters.kills += 1;
+    this.floorKills += 1;
+    if (isElite) this.eliteKills += 1;
+    const entry = this.currentLogEntry();
+    if (entry !== undefined) {
+      entry.kills += 1;
+      if (isElite) entry.eliteKills += 1;
+    }
+    EventBus.emit("game-state-changed");
+  }
+
+  private logRoomEntry(roomId: string, cleared: boolean): void {
+    const now = Math.max(0, Math.round(this.getElapsedMs()));
+    this.roomLog.push({ floor: this.floor, roomId, enteredAtMs: now, clearedAtMs: cleared ? now : null, kills: 0, eliteKills: 0 });
+  }
+
+  private currentLogEntry(): { -readonly [K in keyof RoomLog]: RoomLog[K] } | undefined {
+    for (let index = this.roomLog.length - 1; index >= 0; index -= 1) {
+      const entry = this.roomLog[index];
+      if (entry !== undefined && entry.floor === this.floor && entry.roomId === this.currentRoomId) return entry;
+    }
+    return undefined;
+  }
+
   getFloorDurationMs(): number {
     return Date.now() - this.floorStartedAt;
   }
@@ -394,6 +421,8 @@ export class RunState {
   enterRoom(roomId: string): void {
     if (this.currentRoomId === roomId) return;
     this.currentRoomId = roomId;
+    // Log only the first visit; backtracking through cleared rooms adds nothing.
+    if (!this.visitedRooms.has(roomId)) this.logRoomEntry(roomId, false);
     this.visitedRooms.add(roomId);
     EventBus.emit("game-state-changed");
   }
@@ -403,6 +432,15 @@ export class RunState {
     if (this.clearedRooms.has(roomId)) return false;
     this.clearedRooms.add(roomId);
     this.roomsCleared += 1;
+    const room = findRoom(this.floorPlan, roomId);
+    if (room !== undefined && room.waves.length > 0) this.fightingRoomsCleared += 1;
+    for (let index = this.roomLog.length - 1; index >= 0; index -= 1) {
+      const entry = this.roomLog[index];
+      if (entry !== undefined && entry.floor === this.floor && entry.roomId === roomId) {
+        this.roomLog[index] = { ...entry, clearedAtMs: Math.max(entry.enteredAtMs, Math.round(this.getElapsedMs())) };
+        break;
+      }
+    }
     EventBus.emit("game-state-changed");
     return true;
   }
@@ -421,6 +459,7 @@ export class RunState {
     this.clearedRooms = new Set([this.currentRoomId]);
     this.floorKills = 0;
     this.floorStartedAt = Date.now();
+    this.logRoomEntry(this.currentRoomId, true);
     this.hooks.emit("onFloorStart", { floor: this.floor });
     EventBus.emit("game-state-changed");
   }
@@ -456,18 +495,21 @@ export class RunState {
     return this.victory;
   }
 
-  /** Summary sent to the server when the run ends. */
-  toRunResult(): RunResultSummary {
+  /** Full log sent to the server when the run ends (validated against the seed). */
+  toRunLog(): RunLog {
     return {
+      rooms: this.roomLog.map((entry) => ({ ...entry })),
+      augments: [...this.augmentPicks],
+      bossesKilled: this.bossesKilled,
       floorReached: this.floor,
       floorsCleared: this.floorsCleared,
-      roomsCleared: this.roomsCleared,
-      kills: this.counters.kills,
-      bossesKilled: this.bossesKilled,
       victory: this.victory,
-      augments: [...this.augments.keys()],
+      damageTaken: Math.round(this.damageTaken * 10) / 10,
+      revives: 0,
       level: this.level,
-      durationMs: this.getElapsedMs(),
+      durationMs: Math.round(this.getElapsedMs()),
+      clientScore: this.getScore(),
     };
   }
+
 }

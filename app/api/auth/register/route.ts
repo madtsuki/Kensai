@@ -5,6 +5,7 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { auth } from "@/auth";
 import { handleRoute, jsonError, readJson } from "@/lib/api";
+import { clientIp, RATE_LIMITS, rateLimited } from "@/lib/rateLimit";
 
 const registerSchema = z.object({
   email: z.email("Invalid email"),
@@ -20,6 +21,9 @@ const registerSchema = z.object({
  * upgraded in place so runs, souls and unlocks carry over.
  */
 async function register(request: Request): Promise<Response> {
+  const limited = await rateLimited(getDb(), `register:${clientIp(request)}`, RATE_LIMITS.register);
+  if (limited !== null) return limited;
+
   const json = await readJson(request);
   if (!json.ok) return jsonError(400, "Invalid JSON");
 

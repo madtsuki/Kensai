@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { RunLog } from "../shared/runLog";
 
 const leaderboardEntrySchema = z.object({
   rank: z.number(),
@@ -8,9 +9,12 @@ const leaderboardEntrySchema = z.object({
   createdAt: z.string(),
 });
 
-const startRunResponseSchema = z.object({ runId: z.string(), seed: z.string(), mode: z.string() });
-const completeRunResponseSchema = z.object({ rank: z.number(), soulsEarned: z.number(), souls: z.number() });
+const startRunResponseSchema = z.object({ runId: z.string(), seed: z.string(), mode: z.string(), boardDate: z.string().nullable() });
+const completeRunResponseSchema = z.object({ rank: z.number(), score: z.number(), soulsEarned: z.number(), souls: z.number() });
 const leaderboardResponseSchema = z.object({ leaderboard: z.array(leaderboardEntrySchema) });
+
+export type RunMode = "standard" | "daily";
+export type LeaderboardBoard = "daily" | "weekly" | "alltime";
 
 export const profileSchema = z.object({
   displayName: z.string(),
@@ -32,17 +36,6 @@ export type StartRunResponse = z.infer<typeof startRunResponseSchema>;
 export type CompleteRunResponse = z.infer<typeof completeRunResponseSchema>;
 export type Profile = z.infer<typeof profileSchema>;
 
-export interface RunResultPayload {
-  readonly floorReached: number;
-  readonly floorsCleared: number;
-  readonly roomsCleared: number;
-  readonly kills: number;
-  readonly bossesKilled: number;
-  readonly victory: boolean;
-  readonly augments: readonly string[];
-  readonly level: number;
-  readonly durationMs: number;
-}
 
 export class ApiError extends Error {
   constructor(
@@ -86,17 +79,18 @@ async function fetchApi<T>(url: string, schema: z.ZodType<T>, options: RequestIn
 
 /** Every network call from game code goes through here. */
 export class ApiService {
-  static async startRun(heroId: string): Promise<StartRunResponse | null> {
+  static async startRun(heroId: string, mode: RunMode = "standard"): Promise<StartRunResponse | null> {
     return fetchApi("/api/runs", startRunResponseSchema, {
       method: "POST",
-      body: JSON.stringify({ heroId, mode: "standard" }),
+      body: JSON.stringify({ heroId, mode }),
     });
   }
 
-  static async completeRun(runId: string, score: number, result: RunResultPayload): Promise<CompleteRunResponse | null> {
+  /** Send the run log; the server validates it against the seed and returns the official score. */
+  static async completeRun(runId: string, log: RunLog): Promise<CompleteRunResponse | null> {
     return fetchApi(`/api/runs/${encodeURIComponent(runId)}/complete`, completeRunResponseSchema, {
       method: "POST",
-      body: JSON.stringify({ score, result }),
+      body: JSON.stringify({ log }),
     });
   }
 
@@ -113,9 +107,15 @@ export class ApiService {
     return response?.profile ?? null;
   }
 
-  static async getLeaderboard(limit?: number): Promise<LeaderboardEntry[] | null> {
-    const url = limit !== undefined ? `/api/leaderboard?limit=${limit}` : "/api/leaderboard";
-    const response = await fetchApi(url, leaderboardResponseSchema);
+  static async getLeaderboard(
+    options: { readonly board?: LeaderboardBoard; readonly mode?: RunMode; readonly limit?: number } = {}
+  ): Promise<LeaderboardEntry[] | null> {
+    const query = new URLSearchParams({
+      board: options.board ?? "alltime",
+      mode: options.mode ?? "standard",
+      limit: String(options.limit ?? 10),
+    });
+    const response = await fetchApi(`/api/leaderboard?${query.toString()}`, leaderboardResponseSchema);
     if (response === null) return null;
     return response.leaderboard;
   }

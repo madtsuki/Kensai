@@ -3,6 +3,7 @@ import { getDb } from "@/lib/db";
 import { handleRoute, jsonError, readJson } from "@/lib/api";
 import { currentUser, ensureProfile, loadProfileView, spendSouls } from "@/lib/profiles";
 import { getUnlock } from "@/game/shared/meta";
+import { RATE_LIMITS, rateLimited } from "@/lib/rateLimit";
 
 const unlockSchema = z.object({ unlockId: z.string().min(1).max(60) });
 
@@ -21,6 +22,8 @@ export async function POST(request: Request) {
     if (unlock === undefined) return jsonError(404, "Unknown unlock");
 
     const db = getDb();
+    const limited = await rateLimited(db, `unlock:${user.id}`, RATE_LIMITS.unlock);
+    if (limited !== null) return limited;
     await ensureProfile(db, user.id);
     const purchased = await spendSouls(db, user.id, unlock.cost, unlock.id);
     if (!purchased) return jsonError(409, "Not enough souls, or already unlocked");
