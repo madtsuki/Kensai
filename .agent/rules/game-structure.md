@@ -2,6 +2,8 @@
 description: Game code organization and structure
 globs: "game/**/*.ts"
 alwaysApply: false
+paths:
+  - "game/**/*.ts"
 ---
 
 # Game Code Structure

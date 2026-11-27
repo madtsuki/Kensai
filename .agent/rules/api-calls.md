@@ -2,6 +2,8 @@
 description: API calls must go through ApiService
 globs: "game/**/*.ts"
 alwaysApply: false
+paths:
+  - "game/**/*.ts"
 ---
 
 # API Calls

@@ -2,6 +2,8 @@
 description: Phaser HUD and overlay styling
 globs: "game/**/*.ts"
 alwaysApply: false
+paths:
+  - "game/**/*.ts"
 ---
 
 # Phaser UI
