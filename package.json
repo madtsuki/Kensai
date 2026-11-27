@@ -14,10 +14,11 @@
     "copy-character": "node scripts/copy-character.js",
     "db:reset": "docker compose down -v && docker compose up -d && sleep 5 && pnpm run db:migrate",
     "db:create": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate",
+    "db:migrate": "node scripts/migrate.mjs",
     "db:studio": "drizzle-kit studio",
     "build:game": "vite build --config vite.game.config.ts",
-    "preview:game": "vite preview --config vite.game.config.ts"
+    "preview:game": "vite preview --config vite.game.config.ts",
+    "vercel-build": "node scripts/migrate.mjs && next build --webpack"
   },
   "dependencies": {
     "@tailwindcss/postcss": "^4.2.1",

@@ -78,7 +78,8 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 |------|---------|
 | `app/page.tsx` | Landing page with "Play Game" link |
 | `app/game/page.tsx` | Game page; loads PhaserGame dynamically with `ssr: false` |
-| `app/api/health/route.ts` | Health check API; pings DB if configured |
+| `app/api/health/route.ts` | Health check API; pings DB, reports environment and commit |
+| `scripts/migrate.mjs`, `vercel.json` | Migrate-on-deploy (Drizzle migrator) and Vercel build config |
 | `components/PhaserGame.tsx` | Mounts Phaser in a div, manages lifecycle |
 | `game/main.ts` | Phaser config (size, physics, scenes) |
 | `game/EventBus.ts` | Event emitter for cross-framework communication |
@@ -347,7 +348,9 @@ pnpm test:e2e     # Playwright smoke tests (run pnpm build first)
 pnpm build:game   # Standalone game for itch.io/portals → dist-game/ (KENSAI_PLATFORM=itch|crazygames|web)
 ```
 
-Add `.env.local` with `DATABASE_URL` for the health API. See `docs/API_AND_DATABASE.md`.
+Add `.env.local` with `DATABASE_URL` and `AUTH_SECRET`, then `pnpm db:migrate`.
+
+**Deploys:** Vercel runs `pnpm vercel-build` (`vercel.json`), which applies migrations (`scripts/migrate.mjs`) before `next build`. PRs get preview deploys on their own Neon branch; `main` deploys production. `/api/health` reports DB status, `VERCEL_ENV` and commit. Setup steps: `docs/API_AND_DATABASE.md`.
 
 ---
 
