@@ -92,6 +92,8 @@ export class RunState {
   private readonly augmentPicks: AugmentPick[] = [];
   private bossesKilled = 0;
   private victory = false;
+  /** Debug tools touched this run: it is never submitted for a score. */
+  private debugUsed = false;
 
   private constructor(options: StartRunOptions, now: number) {
     this.hero = options.hero;
@@ -481,6 +483,14 @@ export class RunState {
     this.logRoomEntry(this.currentRoomId, true);
     this.hooks.emit("onFloorStart", { floor: this.floor });
     EventBus.emit("game-state-changed");
+  }
+
+  markDebugUsed(): void {
+    this.debugUsed = true;
+  }
+
+  isDebugRun(): boolean {
+    return this.debugUsed;
   }
 
   /** Counts the last floor as cleared on victory. */

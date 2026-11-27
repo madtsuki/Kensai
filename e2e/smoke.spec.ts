@@ -58,3 +58,24 @@ test("terms page renders and legal links are on the landing page", async ({ page
   await page.goto("/terms");
   await expect(page.getByRole("heading", { name: "Terms of service" })).toBeVisible();
 });
+
+test("fixed-seed run: boot, start, die, see the summary", async ({ page }) => {
+  await page.goto("/kensai/game");
+  await page.getByRole("button", { name: "Reject all" }).click();
+  await page.waitForFunction(() => window.__TEST__?.ready === true, undefined, { timeout: 60_000 });
+
+  await page.evaluate(() => window.__TEST__?.startRunWithSeed("E2ESEED01"));
+  await page.waitForFunction(() => window.__TEST__?.getActiveSceneKeys().includes("DungeonScene") === true, undefined, {
+    timeout: 30_000,
+  });
+  expect(await page.evaluate(() => window.__TEST__?.getSeed())).toBe("E2ESEED01");
+  expect(await page.evaluate(() => window.__TEST__?.getFloor())).toBe(1);
+
+  await page.evaluate(() => window.__TEST__?.debug.killPlayer());
+  await page.waitForFunction(() => window.__TEST__?.getActiveSceneKeys().includes("GameOverScene") === true, undefined, {
+    timeout: 30_000,
+  });
+  const summary = await page.evaluate(() => window.__TEST__?.getSceneTexts("GameOverScene") ?? []);
+  expect(summary).toContain("Game Over");
+  expect(summary.some((line) => line.startsWith("Score:"))).toBe(true);
+});

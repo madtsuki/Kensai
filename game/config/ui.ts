@@ -74,3 +74,19 @@ export const DUNGEON_CAMERA = {
   /** Screen pixels reserved for the HUD bar above the play area. */
   topInset: 52,
 } as const;
+
+/** Dev-only debug overlay (F9). */
+export const DEBUG_OVERLAY_STYLE = {
+  toggleKey: "F9",
+  x: 1272,
+  y: 64,
+  width: 300,
+  background: 0x05050a,
+  backgroundAlpha: 0.85,
+  fontSize: "12px",
+  lineHeight: 18,
+  textColor: "#e8e8ff",
+  buttonColor: "#00d4aa",
+  buttonActiveColor: "#ffcc44",
+  depth: 10_000,
+} as const;

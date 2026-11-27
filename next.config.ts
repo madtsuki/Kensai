@@ -8,6 +8,9 @@ const nextConfig: NextConfig = {
   env: {
     // Every deploy tags its errors with the commit it was built from.
     NEXT_PUBLIC_SENTRY_RELEASE: release,
+    // Always defined so production bundles fold the debug-tools check to false
+    // and drop the dev overlay (see game/main.ts).
+    NEXT_PUBLIC_E2E: process.env.NEXT_PUBLIC_E2E ?? "",
   },
 };
 

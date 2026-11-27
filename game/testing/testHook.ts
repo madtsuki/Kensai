@@ -1,13 +1,15 @@
-import type * as Phaser from "phaser";
+import * as Phaser from "phaser";
 import { RunState } from "../state/RunState";
 import { Enemy } from "../entities/Enemy";
 import { EventBus } from "../EventBus";
 import { Analytics } from "../services/Analytics";
+import { DEBUG_TOOLS_ENABLED } from "../debug/flags";
+import type { DungeonSceneData } from "../scenes/startRun";
 import { startRun } from "../scenes/startRun";
 import { DungeonScene } from "../scenes/DungeonScene";
 import type { FloorPlan } from "../shared/dungeon/types";
 
-/** Read-only hooks for Playwright. Only installed in development or when NEXT_PUBLIC_E2E=1. */
+/** Hooks and debug commands for Playwright and developers. Only installed in development or when NEXT_PUBLIC_E2E=1. */
 export interface KensaiTestHook {
   ready: boolean;
   getActiveSceneKeys: () => string[];
@@ -33,6 +35,24 @@ export interface KensaiTestHook {
   throwSceneError: () => void;
   /** Record a test analytics event and send the queue now (consent checks still apply). */
   flushAnalytics: () => void;
+  /** Start an offline run on a fixed seed (never submitted). */
+  startRunWithSeed: (seed: string, heroId?: string) => void;
+  getSeed: () => string;
+  /** Visible text in a scene (e.g. the game-over summary). */
+  getSceneTexts: (sceneKey: string) => string[];
+  /** Same commands as the F9 debug overlay. */
+  debug: {
+    setGodMode: (enabled: boolean) => void;
+    setOneHitKills: (enabled: boolean) => void;
+    togglePhysicsDebug: () => boolean;
+    spawn: (id: string) => Promise<boolean>;
+    grantGold: (amount: number) => void;
+    grantXp: (amount: number) => void;
+    grantTalentPoints: (count: number) => void;
+    grantAugment: (augmentId: string) => boolean;
+    jumpToFloor: (floor: number) => boolean;
+    killPlayer: () => void;
+  };
 }
 
 declare global {
@@ -42,7 +62,7 @@ declare global {
 }
 
 export function isTestHookEnabled(): boolean {
-  return process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_E2E === "1";
+  return DEBUG_TOOLS_ENABLED;
 }
 
 export function installTestHook(game: Phaser.Game): void {
@@ -73,6 +93,30 @@ export function installTestHook(game: Phaser.Game): void {
       game.events.once("step", () => {
         throw new Error("Deliberate scene error (test hook)");
       });
+    },
+    startRunWithSeed: (seed, heroId) => {
+      const scene = game.scene.getScenes(true)[0];
+      if (scene === undefined) return;
+      const data: DungeonSceneData = { runId: null, seed, ...(heroId === undefined ? {} : { heroId }), mode: "standard" };
+      scene.scene.start("DungeonScene", data);
+    },
+    getSeed: () => RunState.get().seed,
+    getSceneTexts: (sceneKey) => {
+      const scene = game.scene.getScene(sceneKey);
+      if (scene === null || !scene.scene.isActive()) return [];
+      return scene.children.list.flatMap((child) => (child instanceof Phaser.GameObjects.Text && child.visible ? [child.text] : []));
+    },
+    debug: {
+      setGodMode: (enabled) => dungeonScene(game)?.debugSetGodMode(enabled),
+      setOneHitKills: (enabled) => dungeonScene(game)?.debugSetOneHitKills(enabled),
+      togglePhysicsDebug: () => dungeonScene(game)?.debugTogglePhysicsDebug() ?? false,
+      spawn: async (id) => (await dungeonScene(game)?.debugSpawn(id)) ?? false,
+      grantGold: (amount) => dungeonScene(game)?.debugGrantGold(amount),
+      grantXp: (amount) => dungeonScene(game)?.debugGrantXp(amount),
+      grantTalentPoints: (count) => dungeonScene(game)?.debugGrantTalentPoints(count),
+      grantAugment: (augmentId) => dungeonScene(game)?.debugGrantAugment(augmentId) ?? false,
+      jumpToFloor: (floor) => dungeonScene(game)?.debugJumpToFloor(floor) ?? false,
+      killPlayer: () => dungeonScene(game)?.debugKillPlayer(),
     },
     startRun: () => {
       const scene = game.scene.getScenes(true)[0];

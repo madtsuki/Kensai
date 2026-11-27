@@ -145,7 +145,8 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `lib/api.ts` | Route helpers: `handleRoute` (503 on missing DB), `jsonError`, `readJson` |
 | `lib/settings.ts` | Settings zod schema (`gameSettingsSchema`), shared by client storage and `/api/settings` |
 | `game/scenes/startRun.ts` | Creates the server session, then starts DungeonScene with `{ sessionId }` |
-| `game/testing/testHook.ts` | `window.__TEST__` seam for Playwright (dev or `NEXT_PUBLIC_E2E=1`) |
+| `game/testing/testHook.ts` | `window.__TEST__` seam for Playwright and debugging (dev or `NEXT_PUBLIC_E2E=1`); see section 8.1 |
+| `game/debug/` | Dev-only debug overlay (`DebugOverlayScene`, F9) and `DEBUG_TOOLS_ENABLED` |
 | `e2e/` | Playwright smoke tests (`playwright.config.ts`) |
 | `**/*.test.ts` | Vitest unit tests (`vitest.config.ts`) |
 | `.github/workflows/ci.yml` | CI: lint, typecheck, unit tests, build, e2e |
@@ -362,6 +363,27 @@ pnpm build:game   # Standalone game for itch.io/portals → dist-game/ (KENSAI_P
 Add `.env.local` with `DATABASE_URL` and `AUTH_SECRET`, then `pnpm db:migrate`.
 
 **Deploys:** Vercel runs `pnpm vercel-build` (`vercel.json`), which applies migrations (`scripts/migrate.mjs`) before `next build`. PRs get preview deploys on their own Neon branch; `main` deploys production. `/api/health` reports DB status, `VERCEL_ENV` and commit. Setup steps: `docs/API_AND_DATABASE.md`.
+
+### 8.1 Debug tools
+
+Available in `pnpm dev` and e2e builds (`NEXT_PUBLIC_E2E=1`) only. Production bundles fold the check in `game/main.ts` to false and leave the overlay out (`next.config.ts` always defines `NEXT_PUBLIC_E2E` so this works). Any debug command marks the run as a debug run: it is never submitted to the server.
+
+**Overlay (F9 during a run):** FPS, entity and enemy counts, seed, floor, room, HP, gold, level. Buttons: god mode, one-hit kills, hitboxes (Arcade physics debug), kill all enemies, +100 gold, +1 level of XP, +1 talent point, grant any augment, spawn any enemy or boss (other floors' bosses load on demand), next floor, restart with a seed (offline run), kill player.
+
+**`window.__TEST__`** (browser console or Playwright):
+
+| Call | Does |
+|------|------|
+| `ready`, `getActiveSceneKeys()`, `getSeed()`, `getFloor()`, `getCurrentRoomId()`, `getScore()`, `getHealth()`, `getGold()` | Read state |
+| `startRun()` / `startRunWithSeed(seed, heroId?)` | Server run / offline run on a fixed seed |
+| `getFloorPlan()`, `teleportToRoom(id)`, `isRoomCleared(id)`, `interact()`, `continueFloor()` | Move through a floor |
+| `getEnemyCount()`, `getEnemyPositions()`, `killAllEnemies()` | Enemies |
+| `debug.setGodMode(on)`, `debug.setOneHitKills(on)`, `debug.togglePhysicsDebug()` | Cheats and hitboxes |
+| `debug.spawn(id)`, `debug.grantGold(n)`, `debug.grantXp(n)`, `debug.grantTalentPoints(n)`, `debug.grantAugment(id)`, `debug.jumpToFloor(n)`, `debug.killPlayer()` | Same as the overlay |
+| `getSceneTexts(sceneKey)`, `debugState()` | Inspect a scene's text, stuck-state flags |
+| `flushAnalytics()`, `throwSceneError()` | Analytics consent and error-monitoring checks |
+
+`e2e/smoke.spec.ts` uses it for the fixed-seed smoke test (boot, start run, die, game-over summary). Keep audio muted (settings volume 0) when driving the game in a visible browser.
 
 ---
 

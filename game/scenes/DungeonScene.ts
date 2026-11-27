@@ -20,6 +20,7 @@ import { Boss } from "../entities/Boss";
 import { ELITE_AFFIXES, type EliteAffix } from "../entities/Enemy";
 import { BALANCE } from "../content/balance";
 import { ALL_ENEMY_PROFILES } from "../content/enemies";
+import { FLOOR_COUNT } from "../shared/dungeon/generateFloor";
 import type { EnemyProjectileConfig, HeroProfile } from "../content/types";
 import { Enemy } from "../entities/Enemy";
 import { Monster } from "../entities/Monster";
@@ -749,6 +750,12 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     origin: { readonly x: number; readonly y: number }
   ): void {
     const runState = RunState.get();
+    if (this.debugFlags.oneHitKills) {
+      enemy.takeDamage(enemy.currentHp);
+      if (enemy instanceof Boss) EventBus.emit("boss-health", enemy.definition.id, 0, enemy.maxHp);
+      this.killEnemy(enemy);
+      return;
+    }
     if (source !== "effect" && enemy.tryBlock()) {
       this.damageNumbers.show(enemy.x, enemy.y - enemy.displayHeight / 2, 0, "normal");
       getAudioManager(this)?.playSfx("hit");
@@ -824,7 +831,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
   }
 
   private damagePlayer(amount: number, sourceId: string, from: { readonly x: number; readonly y: number }): void {
-    if (this.gameOverTriggered) return;
+    if (this.gameOverTriggered || this.debugFlags.godMode) return;
     const now = this.time.now;
     if (this.player.isInvulnerable(now)) return;
 
@@ -841,18 +848,21 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     this.damageNumbers.show(this.player.x, this.player.y - 16, before - runState.getHealth(), "player");
     getAudioManager(this)?.playSfx("playerHurt");
 
-    if (runState.isDead()) {
-      if (runState.getRevives() === 0 && getPlatform().canShowRewarded("revive")) {
-        this.offerRevive();
-        return;
-      }
-      runState.incrementCounter("deaths", 1);
-      this.gameOverTriggered = true;
-      this.player.setVelocity(0, 0);
-      this.player.setTint(0x555566);
-      this.tweens.add({ targets: this.player, alpha: 0.2, angle: 90, duration: COMBAT_TUNING.playerDeathDelayMs });
-      this.time.delayedCall(COMBAT_TUNING.playerDeathDelayMs, () => void this.handleGameOver(false));
+    if (runState.isDead()) this.onPlayerDied();
+  }
+
+  private onPlayerDied(): void {
+    const runState = RunState.get();
+    if (runState.getRevives() === 0 && getPlatform().canShowRewarded("revive")) {
+      this.offerRevive();
+      return;
     }
+    runState.incrementCounter("deaths", 1);
+    this.gameOverTriggered = true;
+    this.player.setVelocity(0, 0);
+    this.player.setTint(0x555566);
+    this.tweens.add({ targets: this.player, alpha: 0.2, angle: 90, duration: COMBAT_TUNING.playerDeathDelayMs });
+    this.time.delayedCall(COMBAT_TUNING.playerDeathDelayMs, () => void this.handleGameOver(false));
   }
 
   private despawnProjectile(projectileBody: Parameters<Phaser.Types.Physics.Arcade.ArcadePhysicsCallback>[0]): void {
@@ -1234,12 +1244,57 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     this.time.delayedCall(COMBAT_TUNING.playerDeathDelayMs, () => void this.handleGameOver(false));
   }
 
-  // ---- Debug (test hook only) ----------------------------------------------------
+  // ---- Debug (dev and e2e builds only: debug overlay and window.__TEST__) ----
+  // Every command marks the run as a debug run, so it is never submitted.
+
+  private debugFlags = { godMode: false, oneHitKills: false };
+
+  private debugTouch(): RunState {
+    const runState = RunState.get();
+    runState.markDebugUsed();
+    return runState;
+  }
+
+  debugInfo(): {
+    readonly godMode: boolean;
+    readonly oneHitKills: boolean;
+    readonly physicsDebug: boolean;
+    readonly enemies: number;
+    readonly entities: number;
+  } {
+    return {
+      ...this.debugFlags,
+      physicsDebug: this.physics.world.drawDebug,
+      enemies: this.aliveEnemies(),
+      entities: this.children.length,
+    };
+  }
+
+  debugSetGodMode(enabled: boolean): void {
+    this.debugTouch();
+    this.debugFlags.godMode = enabled;
+  }
+
+  debugSetOneHitKills(enabled: boolean): void {
+    this.debugTouch();
+    this.debugFlags.oneHitKills = enabled;
+  }
+
+  /** Show Arcade bodies (hitboxes) and velocities. Returns the new state. */
+  debugTogglePhysicsDebug(): boolean {
+    const world = this.physics.world;
+    world.drawDebug = !world.drawDebug;
+    if (world.drawDebug && !world.debugGraphic) world.createDebugGraphic();
+    world.debugGraphic?.clear();
+    world.debugGraphic?.setVisible(world.drawDebug);
+    return world.drawDebug;
+  }
 
   /** Move the player to the centre of a room. Returns false if the room does not exist. */
   debugTeleport(roomId: string): boolean {
     const room = RunState.get().getFloorPlan().rooms.find((candidate) => candidate.id === roomId);
     if (room === undefined) return false;
+    this.debugTouch();
     const center = this.floor.roomCenter(room);
     this.player.setPosition(center.x, center.y);
     return true;
@@ -1247,12 +1302,73 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
 
   /** Kill every active enemy through the normal kill path (score, loot, hooks). */
   debugKillAll(): number {
+    this.debugTouch();
     const targets = this.enemies.getChildren().filter((child): child is Enemy => child instanceof Enemy && child.active);
     for (const enemy of targets) {
       enemy.takeDamage(enemy.currentHp);
       this.killEnemy(enemy);
     }
     return targets.length;
+  }
+
+  /** Spawn an enemy or boss next to the player. Bosses from other floors are loaded first. */
+  async debugSpawn(id: string): Promise<boolean> {
+    this.debugTouch();
+    const x = this.player.x + 80;
+    const y = this.player.y;
+    if (ALL_ENEMY_PROFILES[id] !== undefined) return this.spawnEnemy(id, x, y, "normal") !== null;
+    const boss = getBoss(id);
+    if (boss === undefined) return false;
+    await new Promise<void>((resolve) => {
+      preloadBoss(this, boss);
+      this.load.once(Phaser.Loader.Events.COMPLETE, () => resolve());
+      this.load.start();
+    });
+    createBossAnimations(this);
+    this.spawnBoss(id, x, y - 40);
+    return true;
+  }
+
+  debugGrantGold(amount: number): void {
+    this.debugTouch().addGold(amount);
+  }
+
+  debugGrantXp(amount: number): void {
+    if (this.debugTouch().addXp(amount) > 0) this.announceLevelUp();
+  }
+
+  debugGrantTalentPoints(count: number): void {
+    const runState = this.debugTouch();
+    for (let point = 0; point < count; point += 1) runState.addTalentPoint();
+  }
+
+  debugGrantAugment(augmentId: string): boolean {
+    return this.debugTouch().addAugment(augmentId);
+  }
+
+  /** Jump forward to a later floor of the same run (floors are generated from the run seed). */
+  debugJumpToFloor(floor: number): boolean {
+    const runState = this.debugTouch();
+    if (!Number.isInteger(floor) || floor <= runState.getFloor() || floor > FLOOR_COUNT) return false;
+    while (runState.getFloor() < floor) runState.advanceFloor();
+    const data: DungeonSceneData = { runId: this.runId, continueRun: true };
+    this.scene.restart(data);
+    return true;
+  }
+
+  /** Start a fresh offline run on a chosen seed with the same hero (no submission). */
+  debugRestartWithSeed(seed: string): void {
+    const data: DungeonSceneData = { runId: null, seed, heroId: RunState.get().hero.id, mode: "standard" };
+    this.scene.restart(data);
+  }
+
+  /** Drop the player to 0 HP through the normal death path (revive offer, then game over). */
+  debugKillPlayer(): void {
+    const runState = this.debugTouch();
+    if (this.gameOverTriggered) return;
+    this.debugFlags.godMode = false;
+    runState.takeDamage(runState.getHealth() + runState.getShield(), "debug");
+    if (runState.isDead()) this.onPlayerDied();
   }
 
   /** Internal flags for debugging stuck states. */
@@ -1263,14 +1379,20 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
       physicsPaused: this.physics.world.isPaused,
       floorOverlayVisible: this.floorOverlayVisible,
       gameOverTriggered: this.gameOverTriggered,
-      encounter: this.encounter === null ? null : { room: this.encounter.room.id, wave: this.encounter.waveIndex, spawning: this.encounter.spawningNextWave },
+      encounter:
+        this.encounter === null
+          ? null
+          : { room: this.encounter.room.id, wave: this.encounter.waveIndex, spawning: this.encounter.spawningNextWave },
       pendingDrafts: this.pendingDrafts.length,
       pickups: this.pickups.liveCount,
+      debugRun: RunState.get().isDebugRun(),
+      ...this.debugFlags,
     };
   }
 
   /** Trigger every interactable in the current room (chest, shop, portal). */
   debugInteract(): void {
+    this.debugTouch();
     for (const interactable of [...this.interactables]) interactable.onInteract();
   }
 
@@ -1287,7 +1409,8 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     let soulsEarned = 0;
     let officialScore = runState.getScore();
     const runId = runState.getRunId();
-    if (runId !== null) {
+    // Runs touched by debug tools would fail validation anyway; never submit them.
+    if (runId !== null && !runState.isDebugRun()) {
       try {
         const response = await getPlatform().submitRun(runId, runState.toRunLog());
         if (response !== null) {

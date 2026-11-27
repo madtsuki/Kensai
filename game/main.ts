@@ -46,6 +46,13 @@ export function startGame(containerId: string): Phaser.Game {
   void getPlatform().init();
   const game = new Phaser.Game(config);
   installTestHook(game);
+  // Dev and e2e builds only. The condition is inlined (not DEBUG_TOOLS_ENABLED) so
+  // bundlers fold it to false in production and leave the overlay out entirely.
+  if (process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_E2E === "1") {
+    void import("./debug/DebugOverlayScene").then(({ DebugOverlayScene, DEBUG_OVERLAY_KEY }) => {
+      game.scene.add(DEBUG_OVERLAY_KEY, DebugOverlayScene, true);
+    });
+  }
   // Errors from players carry the scene and run they happened in.
   setGameErrorContextProvider(() => {
     const run = RunState.peek();
