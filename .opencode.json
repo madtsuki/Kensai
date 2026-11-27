@@ -4,24 +4,18 @@
     "directory": ".opencode"
   },
   "contextPaths": [
-    ".github/copilot-instructions.md",
-    ".cursorrules",
-    ".cursor/rules/",
-    "CLAUDE.md",
+    ".agent/AGENT.md",
+    ".agent/rules/",
     "CLAUDE.local.md",
-    "opencode.md",
-    "opencode.local.md",
-    "OpenCode.md",
-    "OpenCode.local.md",
-    "OPENCODE.md",
-    "OPENCODE.local.md",
-    "AGENTS.md"
+    "opencode.local.md"
   ],
   "lsp": {
     "typescript": {
       "disabled": false,
       "command": "typescript-language-server",
-      "args": ["--stdio"]
+      "args": [
+        "--stdio"
+      ]
     }
   },
   "autoCompact": true

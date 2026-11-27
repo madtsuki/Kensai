@@ -2,6 +2,8 @@
 description: Game state usage - use GameState, not scene properties
 globs: "game/**/*.ts"
 alwaysApply: false
+paths:
+  - "game/**/*.ts"
 ---
 
 # Game State
