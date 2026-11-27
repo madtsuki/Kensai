@@ -79,6 +79,9 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `app/page.tsx` | Landing page with "Play Game" link |
 | `app/game/page.tsx` | Game page; loads PhaserGame dynamically with `ssr: false` |
 | `app/api/health/route.ts` | Health check API; pings DB, reports environment and commit |
+| `instrumentation.ts`, `instrumentation-client.ts`, `next.config.ts`, `lib/monitoring/` | Sentry error monitoring (server, edge, browser), PII scrubbing, release and source maps; see `docs/MONITORING.md` |
+| `game/services/errorReporting.ts` | Phaser-free seam: game context (scene, seed, floor, room) for error events and `reportError()` |
+| `app/api/debug/error/route.ts` | Deliberate API errors to check monitoring (404 in production unless `ENABLE_DEBUG_ERRORS=1`) |
 | `scripts/migrate.mjs`, `vercel.json` | Migrate-on-deploy (Drizzle migrator) and Vercel build config |
 | `components/PhaserGame.tsx` | Mounts Phaser in a div, manages lifecycle |
 | `game/main.ts` | Phaser config (size, physics, scenes) |
@@ -286,6 +289,7 @@ The project uses:
 - All HTTP calls go through `game/services/ApiService.ts` (used by the adapters).
 - Analytics: `Analytics.track(name, props)` (`game/services/Analytics.ts`) batches events to `POST /api/events`.
 - No raw `fetch` in scenes or other game code.
+- Report caught errors with `reportError()` (`game/services/errorReporting.ts`); never import Sentry in game code.
 - Use `ApiService.startRun()`, `completeRun()`, `getProfile()`, `purchaseUnlock()`, `getLeaderboard()`.
 - Every visitor has a session: `components/GuestSession.tsx` signs in as a guest (NextAuth "guest" credentials provider) and restores the same guest from a signed token in localStorage. Sign-up upgrades the guest row in place.
 

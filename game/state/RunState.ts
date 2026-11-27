@@ -118,6 +118,11 @@ export class RunState {
     return RunState.instance;
   }
 
+  /** The current run without creating one (error reporting reads this). */
+  static peek(): RunState | null {
+    return RunState.instance;
+  }
+
   static start(options: StartRunOptions): RunState {
     RunState.instance?.hooks.clear();
     RunState.instance = new RunState(options, Date.now());

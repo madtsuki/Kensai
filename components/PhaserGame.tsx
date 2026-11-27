@@ -4,6 +4,7 @@ import { forwardRef, useEffect, useLayoutEffect, useRef } from "react";
 import { startGame } from "@/game/main";
 import { EventBus } from "@/game/EventBus";
 import { removeTestHook } from "@/game/testing/testHook";
+import { setGameErrorContextProvider } from "@/game/services/errorReporting";
 
 export interface IRefPhaserGame {
   game: Phaser.Game | null;
@@ -35,6 +36,7 @@ export const PhaserGame = forwardRef<IRefPhaserGame, PhaserGameProps>(
         if (gameRef.current) {
           gameRef.current.destroy(true);
           removeTestHook();
+          setGameErrorContextProvider(null);
           gameRef.current = null;
         }
         if (typeof ref === "function") {

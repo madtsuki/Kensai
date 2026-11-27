@@ -9,6 +9,8 @@ import { GameOverScene } from "./scenes/GameOverScene";
 import { getSettings, getAllKeyCodes } from "@/lib/settings";
 import { installTestHook } from "./testing/testHook";
 import { getPlatform } from "./platform";
+import { RunState } from "./state/RunState";
+import { setGameErrorContextProvider } from "./services/errorReporting";
 
 export function startGame(containerId: string): Phaser.Game {
   const settings = getSettings();
@@ -44,5 +46,16 @@ export function startGame(containerId: string): Phaser.Game {
   void getPlatform().init();
   const game = new Phaser.Game(config);
   installTestHook(game);
+  // Errors from players carry the scene and run they happened in.
+  setGameErrorContextProvider(() => {
+    const run = RunState.peek();
+    return {
+      scenes: game.scene.getScenes(true).map((scene) => scene.scene.key).join(",") || "none",
+      runId: run?.runId ?? null,
+      seed: run?.seed ?? null,
+      floor: run?.getFloor() ?? null,
+      room: run?.getCurrentRoomId() ?? null,
+    };
+  });
   return game;
 }

@@ -21,6 +21,7 @@
     "vercel-build": "node scripts/migrate.mjs && next build --webpack"
   },
   "dependencies": {
+    "@sentry/nextjs": "^10.78.0",
     "@tailwindcss/postcss": "^4.2.1",
     "bcryptjs": "^3.0.3",
     "class-variance-authority": "^0.7.1",

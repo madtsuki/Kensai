@@ -36,6 +36,7 @@ const eslintConfig = defineConfig([
       "app/**/layout.tsx",
       "app/**/not-found.tsx",
       "app/**/error.tsx",
+      "app/**/global-error.tsx",
       "app/**/loading.tsx",
       "middleware.ts",
       "*.config.{ts,mjs,js}",

@@ -1,4 +1,5 @@
 import { DatabaseNotConfiguredError } from "@/lib/db";
+import { captureServerError } from "@/lib/monitoring/server";
 
 export function jsonError(status: number, error: string): Response {
   return Response.json({ error }, { status });
@@ -24,6 +25,7 @@ export async function handleRoute(handler: () => Promise<Response>): Promise<Res
       return jsonError(503, "Database not configured");
     }
     console.error(error);
+    captureServerError(error);
     return jsonError(500, "Internal server error");
   }
 }

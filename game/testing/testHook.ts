@@ -28,6 +28,8 @@ export interface KensaiTestHook {
   /** Skip the floor-complete overlay. */
   continueFloor: () => void;
   debugState: () => Record<string, unknown> | null;
+  /** Throw an uncaught error inside the next game step (error monitoring check). */
+  throwSceneError: () => void;
 }
 
 declare global {
@@ -60,6 +62,11 @@ export function installTestHook(game: Phaser.Game): void {
     interact: () => dungeonScene(game)?.debugInteract(),
     continueFloor: () => EventBus.emit("floor-continue"),
     debugState: () => dungeonScene(game)?.debugState() ?? null,
+    throwSceneError: () => {
+      game.events.once("step", () => {
+        throw new Error("Deliberate scene error (test hook)");
+      });
+    },
     startRun: () => {
       const scene = game.scene.getScenes(true)[0];
       if (scene !== undefined) void startRun(scene);

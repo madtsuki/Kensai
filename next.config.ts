@@ -1,0 +1,33 @@
+import type { NextConfig } from "next";
+import { withSentryConfig } from "@sentry/nextjs";
+
+const release = process.env.VERCEL_GIT_COMMIT_SHA ?? "";
+const sentryAuthToken = process.env.SENTRY_AUTH_TOKEN;
+
+const nextConfig: NextConfig = {
+  env: {
+    // Every deploy tags its errors with the commit it was built from.
+    NEXT_PUBLIC_SENTRY_RELEASE: release,
+  },
+};
+
+/**
+ * Source maps are uploaded to Sentry (and then deleted from the deploy) only
+ * when SENTRY_AUTH_TOKEN, SENTRY_ORG and SENTRY_PROJECT are set, i.e. on Vercel.
+ */
+export default withSentryConfig(nextConfig, {
+  ...(process.env.SENTRY_ORG ? { org: process.env.SENTRY_ORG } : {}),
+  ...(process.env.SENTRY_PROJECT ? { project: process.env.SENTRY_PROJECT } : {}),
+  ...(sentryAuthToken ? { authToken: sentryAuthToken } : {}),
+  silent: !process.env.CI,
+  telemetry: false,
+  widenClientFileUpload: true,
+  sourcemaps: {
+    disable: !sentryAuthToken,
+    deleteSourcemapsAfterUpload: true,
+  },
+  release: {
+    ...(release ? { name: release } : {}),
+    create: Boolean(sentryAuthToken && release),
+  },
+});
