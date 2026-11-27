@@ -7,7 +7,11 @@ const leaderboardEntrySchema = z.object({
   username: z.string(),
   heroId: z.string(),
   createdAt: z.string(),
+  /** The run used a rewarded revive; shown with a marker on boards. */
+  revived: z.boolean().default(false),
 });
+const doubleSoulsResponseSchema = z.object({ souls: z.number(), bonus: z.number() });
+const eventsResponseSchema = z.object({ ok: z.boolean() });
 
 const startRunResponseSchema = z.object({ runId: z.string(), seed: z.string(), mode: z.string(), boardDate: z.string().nullable() });
 const completeRunResponseSchema = z.object({ rank: z.number(), score: z.number(), soulsEarned: z.number(), souls: z.number() });
@@ -92,6 +96,17 @@ export class ApiService {
       method: "POST",
       body: JSON.stringify({ log }),
     });
+  }
+
+  static async claimDoubleSouls(runId: string): Promise<{ readonly souls: number } | null> {
+    return fetchApi(`/api/runs/${encodeURIComponent(runId)}/double-souls`, doubleSoulsResponseSchema, { method: "POST" });
+  }
+
+  static async trackEvents(
+    events: ReadonlyArray<{ readonly name: string; readonly props: Readonly<Record<string, string | number | boolean>> }>,
+    platform: "web" | "itch" | "crazygames" = "web"
+  ): Promise<void> {
+    await fetchApi("/api/events", eventsResponseSchema, { method: "POST", body: JSON.stringify({ platform, events }), keepalive: true });
   }
 
   static async getProfile(): Promise<Profile | null> {

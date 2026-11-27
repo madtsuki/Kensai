@@ -11,7 +11,6 @@ import {
 import { createEnemyAnimations, preloadEnemy } from "../loaders/EnemyLoader";
 import { createFxAnimations, preloadFx } from "../loaders/FxLoader";
 import { createDungeonAnimations, preloadDungeon } from "../loaders/DungeonLoader";
-import { createBossAnimations, preloadBosses } from "../loaders/BossLoader";
 import { UNLOCKS } from "../shared/meta";
 import { PICKUP_TEXTURES } from "../entities/Pickup";
 import { AUGMENT_ICON_IDS, AUGMENT_ICONS, augmentIconKey } from "../content/augments";
@@ -37,7 +36,6 @@ export class BootScene extends Phaser.Scene {
       const character = getHeroProfile(unlock.characterId);
       if (character !== undefined) new CharacterLoader(this, character).preload(heroAnimationPrefix(character.id));
     }
-    preloadBosses(this);
 
     // Projectiles: load unique textures from hero profiles
     const projectileAssets = new Map<string, string>();
@@ -82,7 +80,6 @@ export class BootScene extends Phaser.Scene {
       const character = getHeroProfile(unlock.characterId);
       if (character !== undefined) new CharacterLoader(this, character).createAnimations(heroAnimationPrefix(character.id));
     }
-    createBossAnimations(this);
     for (const profile of Object.values(ALL_ENEMY_PROFILES)) {
       createEnemyAnimations(this, profile);
     }

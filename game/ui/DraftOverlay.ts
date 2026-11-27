@@ -7,6 +7,7 @@ import { OverlayKit } from "./OverlayKit";
 
 export interface DraftOverlayCallbacks {
   onPick: (augmentId: string | null) => void;
+  onReroll: () => void;
 }
 
 const CARD_WIDTH = 190;
@@ -28,7 +29,7 @@ export class DraftOverlay {
     this.kit = new OverlayKit(scene, 230);
   }
 
-  show(augmentIds: readonly string[], title: string): void {
+  show(augmentIds: readonly string[], title: string, canReroll = false): void {
     this.kit.clear();
     getAudioManager(this.scene)?.playSfx("roundComplete");
     const augments = augmentIds.map(getAugment).filter((augment): augment is AugmentDefinition => augment !== undefined);
@@ -45,7 +46,12 @@ export class DraftOverlay {
       this.renderCard(augment, x, top + 84 + CARD_HEIGHT / 2);
     });
 
-    const skip = this.kit.label(centerX, top + height - 26, "Skip", "11px", HUD_LABEL_COLOR);
+    if (canReroll) {
+      const reroll = this.kit.label(centerX - 120, top + height - 26, "Reroll (watch ad)", "11px", "#ffd23f");
+      reroll.setInteractive({ useHandCursor: true });
+      reroll.on("pointerdown", () => this.callbacks.onReroll());
+    }
+    const skip = this.kit.label(canReroll ? centerX + 120 : centerX, top + height - 26, "Skip", "11px", HUD_LABEL_COLOR);
     skip.setInteractive({ useHandCursor: true });
     skip.on("pointerdown", () => this.callbacks.onPick(null));
   }

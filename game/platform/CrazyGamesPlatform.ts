@@ -1,0 +1,133 @@
+import { ApiService, type LeaderboardBoard, type RunMode } from "../services/ApiService";
+import type { RunLog } from "../shared/runLog";
+import { AD_PLACEMENTS, InterstitialPacer, type AdPlacement, type AdResult, type AnalyticsEvent, type PlatformAdapter } from "./PlatformAdapter";
+
+const SDK_URL = "https://sdk.crazygames.com/crazygames-sdk-v3.js";
+
+/** The parts of the CrazyGames v3 SDK we use, checked at runtime (the SDK is untyped JS). */
+interface CrazyAdCallbacks {
+  adStarted?: () => void;
+  adFinished?: () => void;
+  adError?: (error: unknown) => void;
+}
+
+function getProperty(target: unknown, key: string): unknown {
+  if (typeof target !== "object" || target === null) return undefined;
+  return Reflect.get(target, key);
+}
+
+function callMethod(target: unknown, method: string, args: unknown[]): unknown {
+  const fn = getProperty(target, method);
+  if (typeof fn !== "function") return undefined;
+  return Reflect.apply(fn, target, args);
+}
+
+function sdk(): unknown {
+  if (typeof window === "undefined") return undefined;
+  return getProperty(getProperty(window, "CrazyGames"), "SDK");
+}
+
+function loadScript(url: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = url;
+    script.async = true;
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error(`Failed to load ${url}`));
+    document.head.appendChild(script);
+  });
+}
+
+/**
+ * CrazyGames portal: their SDK for ads, gameplay events and user; our API for
+ * runs and leaderboards (as a guest session on our domain when cookies allow).
+ */
+export class CrazyGamesPlatform implements PlatformAdapter {
+  readonly id = "crazygames";
+  private ready = false;
+  private readonly pacer = new InterstitialPacer();
+
+  async init(): Promise<void> {
+    try {
+      if (sdk() === undefined) await loadScript(SDK_URL);
+      await callMethod(sdk(), "init", []);
+      this.ready = true;
+    } catch (error) {
+      console.warn("CrazyGames SDK unavailable", error);
+    }
+  }
+
+  async playerName(): Promise<string | null> {
+    if (!this.ready) return null;
+    try {
+      const user = await callMethod(getProperty(sdk(), "user"), "getUser", []);
+      const name = getProperty(user, "username");
+      return typeof name === "string" ? name : null;
+    } catch {
+      return null;
+    }
+  }
+
+  gameplayStart(): void {
+    if (this.ready) callMethod(getProperty(sdk(), "game"), "gameplayStart", []);
+  }
+
+  gameplayStop(): void {
+    if (this.ready) callMethod(getProperty(sdk(), "game"), "gameplayStop", []);
+  }
+
+  canShowRewarded(placement: AdPlacement): boolean {
+    return this.ready && AD_PLACEMENTS.includes(placement);
+  }
+
+  showRewardedAd(placement: AdPlacement): Promise<AdResult> {
+    if (!this.ready) return Promise.resolve("unavailable");
+    return this.requestAd("rewarded", placement);
+  }
+
+  async showInterstitial(): Promise<void> {
+    this.pacer.recordRunFinished();
+    const now = Date.now();
+    if (!this.ready || !this.pacer.shouldShow(now)) return;
+    this.pacer.markShown(now);
+    await this.requestAd("midgame", null);
+  }
+
+  private requestAd(type: "rewarded" | "midgame", placement: AdPlacement | null): Promise<AdResult> {
+    return new Promise((resolve) => {
+      const callbacks: CrazyAdCallbacks = {
+        adFinished: () => resolve("completed"),
+        adError: () => resolve(placement === null ? "skipped" : "unavailable"),
+      };
+      try {
+        callMethod(getProperty(sdk(), "ad"), "requestAd", [type, callbacks]);
+      } catch {
+        resolve("unavailable");
+      }
+    });
+  }
+
+  startRun(heroId: string, mode: RunMode) {
+    return ApiService.startRun(heroId, mode).catch(() => null);
+  }
+
+  submitRun(runId: string, log: RunLog) {
+    return ApiService.completeRun(runId, log).catch(() => null);
+  }
+
+  claimDoubleSouls(runId: string) {
+    return ApiService.claimDoubleSouls(runId).catch(() => null);
+  }
+
+  getLeaderboard(board: LeaderboardBoard, mode: RunMode, limit: number) {
+    return ApiService.getLeaderboard({ board, mode, limit }).catch(() => null);
+  }
+
+  purchaseUnlock(unlockId: string) {
+    return ApiService.purchaseUnlock(unlockId).catch(() => null);
+  }
+
+  async track(events: readonly AnalyticsEvent[]): Promise<void> {
+    await ApiService.trackEvents(events).catch(() => undefined);
+  }
+}

@@ -8,6 +8,7 @@ import { UIScene } from "./scenes/UIScene";
 import { GameOverScene } from "./scenes/GameOverScene";
 import { getSettings, getAllKeyCodes } from "@/lib/settings";
 import { installTestHook } from "./testing/testHook";
+import { getPlatform } from "./platform";
 
 export function startGame(containerId: string): Phaser.Game {
   const settings = getSettings();
@@ -38,6 +39,8 @@ export function startGame(containerId: string): Phaser.Game {
   };
 
   registerPhaserExtensions();
+  // Portal SDKs load in the background; the game never waits for them.
+  void getPlatform().init();
   const game = new Phaser.Game(config);
   installTestHook(game);
   return game;

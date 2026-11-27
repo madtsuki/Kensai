@@ -100,6 +100,11 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `game/shared/runLog.ts`, `game/shared/validation/` | Run log schema and server-side run validation against the seed |
 | `lib/boards.ts` | UTC days, ISO weeks, HMAC daily seeds |
 | `game/ui/LeaderboardPanel.ts` | In-game leaderboard (daily run, week, all time) |
+| `game/platform/` | PlatformAdapter + web/itch/crazygames implementations, rewarded/interstitial ads, interstitial pacing |
+| `game/standalone/`, `vite.game.config.ts` | Standalone static build (`pnpm build:game` → `dist-game/`), copies only manifest assets |
+| `game/loaders/assetManifest.ts` | Every runtime asset the game can load; size budget (15 MB) checked in tests and the standalone build |
+| `game/ui/RevivePrompt.ts` | Rewarded-ad revive prompt |
+| `app/admin/analytics` | Dashboard (D1 retention, median floor/run length, ad completion, deaths by floor) for ADMIN_EMAILS |
 | `game/shared/meta.ts` | Souls formula and unlock catalog (heroes, wider drafts, augment pools, skins), shared with the API |
 | `lib/profiles.ts`, `lib/guest.ts`, `lib/runSchemas.ts` | Server helpers: profiles and souls, guest tokens, run request schemas |
 | `components/GuestSession.tsx` | Guest sign-in, settings and profile sync for /kensai pages |
@@ -268,7 +273,9 @@ The project uses:
 
 ## 6. API Call Rules
 
-- All API calls go through `game/services/ApiService.ts`.
+- Scenes and UI talk to the **platform adapter** (`getPlatform()` from `game/platform`), never to ApiService directly. Adapters: `WebPlatform` (our site + API, optional ad provider), `ItchPlatform` (offline, no ads), `CrazyGamesPlatform` (portal SDK for ads/gameplay events, our API for runs).
+- All HTTP calls go through `game/services/ApiService.ts` (used by the adapters).
+- Analytics: `Analytics.track(name, props)` (`game/services/Analytics.ts`) batches events to `POST /api/events`.
 - No raw `fetch` in scenes or other game code.
 - Use `ApiService.startRun()`, `completeRun()`, `getProfile()`, `purchaseUnlock()`, `getLeaderboard()`.
 - Every visitor has a session: `components/GuestSession.tsx` signs in as a guest (NextAuth "guest" credentials provider) and restores the same guest from a signed token in localStorage. Sign-up upgrades the guest row in place.
@@ -331,6 +338,7 @@ pnpm lint         # ESLint (no default exports outside Next.js files)
 pnpm typecheck    # tsc --noEmit with the strict flags in section 3
 pnpm test         # Vitest unit tests
 pnpm test:e2e     # Playwright smoke tests (run pnpm build first)
+pnpm build:game   # Standalone game for itch.io/portals → dist-game/ (KENSAI_PLATFORM=itch|crazygames|web)
 ```
 
 Add `.env.local` with `DATABASE_URL` for the health API. See `docs/API_AND_DATABASE.md`.

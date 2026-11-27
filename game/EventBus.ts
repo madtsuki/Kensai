@@ -8,7 +8,13 @@ export interface EventMap {
   "floor-continue": [];
   "augments-changed": [];
   /** Offer a draft of augment ids (from DungeonScene to UIScene). */
-  "draft-offered": [augmentIds: readonly string[], title: string];
+  "draft-offered": [augmentIds: readonly string[], title: string, canReroll: boolean];
+  "draft-reroll-requested": [];
+  "revive-offered": [];
+  "revive-chosen": [accepted: boolean];
+  "revive-ad-playing": [];
+  /** The revive flow ended (revived or not); UIScene closes its prompt. */
+  "revive-resolved": [];
   "draft-picked": [augmentId: string | null];
   "talents-opened": [];
   "talents-closed": [];

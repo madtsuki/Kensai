@@ -85,6 +85,7 @@ export class RunState {
   private roomsCleared = 0;
   private floorsCleared = 0;
   private eliteKills = 0;
+  private revives = 0;
   private fightingRoomsCleared = 0;
   private damageTaken = 0;
   private readonly roomLog: RoomLog[] = [];
@@ -197,6 +198,19 @@ export class RunState {
   heal(amount: number): void {
     this.health = Math.min(this.getMaxHealth(), this.health + amount);
     EventBus.emit("game-state-changed");
+  }
+
+  getRevives(): number {
+    return this.revives;
+  }
+
+  /** Rewarded-ad revive: back to full health. Once per run. */
+  revive(): boolean {
+    if (this.revives > 0) return false;
+    this.revives += 1;
+    this.health = this.getMaxHealth();
+    EventBus.emit("game-state-changed");
+    return true;
   }
 
   isDead(): boolean {
@@ -505,7 +519,7 @@ export class RunState {
       floorsCleared: this.floorsCleared,
       victory: this.victory,
       damageTaken: Math.round(this.damageTaken * 10) / 10,
-      revives: 0,
+      revives: this.revives,
       level: this.level,
       durationMs: Math.round(this.getElapsedMs()),
       clientScore: this.getScore(),

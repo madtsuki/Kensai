@@ -58,6 +58,8 @@ export const runs = pgTable(
     result: jsonb("result").$type<RunResult>(),
     score: integer("score").notNull().default(0),
     soulsEarned: integer("souls_earned").notNull().default(0),
+    /** A rewarded ad doubled this run's souls (at most once). */
+    soulsDoubled: boolean("souls_doubled").notNull().default(false),
   },
   (table) => [
     index("runs_user_id_idx").on(table.userId),
@@ -102,6 +104,20 @@ export type NewUser = typeof users.$inferInsert;
 export type Run = typeof runs.$inferSelect;
 export type NewRun = typeof runs.$inferInsert;
 export type PlayerProfile = typeof playerProfiles.$inferSelect;
+/** Product analytics events (run_start, room_clear, death, ad_completed, ...). */
+export const events = pgTable(
+  "events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    name: text("name").notNull(),
+    props: jsonb("props").$type<Record<string, string | number | boolean>>().notNull().default(sql`'{}'::jsonb`),
+    platform: text("platform").notNull().default("web"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("events_name_created_idx").on(table.name, table.createdAt), index("events_user_idx").on(table.userId)]
+);
+
 /** Token buckets for rate limiting (key = action + user or IP). */
 export const rateLimits = pgTable("rate_limits", {
   key: text("key").primaryKey(),

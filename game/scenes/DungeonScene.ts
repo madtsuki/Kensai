@@ -2,7 +2,6 @@ import * as Phaser from "phaser";
 import type {} from "../phaserExtensions";
 import { EventBus } from "../EventBus";
 import { RunState } from "../state/RunState";
-import { ApiService } from "../services/ApiService";
 import type { DungeonSceneData } from "./startRun";
 import type { GameOverData } from "./GameOverScene";
 import { COMBAT_TUNING, PLAYER_INVINCIBILITY_MS, PROJECTILE_SPEED } from "../config/gameplay";
@@ -15,7 +14,8 @@ import {
 } from "../config/scaling";
 import { DUNGEON_CAMERA } from "../config/ui";
 import { DEFAULT_HERO_PROFILE, heroAnimationPrefix, resolveV1Hero } from "../content/heroes";
-import { getBoss, isBossId } from "../content/bosses";
+import { getBoss, isBossId, THEME_BOSSES } from "../content/bosses";
+import { createBossAnimations, preloadBoss } from "../loaders/BossLoader";
 import { Boss } from "../entities/Boss";
 import { ELITE_AFFIXES, type EliteAffix } from "../entities/Enemy";
 import { BALANCE } from "../content/balance";
@@ -33,13 +33,13 @@ import type { ComboStep } from "../combat/MeleeCombo";
 import { DamageNumbers } from "../ui/DamageNumbers";
 import { buildFloor, type BuiltFloor } from "../dungeon/FloorBuilder";
 import { THEME_TILES } from "../dungeon/tiles";
-import { floorRng } from "../shared/dungeon/generateFloor";
+import { floorRng, themeForFloor } from "../shared/dungeon/generateFloor";
 import { getRoomTemplate } from "../shared/dungeon/templates";
 import type { RoomPlan } from "../shared/dungeon/types";
 import { DUNGEON_TEXTURES, PORTAL_ANIMATION } from "../loaders/DungeonLoader";
 import { getSettings, type GameSettings } from "@/lib/settings";
 import { MetaState } from "../state/MetaState";
-import { Pickup, XP_BASE_MAGNET, type PickupKind } from "../entities/Pickup";
+import { PickupPool, XP_BASE_MAGNET, type Pickup, type PickupKind } from "../entities/Pickup";
 import { AugmentRuntime } from "../builds/AugmentRuntime";
 import type { AugmentEffects } from "../builds/effects";
 import { rollDraft, ROOM_CLEAR_DRAFT_CHANCE, SOURCE_MIN_RARITY, type DraftSource } from "../builds/draft";
@@ -47,6 +47,8 @@ import { AUGMENTS, augmentIconKey, augmentPrice, rerollPrice, RARITY_COLORS, typ
 import { draftChoiceCount, isAugmentAvailable } from "../shared/meta";
 import type { StatusKind } from "../combat/StatusEffects";
 import { getAudioManager } from "../services/AudioManager";
+import { getPlatform } from "../platform";
+import { Analytics } from "../services/Analytics";
 
 type HitSource = "melee" | "ranged" | "effect";
 
@@ -117,11 +119,12 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
   private damageNumbers!: DamageNumbers;
   private encounter: Encounter | null = null;
   private interactables: Array<{ readonly sprite: Positioned; readonly onInteract: () => void }> = [];
-  private pickups: Pickup[] = [];
+  private pickups!: PickupPool;
   private augmentRuntime: AugmentRuntime | null = null;
   /** A modal (draft, talents) is open: the world is frozen. */
   private modalOpen = false;
-  private pendingDrafts: Array<{ readonly ids: readonly string[]; readonly title: string }> = [];
+  private pendingDrafts: Array<{ readonly ids: readonly string[]; readonly title: string; readonly source: DraftSource }> = [];
+  private currentDraft: { readonly ids: readonly string[]; readonly title: string; readonly source: DraftSource; rerolled: boolean } | null = null;
   private pointerAttackQueued = false;
   private pointerSecondaryQueued = false;
   private gameOverTriggered = false;
@@ -130,6 +133,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
   private runId: string | null = null;
   private seed: string | undefined = undefined;
   private heroId: string | undefined = undefined;
+  private mode: "standard" | "daily" = "standard";
   private continueRun = false;
 
   constructor() {
@@ -141,6 +145,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     this.seed = data.seed;
     this.continueRun = data.continueRun ?? false;
     this.heroId = data.heroId;
+    this.mode = data.mode ?? this.mode;
   }
 
   /** Phaser never calls a `shutdown()` method; cleanup is bound to the SHUTDOWN event in create(). */
@@ -150,6 +155,9 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     EventBus.removeListener("augments-changed", this.onAugmentsChanged);
     EventBus.removeListener("draft-picked", this.onDraftPicked);
     EventBus.removeListener("talents-closed", this.onModalClosed);
+    EventBus.removeListener("draft-reroll-requested", this.onDraftReroll);
+    EventBus.removeListener("revive-chosen", this.onReviveChosen);
+    getPlatform().gameplayStop();
     this.augmentRuntime?.dispose();
     this.augmentRuntime = null;
     EventBus.removeListener("pause-resume", this.onPauseResume);
@@ -158,8 +166,16 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     this.damageNumbers.destroy();
   }
 
+  /** Load only this floor's boss; later floors stream in when reached. */
+  preload() {
+    const floor = this.continueRun ? RunState.get().getFloor() : 1;
+    const boss = getBoss(THEME_BOSSES[themeForFloor(floor)]);
+    if (boss !== undefined) preloadBoss(this, boss);
+  }
+
   create() {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanup());
+    createBossAnimations(this);
 
     // Reset scene state (persists across restarts when Phaser reuses the scene instance)
     this.gameOverTriggered = false;
@@ -167,7 +183,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     this.paused = false;
     this.encounter = null;
     this.interactables = [];
-    this.pickups = [];
+    this.pickups = new PickupPool(this);
     this.modalOpen = false;
     this.pendingDrafts = [];
     this.pointerAttackQueued = false;
@@ -226,6 +242,14 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     EventBus.on("augments-changed", this.onAugmentsChanged);
     EventBus.on("draft-picked", this.onDraftPicked);
     EventBus.on("talents-closed", this.onModalClosed);
+    EventBus.on("draft-reroll-requested", this.onDraftReroll);
+    EventBus.on("revive-chosen", this.onReviveChosen);
+    getPlatform().gameplayStart();
+    if (this.continueRun) {
+      Analytics.track("floor_reached", { floor: runState.getFloor(), hero: runState.hero.id });
+    } else {
+      Analytics.track("run_start", { hero: runState.hero.id, mode: this.mode, seed: runState.seed });
+    }
     this.augmentRuntime = new AugmentRuntime(runState.hooks, this.createAugmentEffects());
     this.augmentRuntime.sync(runState.getAugments());
     EventBus.on("pause-resume", this.onPauseResume);
@@ -436,6 +460,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     this.floor.unlockDoors(room);
     if (!runState.clearRoom(room.id)) return;
     runState.hooks.emit("onRoomClear", { roomId: room.id, roomType: room.type });
+    Analytics.track("room_clear", { floor: runState.getFloor(), roomType: room.type, kills: runState.getFloorKills() });
     getAudioManager(this)?.playSfx("roundComplete");
 
     const lootRng = runState.rng.stream("loot");
@@ -783,6 +808,10 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     getAudioManager(this)?.playSfx("playerHurt");
 
     if (runState.isDead()) {
+      if (runState.getRevives() === 0 && getPlatform().canShowRewarded("revive")) {
+        this.offerRevive();
+        return;
+      }
       runState.incrementCounter("deaths", 1);
       this.gameOverTriggered = true;
       this.player.setVelocity(0, 0);
@@ -913,7 +942,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
       pool: availableAugments(unlocks),
     });
     if (offers.length === 0) return;
-    this.pendingDrafts.push({ ids: offers.map((augment) => augment.id), title });
+    this.pendingDrafts.push({ ids: offers.map((augment) => augment.id), title, source });
     if (!this.modalOpen) this.showNextDraft();
   }
 
@@ -921,11 +950,40 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     const next = this.pendingDrafts.shift();
     if (next === undefined || this.gameOverTriggered) return;
     this.openModal();
-    EventBus.emit("draft-offered", next.ids, next.title);
+    this.currentDraft = { ...next, rerolled: false };
+    EventBus.emit("draft-offered", next.ids, next.title, getPlatform().canShowRewarded("rerollDraft"));
   }
 
+  /** Rewarded ad: replace the current offers with a fresh roll (once per draft). */
+  private onDraftReroll = (): void => {
+    const draft = this.currentDraft;
+    if (draft === null || draft.rerolled) return;
+    draft.rerolled = true;
+    Analytics.track("ad_shown", { placement: "rerollDraft" });
+    void getPlatform()
+      .showRewardedAd("rerollDraft")
+      .then((result) => {
+        if (this.currentDraft !== draft) return;
+        if (result === "completed") Analytics.track("ad_completed", { placement: "rerollDraft" });
+        const runState = RunState.get();
+        const unlocks = MetaState.get().getUnlocks();
+        const offers =
+          result === "completed"
+            ? rollDraft(runState.rng.stream("draft"), runState.getAugments(), {
+                count: draftChoiceCount(unlocks),
+                minRarity: SOURCE_MIN_RARITY[draft.source],
+                pool: availableAugments(unlocks),
+              }).map((augment) => augment.id)
+            : draft.ids;
+        EventBus.emit("draft-offered", offers, draft.title, false);
+      });
+  };
+
   private onDraftPicked = (augmentId: string | null): void => {
-    if (augmentId !== null) RunState.get().addAugment(augmentId);
+    this.currentDraft = null;
+    if (augmentId !== null && RunState.get().addAugment(augmentId)) {
+      Analytics.track("augment_pick", { augment: augmentId, floor: RunState.get().getFloor() });
+    }
     this.onModalClosed();
   };
 
@@ -944,18 +1002,17 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
       remaining -= value;
       const angle = spawnRng.float(0, Math.PI * 2);
       const distance = spawnRng.float(4, 18);
-      this.pickups.push(new Pickup(this, x + Math.cos(angle) * distance, y + Math.sin(angle) * distance, kind, value));
+      this.pickups.spawn(x + Math.cos(angle) * distance, y + Math.sin(angle) * distance, kind, value);
     }
   }
 
   private updatePickups(deltaMs: number): void {
     const radius = RunState.get().getStat("pickupRadius");
-    this.pickups = this.pickups.filter((pickup) => {
+    this.pickups.update((pickup) => {
       const pull = pickup.kind === "xp" ? Math.max(radius, XP_BASE_MAGNET) : radius;
-      if (!pickup.pullToward(this.player.x, this.player.y, pull, deltaMs)) return true;
+      if (!pickup.pullToward(this.player.x, this.player.y, pull, deltaMs)) return false;
       this.collectPickup(pickup);
-      pickup.destroy();
-      return false;
+      return true;
     });
   }
 
@@ -1069,6 +1126,51 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     this.tweens.add({ targets: bolt, alpha: 0, duration: 180, onComplete: () => bolt.destroy() });
   }
 
+  // ---- Rewarded revive ------------------------------------------------------------
+
+  private offerRevive(): void {
+    this.openModal();
+    this.player.setTint(0x555566);
+    getPlatform().gameplayStop();
+    EventBus.emit("revive-offered");
+  }
+
+  private onReviveChosen = (accepted: boolean): void => {
+    if (!accepted) {
+      this.finishDeath();
+      return;
+    }
+    EventBus.emit("revive-ad-playing");
+    Analytics.track("ad_shown", { placement: "revive" });
+    void getPlatform()
+      .showRewardedAd("revive")
+      .then((result) => {
+        if (result !== "completed" || !RunState.get().revive()) {
+          this.finishDeath();
+          return;
+        }
+        Analytics.track("ad_completed", { placement: "revive" });
+        this.player.clearTint();
+        this.player.grantInvulnerability(this.time.now, 2500);
+        this.enemyProjectiles.despawnAll();
+        getPlatform().gameplayStart();
+        EventBus.emit("revive-resolved");
+        this.onModalClosed();
+      });
+  };
+
+  private finishDeath(): void {
+    const runState = RunState.get();
+    EventBus.emit("revive-resolved");
+    this.modalOpen = false;
+    this.physics.resume();
+    runState.incrementCounter("deaths", 1);
+    this.gameOverTriggered = true;
+    this.player.setVelocity(0, 0);
+    this.tweens.add({ targets: this.player, alpha: 0.2, angle: 90, duration: COMBAT_TUNING.playerDeathDelayMs });
+    this.time.delayedCall(COMBAT_TUNING.playerDeathDelayMs, () => void this.handleGameOver(false));
+  }
+
   // ---- Debug (test hook only) ----------------------------------------------------
 
   /** Move the player to the centre of a room. Returns false if the room does not exist. */
@@ -1100,7 +1202,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
       gameOverTriggered: this.gameOverTriggered,
       encounter: this.encounter === null ? null : { room: this.encounter.room.id, wave: this.encounter.waveIndex, spawning: this.encounter.spawningNextWave },
       pendingDrafts: this.pendingDrafts.length,
-      pickups: this.pickups.length,
+      pickups: this.pickups.liveCount,
     };
   }
 
@@ -1124,7 +1226,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     const runId = runState.getRunId();
     if (runId !== null) {
       try {
-        const response = await ApiService.completeRun(runId, runState.toRunLog());
+        const response = await getPlatform().submitRun(runId, runState.toRunLog());
         if (response !== null) {
           rank = response.rank;
           officialScore = response.score;
@@ -1138,8 +1240,17 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     }
     MetaState.get().recordRunEnd(officialScore, 0);
 
+    Analytics.track(victory ? "run_end" : "death", {
+      floor: runState.getFloor(),
+      room: runState.getCurrentRoomId(),
+      score: officialScore,
+      hero: runState.hero.id,
+    });
+    if (!victory) Analytics.track("run_end", { floor: runState.getFloor(), score: officialScore, durationMs: Math.round(runState.getElapsedMs()), victory: false });
+    Analytics.flush();
+    getPlatform().gameplayStop();
     EventBus.emit("game-over", officialScore, rank);
-    const data: GameOverData = { score: officialScore, rank, victory, soulsEarned };
+    const data: GameOverData = { score: officialScore, rank, victory, soulsEarned, runId };
     this.scene.start("GameOverScene", data);
   }
 

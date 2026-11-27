@@ -1,5 +1,6 @@
 import type * as Phaser from "phaser";
-import { ApiService, type LeaderboardBoard, type LeaderboardEntry, type RunMode } from "../services/ApiService";
+import type { LeaderboardBoard, LeaderboardEntry, RunMode } from "../services/ApiService";
+import { getPlatform } from "../platform";
 import { HERO_PROFILES } from "../content/heroes";
 import { HUD_ACCENT_COLOR, HUD_FONT_FAMILY, HUD_LABEL_COLOR, HUD_VALUE_COLOR } from "../config/ui";
 import { OverlayKit } from "./OverlayKit";
@@ -53,11 +54,16 @@ export class LeaderboardPanel {
     else if (entries === "error") this.kit.label(centerX, top + 200, "Could not load the leaderboard.", "12px", "#ff4466");
     else if (entries.length === 0) this.kit.label(centerX, top + 200, "No runs yet. Be the first!", "12px");
     else {
+      if (entries.some((entry) => entry.revived)) {
+        this.kit.label(centerX, top + height - 70, "♻ used a revive", "10px");
+      }
       entries.forEach((entry, index) => {
         const y = top + 100 + index * 32;
         const color = index === 0 ? "#ffd23f" : HUD_VALUE_COLOR;
         this.kit.add(this.scene.add.text(left + 40, y, `${entry.rank}.`, { fontSize: "14px", color, fontFamily: HUD_FONT_FAMILY }));
-        this.kit.add(this.scene.add.text(left + 80, y, entry.username, { fontSize: "14px", color, fontFamily: HUD_FONT_FAMILY }));
+        this.kit.add(
+          this.scene.add.text(left + 80, y, entry.revived ? `${entry.username} ♻` : entry.username, { fontSize: "14px", color, fontFamily: HUD_FONT_FAMILY })
+        );
         this.kit.add(
           this.scene.add.text(left + 300, y, HERO_PROFILES[entry.heroId]?.displayName ?? entry.heroId, {
             fontSize: "12px",
@@ -83,7 +89,7 @@ export class LeaderboardPanel {
     const tab = TABS[this.tabIndex] ?? TABS[0];
     if (tab === undefined) return;
     try {
-      const entries = await ApiService.getLeaderboard({ board: tab.board, mode: tab.mode, limit: 10 });
+      const entries = await getPlatform().getLeaderboard(tab.board, tab.mode, 10);
       if (requestId === this.requestId) void this.render(entries ?? []);
     } catch {
       if (requestId === this.requestId) void this.render("error");

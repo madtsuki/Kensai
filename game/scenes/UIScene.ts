@@ -7,9 +7,10 @@ import { DraftOverlay } from "../ui/DraftOverlay";
 import { Minimap } from "../ui/Minimap";
 import { PauseOverlay } from "../ui/PauseOverlay";
 import { BossHealthBar } from "../ui/BossHealthBar";
+import { RevivePrompt } from "../ui/RevivePrompt";
 import { MINIMAP_STYLE } from "../config/ui";
 
-type OpenOverlay = "none" | "pause" | "talentsBrowse" | "floorComplete" | "draft";
+type OpenOverlay = "none" | "pause" | "talentsBrowse" | "floorComplete" | "draft" | "revive";
 
 /** Screen-space UI on top of DungeonScene: HUD, minimap and modal overlays. */
 export class UIScene extends Phaser.Scene {
@@ -19,6 +20,7 @@ export class UIScene extends Phaser.Scene {
   private draftOverlay: DraftOverlay | null = null;
   private pauseOverlay: PauseOverlay | null = null;
   private bossBar: BossHealthBar | null = null;
+  private revivePrompt: RevivePrompt | null = null;
   private open: OpenOverlay = "none";
 
   constructor() {
@@ -36,7 +38,17 @@ export class UIScene extends Phaser.Scene {
     this.bossBar = new BossHealthBar(this);
 
     this.talentOverlay = new TalentTreeOverlay(this, { onClose: () => this.closeTalents() });
-    this.draftOverlay = new DraftOverlay(this, { onPick: (augmentId) => this.pickDraft(augmentId) });
+    this.draftOverlay = new DraftOverlay(this, {
+      onPick: (augmentId) => this.pickDraft(augmentId),
+      onReroll: () => EventBus.emit("draft-reroll-requested"),
+    });
+    this.revivePrompt = new RevivePrompt(this, {
+      onAccept: () => EventBus.emit("revive-chosen", true),
+      onDecline: () => {
+        this.open = "none";
+        EventBus.emit("revive-chosen", false);
+      },
+    });
     this.pauseOverlay = new PauseOverlay(this, {
       onResume: () => this.handlePauseResume(),
       onQuit: () => {
@@ -47,6 +59,9 @@ export class UIScene extends Phaser.Scene {
     EventBus.on("floor-complete", this.showFloorComplete, this);
     EventBus.on("talents-opened", this.showTalents, this);
     EventBus.on("draft-offered", this.showDraft, this);
+    EventBus.on("revive-offered", this.showRevive, this);
+    EventBus.on("revive-ad-playing", this.showReviveWaiting, this);
+    EventBus.on("revive-resolved", this.hideRevive, this);
     EventBus.on("pause-requested", this.showPauseOverlay, this);
     this.scale.on("resize", this.onResize, this);
   }
@@ -88,10 +103,25 @@ export class UIScene extends Phaser.Scene {
     EventBus.emit(wasFloorComplete ? "floor-continue" : "talents-closed");
   }
 
-  private showDraft(augmentIds: readonly string[], title: string): void {
+  private showDraft(augmentIds: readonly string[], title: string, canReroll: boolean): void {
     if (!this.draftOverlay) return;
     this.open = "draft";
-    this.draftOverlay.show(augmentIds, title);
+    this.draftOverlay.show(augmentIds, title, canReroll);
+  }
+
+  private showRevive(): void {
+    this.open = "revive";
+    this.revivePrompt?.show();
+  }
+
+  /** While the ad plays; closed by revive-resolved. */
+  private showReviveWaiting(): void {
+    this.revivePrompt?.showWaiting();
+  }
+
+  private hideRevive(): void {
+    this.revivePrompt?.hide();
+    if (this.open === "revive") this.open = "none";
   }
 
   private pickDraft(augmentId: string | null): void {
@@ -116,6 +146,11 @@ export class UIScene extends Phaser.Scene {
     EventBus.removeListener("floor-complete", this.showFloorComplete);
     EventBus.removeListener("talents-opened", this.showTalents);
     EventBus.removeListener("draft-offered", this.showDraft);
+    EventBus.removeListener("revive-offered", this.showRevive);
+    EventBus.removeListener("revive-ad-playing", this.showReviveWaiting);
+    EventBus.removeListener("revive-resolved", this.hideRevive);
+    this.revivePrompt?.destroy();
+    this.revivePrompt = null;
     EventBus.removeListener("pause-requested", this.showPauseOverlay);
     this.hud?.destroy();
     this.minimap?.destroy();

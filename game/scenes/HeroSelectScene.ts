@@ -1,7 +1,8 @@
 import * as Phaser from "phaser";
 import { startRun } from "./startRun";
 import { getAudioManager } from "../services/AudioManager";
-import { ApiService, type RunMode } from "../services/ApiService";
+import type { RunMode } from "../services/ApiService";
+import { getPlatform } from "../platform";
 import { MetaState } from "../state/MetaState";
 import { HERO_PROFILES, heroFacesetKey, PLAYER_CHARACTER_ID, V1_HERO_IDS } from "../content/heroes";
 import { getTalentTree } from "../content/talents";
@@ -135,7 +136,7 @@ export class HeroSelectScene extends Phaser.Scene {
       return;
     }
     try {
-      const profile = await ApiService.purchaseUnlock(unlock.id);
+      const profile = await getPlatform().purchaseUnlock(unlock.id);
       if (profile === null) {
         this.message?.setText("Sign-in required to unlock heroes.");
         return;

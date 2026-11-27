@@ -1,6 +1,9 @@
 import * as Phaser from "phaser";
 import { RunState } from "../state/RunState";
 import { startRun } from "./startRun";
+import { getPlatform } from "../platform";
+import { Analytics } from "../services/Analytics";
+import { MetaState } from "../state/MetaState";
 import { getAudioManager } from "../services/AudioManager";
 import {
   HUD_SCORE_COLOR,
@@ -13,6 +16,7 @@ export interface GameOverData {
   rank?: number | null;
   victory?: boolean;
   soulsEarned?: number;
+  runId?: string | null;
 }
 
 export class GameOverScene extends Phaser.Scene {
@@ -56,10 +60,38 @@ export class GameOverScene extends Phaser.Scene {
       })
       .setOrigin(0.5, 0.5);
 
-    if ((data.soulsEarned ?? 0) > 0) {
-      this.add
-        .text(centerX, centerY + 8, `+${data.soulsEarned} souls`, { fontSize: "16px", color: "#b35cff", fontFamily: HUD_FONT_FAMILY })
+    const soulsEarned = data.soulsEarned ?? 0;
+    if (soulsEarned > 0) {
+      const soulsText = this.add
+        .text(centerX, centerY + 8, `+${soulsEarned} souls`, { fontSize: "16px", color: "#b35cff", fontFamily: HUD_FONT_FAMILY })
         .setOrigin(0.5, 0.5);
+      const runId = data.runId ?? null;
+      const platform = getPlatform();
+      if (runId !== null && platform.canShowRewarded("doubleSouls")) {
+        const doubleButton = this.add
+          .text(centerX + 170, centerY + 8, "Double (watch ad)", { fontSize: "13px", color: "#ffd23f", fontFamily: HUD_FONT_FAMILY })
+          .setOrigin(0.5, 0.5)
+          .setInteractive({ useHandCursor: true });
+        doubleButton.once("pointerdown", () => {
+          doubleButton.setText("Ad playing...");
+          Analytics.track("ad_shown", { placement: "doubleSouls" });
+          void platform.showRewardedAd("doubleSouls").then(async (result) => {
+            if (result !== "completed") {
+              doubleButton.setText("Ad unavailable");
+              return;
+            }
+            Analytics.track("ad_completed", { placement: "doubleSouls" });
+            const claimed = await platform.claimDoubleSouls(runId).catch(() => null);
+            if (claimed === null) {
+              doubleButton.setText("Could not double");
+              return;
+            }
+            MetaState.get().setSouls(claimed.souls);
+            soulsText.setText(`+${soulsEarned * 2} souls`);
+            doubleButton.destroy();
+          });
+        });
+      }
     }
 
     // Floors cleared
@@ -116,10 +148,16 @@ export class GameOverScene extends Phaser.Scene {
   private onRetry(): void {
     if (this.starting) return;
     this.starting = true;
-    void startRun(this);
+    void getPlatform()
+      .showInterstitial()
+      .finally(() => void startRun(this));
   }
 
   private onMenu() {
-    this.scene.start("MenuScene");
+    if (this.starting) return;
+    this.starting = true;
+    void getPlatform()
+      .showInterstitial()
+      .finally(() => this.scene.start("MenuScene"));
   }
 }

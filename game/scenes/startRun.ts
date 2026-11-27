@@ -1,5 +1,6 @@
 import type * as Phaser from "phaser";
-import { ApiService, type RunMode } from "../services/ApiService";
+import type { RunMode } from "../services/ApiService";
+import { getPlatform } from "../platform";
 import { MetaState } from "../state/MetaState";
 import { isHeroUnlocked, STARTER_HERO_IDS } from "../shared/meta";
 
@@ -27,7 +28,7 @@ export async function startRun(scene: Phaser.Scene, heroId?: string, mode: RunMo
   const chosenHero = isHeroUnlocked(requested, meta.getUnlocks()) ? requested : STARTER_HERO_IDS[0] ?? "NinjaDark";
   let data: DungeonSceneData = { runId: null, heroId: chosenHero, mode };
   try {
-    const run = await ApiService.startRun(chosenHero, mode);
+    const run = await getPlatform().startRun(chosenHero, mode);
     if (run !== null) data = { runId: run.runId, seed: run.seed, heroId: chosenHero, mode };
   } catch (error) {
     console.warn("Could not start a server run; playing offline", error);

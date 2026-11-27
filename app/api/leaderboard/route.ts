@@ -17,6 +17,7 @@ const rowSchema = z.object({
   hero_id: z.string(),
   display_name: z.string(),
   ended_at: z.union([z.string(), z.date()]).nullable(),
+  revived: z.boolean().nullable(),
 });
 
 /**
@@ -39,9 +40,10 @@ export async function GET(request: Request) {
           : sql``;
 
     const result = await getDb().execute(sql`
-      SELECT best.score, best.hero_id, best.display_name, best.ended_at
+      SELECT best.score, best.hero_id, best.display_name, best.ended_at, best.revived
       FROM (
-        SELECT DISTINCT ON (r.user_id) r.user_id, r.score, r.hero_id, r.ended_at, u.display_name
+        SELECT DISTINCT ON (r.user_id) r.user_id, r.score, r.hero_id, r.ended_at, u.display_name,
+          COALESCE((r.result->>'revives')::int, 0) > 0 AS revived
         FROM runs r
         JOIN users u ON u.id = r.user_id
         WHERE r.status = 'submitted' AND r.mode = ${mode} ${dateFilter}
@@ -62,6 +64,7 @@ export async function GET(request: Request) {
           username: entry.data.display_name,
           heroId: entry.data.hero_id,
           createdAt: endedAt === null ? "" : new Date(endedAt).toISOString(),
+          revived: entry.data.revived === true,
         },
       ];
     });
