@@ -8,6 +8,7 @@ import {
 } from "../content/heroes";
 import { createEnemyAnimations, preloadEnemy } from "../loaders/EnemyLoader";
 import { createFxAnimations, preloadFx } from "../loaders/FxLoader";
+import { createDungeonAnimations, preloadDungeon } from "../loaders/DungeonLoader";
 import { ALL_ENEMY_PROFILES } from "../content/enemies";
 import { preloadAudio, AudioManager } from "../services/AudioManager";
 
@@ -44,9 +45,7 @@ export class BootScene extends Phaser.Scene {
 
     preloadFx(this);
 
-    // Tilemap: test map (Phaser requires fixed-size maps, not infinite)
-    this.load.tilemapTiledJSON("map", "/assets/maps/test.json");
-    this.load.image("TilesetField", "/assets/tilesets/TilesetField.png");
+    preloadDungeon(this);
 
     // Audio
     preloadAudio(this);
@@ -61,6 +60,7 @@ export class BootScene extends Phaser.Scene {
       createEnemyAnimations(this, profile);
     }
     createFxAnimations(this);
+    createDungeonAnimations(this);
 
     this.registry.set("audioManager", new AudioManager(this));
 

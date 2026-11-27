@@ -9,7 +9,8 @@ import {
   type StatId,
   type StatModifier,
 } from "../core/stats";
-import { KILLS_TO_ADVANCE_ROUND } from "../config/rounds";
+import { generateFloor, FLOOR_COUNT } from "../shared/dungeon/generateFloor";
+import type { FloorPlan } from "../shared/dungeon/types";
 import { DEFAULT_HERO_PROFILE } from "../content/heroes";
 import type { HeroProfile } from "../content/types";
 import { getTalentDefinition, talentModifiers, type TalentId } from "../content/talents";
@@ -64,16 +65,26 @@ export class RunState {
   private counters = createInitialCounters();
   private talents = createInitialTalents();
   private talentPoints = 0;
-  private round = 1;
-  private roundKills = 0;
-  private roundStartedAt: number;
+  private floor = 1;
+  private floorPlan: FloorPlan;
+  private floorKills = 0;
+  private floorStartedAt: number;
+  private currentRoomId: string;
+  private visitedRooms = new Set<string>();
+  private clearedRooms = new Set<string>();
+  private roomsCleared = 0;
+  private floorsCleared = 0;
 
   private constructor(options: StartRunOptions, now: number) {
     this.hero = options.hero;
     this.sessionId = options.sessionId;
     this.rng = createRunRng(options.seed ?? generateSeed());
     this.startedAt = now;
-    this.roundStartedAt = now;
+    this.floorStartedAt = now;
+    this.floorPlan = generateFloor(this.rng.seed, 1);
+    this.currentRoomId = this.floorPlan.startRoomId;
+    this.visitedRooms.add(this.currentRoomId);
+    this.clearedRooms.add(this.currentRoomId);
     this.baseStats = heroBaseStats(options.hero);
     this.stats = computeStats(this.baseStats, this.modifiers);
     this.health = this.stats.maxHealth;
@@ -229,34 +240,87 @@ export class RunState {
     return true;
   }
 
-  // ---- Rounds (removed once rooms land in Phase 3) -----------------------
+  // ---- Floors and rooms -------------------------------------------------
 
-  getRound(): number {
-    return this.round;
+  getFloor(): number {
+    return this.floor;
   }
 
-  getRoundKills(): number {
-    return this.roundKills;
+  getFloorPlan(): FloorPlan {
+    return this.floorPlan;
   }
 
-  incrementRoundKill(): void {
-    this.roundKills += 1;
+  getCurrentRoomId(): string {
+    return this.currentRoomId;
+  }
+
+  isRoomVisited(roomId: string): boolean {
+    return this.visitedRooms.has(roomId);
+  }
+
+  isRoomCleared(roomId: string): boolean {
+    return this.clearedRooms.has(roomId);
+  }
+
+  getRoomsCleared(): number {
+    return this.roomsCleared;
+  }
+
+  getFloorKills(): number {
+    return this.floorKills;
+  }
+
+  incrementFloorKill(): void {
+    this.floorKills += 1;
     EventBus.emit("game-state-changed");
   }
 
-  canAdvanceRound(): boolean {
-    return this.roundKills >= KILLS_TO_ADVANCE_ROUND;
+  getFloorDurationMs(): number {
+    return Date.now() - this.floorStartedAt;
   }
 
-  advanceRound(): void {
-    this.round += 1;
-    this.roundKills = 0;
-    this.roundStartedAt = Date.now();
+  enterRoom(roomId: string): void {
+    if (this.currentRoomId === roomId) return;
+    this.currentRoomId = roomId;
+    this.visitedRooms.add(roomId);
     EventBus.emit("game-state-changed");
   }
 
-  getRoundDurationMs(): number {
-    return Date.now() - this.roundStartedAt;
+  /** Mark a room cleared. Returns false if it already was. */
+  clearRoom(roomId: string): boolean {
+    if (this.clearedRooms.has(roomId)) return false;
+    this.clearedRooms.add(roomId);
+    this.roomsCleared += 1;
+    EventBus.emit("game-state-changed");
+    return true;
+  }
+
+  isFinalFloor(): boolean {
+    return this.floor >= FLOOR_COUNT;
+  }
+
+  /** Move to the next floor: generate its plan from the run seed and reset room tracking. */
+  advanceFloor(): void {
+    this.floorsCleared += 1;
+    this.floor += 1;
+    this.floorPlan = generateFloor(this.rng.seed, this.floor);
+    this.currentRoomId = this.floorPlan.startRoomId;
+    this.visitedRooms = new Set([this.currentRoomId]);
+    this.clearedRooms = new Set([this.currentRoomId]);
+    this.floorKills = 0;
+    this.floorStartedAt = Date.now();
+    this.hooks.emit("onFloorStart", { floor: this.floor });
+    EventBus.emit("game-state-changed");
+  }
+
+  /** Counts the last floor as cleared on victory. */
+  markVictory(): void {
+    this.floorsCleared += 1;
+    EventBus.emit("game-state-changed");
+  }
+
+  getFloorsCleared(): number {
+    return this.floorsCleared;
   }
 
   getElapsedMs(): number {
@@ -276,8 +340,10 @@ export class RunState {
       score: this.score,
       stats: {
         ...this.counters,
-        roundsCompleted: this.round - 1,
-        maxRound: this.round,
+        floorsCleared: this.floorsCleared,
+        maxFloor: this.floor,
+        roomsCleared: this.roomsCleared,
+        gold: this.gold,
       },
     };
   }

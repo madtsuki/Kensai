@@ -1,12 +1,14 @@
 import type * as Phaser from "phaser";
 import { ApiService } from "../services/ApiService";
 
-export interface MainSceneData {
+export interface DungeonSceneData {
   sessionId: string | null;
+  /** True when moving to the next floor of the same run (keeps RunState). */
+  continueRun?: boolean;
 }
 
 /**
- * Create a server session (if signed in) and only then start MainScene, so the
+ * Create a server session (if signed in) and only then start DungeonScene, so the
  * scene's create() never has to await anything. A failed or unauthenticated
  * request still starts the run, just without score submission.
  */
@@ -18,6 +20,6 @@ export async function startRun(scene: Phaser.Scene): Promise<void> {
   } catch (error) {
     console.warn("Could not create session; playing offline", error);
   }
-  const data: MainSceneData = { sessionId };
-  scene.scene.start("MainScene", data);
+  const data: DungeonSceneData = { sessionId };
+  scene.scene.start("DungeonScene", data);
 }

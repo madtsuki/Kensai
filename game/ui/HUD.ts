@@ -120,7 +120,7 @@ export class HUD {
     );
 
     this.roundText = this.scene.add
-      .text(cx, midY, `ROUND ${this.gameState.getRound()}`, {
+      .text(cx, midY, `FLOOR ${this.gameState.getFloor()}`, {
         fontSize: "13px",
         color: HUD_ACCENT_COLOR,
         fontFamily: HUD_FONT_FAMILY,
@@ -182,7 +182,7 @@ export class HUD {
   private updateAll(): void {
     if (!this.root?.active) return;
     this.updateHealth();
-    this.roundText?.setText(`ROUND ${this.gameState.getRound()}`);
+    this.roundText?.setText(`FLOOR ${this.gameState.getFloor()}`);
     this.scoreText?.setText(String(this.gameState.getScore()));
     this.killsText?.setText(String(this.gameState.getCounters().kills));
     this.timerText?.setText(this.formatTimer());

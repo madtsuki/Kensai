@@ -1,6 +1,6 @@
 /**
  * Points awarded per enemy kill.
- * Must match the value in MainScene.hitEnemy().
+ * Enemy point values live in content/enemies; this is the baseline used for plausibility.
  */
 export const POINTS_PER_KILL = 10;
 

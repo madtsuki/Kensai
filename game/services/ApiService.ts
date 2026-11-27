@@ -9,7 +9,6 @@ const leaderboardEntrySchema = z.object({
 
 const createSessionResponseSchema = z.object({ sessionId: z.string() });
 const submitScoreResponseSchema = z.object({ rank: z.number() });
-const okResponseSchema = z.object({ ok: z.boolean() });
 const leaderboardResponseSchema = z.object({
   leaderboard: z.array(leaderboardEntrySchema),
 });
@@ -22,14 +21,6 @@ export interface SubmitScorePayload {
   sessionId: string;
   score: number;
   stats?: Record<string, number>;
-}
-
-export interface SubmitRoundPayload {
-  sessionId: string;
-  roundNumber: number;
-  kills: number;
-  durationMs: number;
-  scoreAtEnd: number;
 }
 
 export class ApiError extends Error {
@@ -87,15 +78,6 @@ export class ApiService {
     payload: SubmitScorePayload
   ): Promise<SubmitScoreResponse | null> {
     return fetchApi("/api/scores", submitScoreResponseSchema, {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
-  }
-
-  static async submitRound(
-    payload: SubmitRoundPayload
-  ): Promise<{ ok: boolean } | null> {
-    return fetchApi("/api/rounds", okResponseSchema, {
       method: "POST",
       body: JSON.stringify(payload),
     });

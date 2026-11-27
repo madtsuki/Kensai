@@ -2,28 +2,26 @@ import * as Phaser from "phaser";
 import { EventBus } from "../EventBus";
 import { RunState } from "../state/RunState";
 import { HUD } from "../ui/HUD";
-import { RoundCompleteOverlay } from "../ui/RoundCompleteOverlay";
+import { FloorCompleteOverlay } from "../ui/FloorCompleteOverlay";
+import { Minimap } from "../ui/Minimap";
+import { MINIMAP_STYLE } from "../config/ui";
 import { PauseOverlay } from "../ui/PauseOverlay";
 
 export class UIScene extends Phaser.Scene {
   private hud: HUD | null = null;
-  private roundOverlay: RoundCompleteOverlay | null = null;
+  private floorOverlay: FloorCompleteOverlay | null = null;
+  private minimap: Minimap | null = null;
   private pauseOverlay: PauseOverlay | null = null;
-  private roundOverlayVisible = false;
+  private floorOverlayVisible = false;
   private pauseOverlayVisible = false;
-  private onRoundContinue: (() => void) | null = null;
 
   constructor() {
     super({ key: "UIScene" });
   }
 
-  init(data: { onRoundContinue?: () => void }) {
-    this.onRoundContinue = data.onRoundContinue ?? null;
-  }
-
   create() {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanup());
-    this.roundOverlayVisible = false;
+    this.floorOverlayVisible = false;
     this.pauseOverlayVisible = false;
 
     const width = this.scale.width;
@@ -31,9 +29,10 @@ export class UIScene extends Phaser.Scene {
     this.hud = new HUD(this, RunState.get());
     this.hud.create({ width });
 
-    this.roundOverlay = new RoundCompleteOverlay(this, {
-      onContinue: () => this.handleRoundContinue(),
+    this.floorOverlay = new FloorCompleteOverlay(this, {
+      onContinue: () => this.handleFloorContinue(),
     });
+    this.minimap = new Minimap(this, width - 24, MINIMAP_STYLE.top);
 
     this.pauseOverlay = new PauseOverlay(this, {
       onResume: () => this.handlePauseResume(),
@@ -42,7 +41,7 @@ export class UIScene extends Phaser.Scene {
       },
     });
 
-    EventBus.on("round-complete", this.showRoundOverlay, this);
+    EventBus.on("floor-complete", this.showFloorOverlay, this);
     EventBus.on("pause-requested", this.showPauseOverlay, this);
     this.scale.on("resize", this.onResize, this);
   }
@@ -60,24 +59,24 @@ export class UIScene extends Phaser.Scene {
     EventBus.emit("pause-resume");
   }
 
-  private showRoundOverlay(): void {
-    if (this.roundOverlayVisible || !this.roundOverlay) return;
-    this.roundOverlayVisible = true;
-    this.roundOverlay.show();
+  private showFloorOverlay(): void {
+    if (this.floorOverlayVisible || !this.floorOverlay) return;
+    this.floorOverlayVisible = true;
+    this.floorOverlay.show();
   }
 
-  private handleRoundContinue(): void {
-    if (!this.roundOverlayVisible || !this.roundOverlay) return;
-    this.roundOverlay.hide();
-    this.roundOverlayVisible = false;
-    EventBus.emit("round-continue");
-    this.onRoundContinue?.();
+  private handleFloorContinue(): void {
+    if (!this.floorOverlayVisible || !this.floorOverlay) return;
+    this.floorOverlay.hide();
+    this.floorOverlayVisible = false;
+    EventBus.emit("floor-continue");
   }
 
   private onResize(): void {
     if (this.hud) {
       this.hud.rebuild({ width: this.scale.width });
     }
+    this.minimap?.setRight(this.scale.width - 24);
   }
 
   update() {
@@ -87,13 +86,15 @@ export class UIScene extends Phaser.Scene {
   /** Bound to Phaser's SHUTDOWN event in create(); Phaser never calls a `shutdown()` method. */
   private cleanup(): void {
     this.scale.off("resize", this.onResize, this);
-    EventBus.removeListener("round-complete", this.showRoundOverlay);
+    EventBus.removeListener("floor-complete", this.showFloorOverlay);
     EventBus.removeListener("pause-requested", this.showPauseOverlay);
     this.hud?.destroy();
-    this.roundOverlay?.destroy();
+    this.floorOverlay?.destroy();
+    this.minimap?.destroy();
     this.pauseOverlay?.destroy();
     this.hud = null;
-    this.roundOverlay = null;
+    this.floorOverlay = null;
+    this.minimap = null;
     this.pauseOverlay = null;
   }
 }

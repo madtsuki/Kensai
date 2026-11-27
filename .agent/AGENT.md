@@ -43,11 +43,13 @@ When adding a rule, give it a `paths:` list matching its `globs:` (omit both and
 ```
 BootScene → MenuScene
               ↓ (Play)
-           MainScene
+           DungeonScene (+ UIScene overlay)
+              ↓ (boss cleared → portal → restart with continueRun)
+           DungeonScene (next floor)
               ↓ (Game Over)
            GameOverScene
               ↓ (Retry / Menu)
-           MainScene or MenuScene
+           DungeonScene or MenuScene
 ```
 
 ### Data Flow
@@ -57,7 +59,7 @@ User visits /game
     → Next.js renders page (client component)
     → PhaserGame mounts, Phaser initializes
     → BootScene creates textures, starts MenuScene
-    → MenuScene → MainScene on Play
+    → MenuScene → DungeonScene on Play (floor generated from the run seed)
     → Game runs (movement, shooting, enemies)
 
 API routes (e.g. /api/health, /api/sessions, /api/scores)
@@ -79,7 +81,7 @@ API routes (e.g. /api/health, /api/sessions, /api/scores)
 | `game/main.ts` | Phaser config (size, physics, scenes) |
 | `game/EventBus.ts` | Event emitter for cross-framework communication |
 | `game/phaserExtensions.ts` | Registers `this.add.enemy()` factory extension |
-| `game/scenes/` | BootScene, MenuScene, MainScene, UIScene, GameOverScene |
+| `game/scenes/` | BootScene, MenuScene, DungeonScene, UIScene, GameOverScene |
 | `game/config/` | Config/constants |
 | `game/config/ui.ts` | HUD styling (colors, font sizes, positions) |
 | `game/config/gameplay.ts` | PLAYER_SPEED, PROJECTILE_SPEED, ENEMY_SPEED, etc. |
@@ -95,12 +97,17 @@ API routes (e.g. /api/health, /api/sessions, /api/scores)
 | `game/state/MetaState.ts` | Persistent progression: souls, unlocks, selected hero (localStorage) |
 | `game/state/types.ts` | Run counters, initial talent ranks |
 | `game/services/ApiService.ts` | All API calls go through here |
-| `game/ui/` | HUD, RoundCompleteOverlay, PauseOverlay, DamageNumbers |
+| `game/ui/` | HUD, Minimap, FloorCompleteOverlay, PauseOverlay, DamageNumbers |
+| `game/shared/dungeon/` | Phaser-free floor generator (`generateFloor`), room templates, encounter budgets, `FloorPlan` types |
+| `game/dungeon/` | Runtime: `FloorBuilder` paints a FloorPlan into one tilemap (walls, doors, obstacles); `tiles.ts` theme tile ids |
+| `game/config/scaling.ts` | Enemy HP per floor and rank, room/floor clear points |
+| `game/loaders/DungeonLoader.ts` | Dungeon tilesets, chest, portal, shop heart |
+| `game/loaders/assets.test.ts` | Fails CI if a referenced asset is missing from `public/assets` |
 | `lib/db/index.ts` | Lazy Drizzle client: `getDb()` throws `DatabaseNotConfiguredError` when `DATABASE_URL` is missing |
 | `lib/db/schema.ts` | Drizzle schema; migrations in `lib/db/migrations/` |
 | `lib/api.ts` | Route helpers: `handleRoute` (503 on missing DB), `jsonError`, `readJson` |
 | `lib/settings.ts` | Settings zod schema (`gameSettingsSchema`), shared by client storage and `/api/settings` |
-| `game/scenes/startRun.ts` | Creates the server session, then starts MainScene with `{ sessionId }` |
+| `game/scenes/startRun.ts` | Creates the server session, then starts DungeonScene with `{ sessionId }` |
 | `game/testing/testHook.ts` | `window.__TEST__` seam for Playwright (dev or `NEXT_PUBLIC_E2E=1`) |
 | `e2e/` | Playwright smoke tests (`playwright.config.ts`) |
 | `**/*.test.ts` | Vitest unit tests (`vitest.config.ts`) |

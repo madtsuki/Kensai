@@ -48,3 +48,29 @@ export const DAMAGE_NUMBER_STYLE = {
 
 /** Tint used while an enemy telegraphs an attack. */
 export const TELEGRAPH_TINT = 0xff8a3d;
+
+/** Minimap (UIScene, top-right under the HUD bar). */
+export const MINIMAP_STYLE = {
+  top: 64,
+  cellWidth: 24,
+  cellHeight: 15,
+  gap: 4,
+  padding: 8,
+  panelColor: 0x080810,
+  panelAlpha: 0.75,
+  visitedColor: 0x3a3a5a,
+  currentColor: 0x00d4aa,
+  outlineColor: 0x6b6b8a,
+  bossColor: 0xff4466,
+  treasureColor: 0xffd23f,
+  shopColor: 0x4aa3ff,
+  eliteColor: 0xff8a3d,
+  dangerColor: 0xff4466,
+} as const;
+
+/** Camera framing for dungeon rooms. */
+export const DUNGEON_CAMERA = {
+  zoom: 1.6,
+  /** Screen pixels reserved for the HUD bar above the play area. */
+  topInset: 52,
+} as const;

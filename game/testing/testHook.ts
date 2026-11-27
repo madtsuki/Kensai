@@ -1,7 +1,10 @@
 import type * as Phaser from "phaser";
 import { RunState } from "../state/RunState";
 import { Enemy } from "../entities/Enemy";
+import { EventBus } from "../EventBus";
 import { startRun } from "../scenes/startRun";
+import { DungeonScene } from "../scenes/DungeonScene";
+import type { FloorPlan } from "../shared/dungeon/types";
 
 /** Read-only hooks for Playwright. Only installed in development or when NEXT_PUBLIC_E2E=1. */
 export interface KensaiTestHook {
@@ -9,11 +12,21 @@ export interface KensaiTestHook {
   getActiveSceneKeys: () => string[];
   getScore: () => number;
   getHealth: () => number;
-  getRound: () => number;
+  getFloor: () => number;
+  getCurrentRoomId: () => string;
+  getGold: () => number;
   getEnemyCount: () => number;
   getEnemyPositions: () => Array<{ readonly id: string; readonly x: number; readonly y: number }>;
   /** Start a run from whichever scene is active (menu or game over). */
   startRun: () => void;
+  getFloorPlan: () => FloorPlan;
+  isRoomCleared: (roomId: string) => boolean;
+  /** Debug commands; no-ops outside DungeonScene. */
+  teleportToRoom: (roomId: string) => boolean;
+  killAllEnemies: () => number;
+  interact: () => void;
+  /** Skip the floor-complete overlay. */
+  continueFloor: () => void;
 }
 
 declare global {
@@ -34,14 +47,27 @@ export function installTestHook(game: Phaser.Game): void {
       game.scene.getScenes(true).map((scene) => scene.scene.key),
     getScore: () => RunState.get().getScore(),
     getHealth: () => RunState.get().getHealth(),
-    getRound: () => RunState.get().getRound(),
+    getFloor: () => RunState.get().getFloor(),
+    getCurrentRoomId: () => RunState.get().getCurrentRoomId(),
+    getGold: () => RunState.get().getGold(),
     getEnemyCount: () => activeEnemies(game).length,
     getEnemyPositions: () => activeEnemies(game).map((enemy) => ({ id: enemy.enemyId, x: enemy.x, y: enemy.y })),
+    getFloorPlan: () => RunState.get().getFloorPlan(),
+    isRoomCleared: (roomId) => RunState.get().isRoomCleared(roomId),
+    teleportToRoom: (roomId) => dungeonScene(game)?.debugTeleport(roomId) ?? false,
+    killAllEnemies: () => dungeonScene(game)?.debugKillAll() ?? 0,
+    interact: () => dungeonScene(game)?.debugInteract(),
+    continueFloor: () => EventBus.emit("floor-continue"),
     startRun: () => {
       const scene = game.scene.getScenes(true)[0];
       if (scene !== undefined) void startRun(scene);
     },
   };
+}
+
+function dungeonScene(game: Phaser.Game): DungeonScene | null {
+  const scene = game.scene.getScene("DungeonScene");
+  return scene instanceof DungeonScene && scene.scene.isActive() ? scene : null;
 }
 
 function activeEnemies(game: Phaser.Game): Enemy[] {

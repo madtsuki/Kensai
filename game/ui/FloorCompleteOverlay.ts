@@ -9,18 +9,18 @@ import {
 } from "../config/ui";
 import { TALENT_IDS, getTalentDefinition } from "../content/talents";
 
-export interface RoundCompleteOverlayCallbacks {
+export interface FloorCompleteOverlayCallbacks {
   onContinue: () => void;
 }
 
-export class RoundCompleteOverlay {
+export class FloorCompleteOverlay {
   private scene: Phaser.Scene;
-  private callbacks: RoundCompleteOverlayCallbacks;
+  private callbacks: FloorCompleteOverlayCallbacks;
   private objects: Phaser.GameObjects.GameObject[] = [];
 
   constructor(
     scene: Phaser.Scene,
-    callbacks: RoundCompleteOverlayCallbacks
+    callbacks: FloorCompleteOverlayCallbacks
   ) {
     this.scene = scene;
     this.callbacks = callbacks;
@@ -36,13 +36,13 @@ export class RoundCompleteOverlay {
     const cx = this.scene.scale.width / 2;
     const cy = this.scene.scale.height / 2;
 
-    const durationMs = gameState.getRoundDurationMs();
+    const durationMs = gameState.getFloorDurationMs();
     const minutes = Math.floor(durationMs / 60000);
     const seconds = Math.floor((durationMs % 60000) / 1000);
     const timeStr = `${minutes}:${seconds.toString().padStart(2, "0")}`;
 
-    const round = gameState.getRound();
-    const kills = gameState.getRoundKills();
+    const floor = gameState.getFloor();
+    const kills = gameState.getFloorKills();
     const score = gameState.getScore();
 
     const overlayWidth = 440;
@@ -90,7 +90,7 @@ export class RoundCompleteOverlay {
     // "ROUND N" label
     add(
       this.scene.add
-        .text(cx, cy - halfH + 36, `ROUND ${round}`, {
+        .text(cx, cy - halfH + 36, `FLOOR ${floor} CLEARED`, {
           fontSize: "11px",
           color: HUD_ACCENT_COLOR,
           fontFamily: HUD_FONT_FAMILY,

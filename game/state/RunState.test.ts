@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { RunState } from "./RunState";
 import { DEFAULT_HERO_PROFILE } from "../content/heroes";
-import { KILLS_TO_ADVANCE_ROUND } from "../config/rounds";
+import { generateFloor } from "../shared/dungeon/generateFloor";
 
 function startRun(sessionId: string | null = null, seed = "TESTSEED"): RunState {
   return RunState.start({ hero: DEFAULT_HERO_PROFILE, sessionId, seed });
@@ -54,16 +54,38 @@ describe("RunState", () => {
     expect(received).toBe(1);
   });
 
-  it("advances rounds after enough kills", () => {
+  it("starts on floor 1 in the start room of the seed's plan", () => {
+    const run = startRun(null, "FLOORSEED");
+    expect(run.getFloor()).toBe(1);
+    expect(run.getFloorPlan()).toEqual(generateFloor("FLOORSEED", 1));
+    expect(run.getCurrentRoomId()).toBe(run.getFloorPlan().startRoomId);
+    expect(run.isRoomCleared(run.getCurrentRoomId())).toBe(true);
+  });
+
+  it("tracks visited and cleared rooms", () => {
     const run = startRun();
-    for (let kill = 0; kill < KILLS_TO_ADVANCE_ROUND; kill += 1) {
-      expect(run.canAdvanceRound()).toBe(false);
-      run.incrementRoundKill();
-    }
-    expect(run.canAdvanceRound()).toBe(true);
-    run.advanceRound();
-    expect(run.getRound()).toBe(2);
-    expect(run.getRoundKills()).toBe(0);
+    const other = run.getFloorPlan().rooms.find((room) => room.type !== "start");
+    if (other === undefined) throw new Error("plan has only a start room");
+    run.enterRoom(other.id);
+    expect(run.isRoomVisited(other.id)).toBe(true);
+    expect(run.clearRoom(other.id)).toBe(true);
+    expect(run.clearRoom(other.id)).toBe(false);
+    expect(run.getRoomsCleared()).toBe(1);
+  });
+
+  it("advances floors deterministically from the run seed", () => {
+    const run = startRun(null, "FLOORSEED");
+    let floorStarted = 0;
+    run.hooks.on("onFloorStart", (context) => {
+      floorStarted = context.floor;
+    });
+    run.advanceFloor();
+    expect(run.getFloor()).toBe(2);
+    expect(floorStarted).toBe(2);
+    expect(run.getFloorPlan()).toEqual(generateFloor("FLOORSEED", 2));
+    expect(run.getFloorsCleared()).toBe(1);
+    run.advanceFloor();
+    expect(run.isFinalFloor()).toBe(true);
   });
 
   it("talents feed the stat pipeline", () => {

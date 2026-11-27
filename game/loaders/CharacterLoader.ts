@@ -21,7 +21,7 @@ export class CharacterLoader {
 
   /**
    * Call from scene preload(). Loads Idle, Walk, and Attack spritesheets.
-   * Textures are registered with outputPrefix so MainScene can use "player-idle", etc.
+   * Textures are registered with outputPrefix so DungeonScene can use "player-idle", etc.
    */
   preload(outputPrefix: string = "player"): void {
     const base = assetPath(`${this.config.assetPath}/SeparateAnim`);

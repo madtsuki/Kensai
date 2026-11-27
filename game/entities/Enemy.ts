@@ -14,6 +14,8 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
   readonly speed: number;
   /** Set when this enemy was spawned by a summoner. */
   summonerId: string | null = null;
+  /** Encounter rank: elites and the floor boss are scaled up. */
+  rank: "normal" | "elite" | "boss" = "normal";
   protected knockbackUntil = 0;
 
   constructor(

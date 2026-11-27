@@ -4,8 +4,8 @@ export interface EventMap {
   "current-scene-ready": [scene: Phaser.Scene];
   "game-state-changed": [];
   "game-over": [score: number, rank: number | null];
-  "round-complete": [];
-  "round-continue": [];
+  "floor-complete": [];
+  "floor-continue": [];
   "pause-requested": [];
   "pause-resume": [];
   "pause-quit": [];

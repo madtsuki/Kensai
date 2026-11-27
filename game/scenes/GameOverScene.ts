@@ -8,9 +8,10 @@ import {
   HUD_LABEL_COLOR,
 } from "../config/ui";
 
-interface GameOverData {
+export interface GameOverData {
   score?: number;
   rank?: number | null;
+  victory?: boolean;
 }
 
 export class GameOverScene extends Phaser.Scene {
@@ -33,13 +34,13 @@ export class GameOverScene extends Phaser.Scene {
     const score = data.score ?? RunState.get().getScore();
     const rank = data.rank ?? null;
     const gameState = RunState.get();
-    const roundsCompleted = gameState.getRound() - 1;
+    const floorsCleared = gameState.getFloorsCleared();
 
     // Game Over title
     this.add
-      .text(centerX, 120, "Game Over", {
+      .text(centerX, 120, data.victory === true ? "Victory!" : "Game Over", {
         fontSize: "36px",
-        color: "#ff4444",
+        color: data.victory === true ? "#ffd23f" : "#ff4444",
         fontFamily: HUD_FONT_FAMILY,
         fontStyle: "bold",
       })
@@ -54,9 +55,9 @@ export class GameOverScene extends Phaser.Scene {
       })
       .setOrigin(0.5, 0.5);
 
-    // Rounds completed
+    // Floors cleared
     this.add
-      .text(centerX, centerY - 30, `Rounds: ${roundsCompleted}`, {
+      .text(centerX, centerY - 30, `Floors cleared: ${floorsCleared}`, {
         fontSize: "20px",
         color: HUD_LABEL_COLOR,
         fontFamily: HUD_FONT_FAMILY,

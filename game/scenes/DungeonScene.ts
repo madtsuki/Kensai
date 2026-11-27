@@ -3,13 +3,20 @@ import type {} from "../phaserExtensions";
 import { EventBus } from "../EventBus";
 import { RunState } from "../state/RunState";
 import { ApiService } from "../services/ApiService";
-import type { MainSceneData } from "./startRun";
+import type { DungeonSceneData } from "./startRun";
+import type { GameOverData } from "./GameOverScene";
 import { COMBAT_TUNING, PLAYER_INVINCIBILITY_MS, PROJECTILE_SPEED } from "../config/gameplay";
-import { ENEMY_SPAWN_INTERVAL_MS } from "../shared/scoring";
-import { getEnemyHpForRound, getSpawnCountForRound } from "../config/rounds";
+import {
+  BOSS_STAND_IN_SCALE,
+  ELITE_SCALE,
+  FLOOR_CLEAR_POINTS,
+  getEnemyHp,
+  ROOM_CLEAR_POINTS,
+  type EncounterRank,
+} from "../config/scaling";
+import { DUNGEON_CAMERA } from "../config/ui";
 import { getHeroProfile, PLAYER_CHARACTER_ID, DEFAULT_HERO_PROFILE } from "../content/heroes";
 import { ALL_ENEMY_PROFILES } from "../content/enemies";
-import { pickWeightedMonster } from "../content/enemies/spawn";
 import type { EnemyProjectileConfig, HeroProfile } from "../content/types";
 import { Enemy } from "../entities/Enemy";
 import { Monster } from "../entities/Monster";
@@ -21,6 +28,12 @@ import { isInArc, knockbackVelocity } from "../combat/Hitbox";
 import { Feedback } from "../combat/Feedback";
 import type { ComboStep } from "../combat/MeleeCombo";
 import { DamageNumbers } from "../ui/DamageNumbers";
+import { buildFloor, type BuiltFloor } from "../dungeon/FloorBuilder";
+import { THEME_TILES } from "../dungeon/tiles";
+import { floorRng } from "../shared/dungeon/generateFloor";
+import { getRoomTemplate } from "../shared/dungeon/templates";
+import type { RoomPlan } from "../shared/dungeon/types";
+import { DUNGEON_TEXTURES, PORTAL_ANIMATION } from "../loaders/DungeonLoader";
 import { getSettings, type GameSettings } from "@/lib/settings";
 import { getAudioManager } from "../services/AudioManager";
 
@@ -34,8 +47,20 @@ interface InputKeys {
   readonly attack: Phaser.Input.Keyboard.Key;
   readonly secondary: Phaser.Input.Keyboard.Key;
   readonly dodge: Phaser.Input.Keyboard.Key;
+  readonly interact: Phaser.Input.Keyboard.Key;
   readonly pause: Phaser.Input.Keyboard.Key;
 }
+
+/** The fight currently happening in a room (doors locked until all waves are dead). */
+interface Encounter {
+  readonly room: RoomPlan;
+  waveIndex: number;
+  spawningNextWave: boolean;
+}
+
+const SHOP_HEAL_PRICE = 20;
+const SHOP_HEALS_PER_ROOM = 2;
+const WAVE_GAP_MS = 700;
 
 /** Physics overlap callbacks hand us bodies, tiles or game objects; unwrap to the game object. */
 function toGameObject(
@@ -51,10 +76,10 @@ function toGameObject(
   return value;
 }
 
-export class MainScene extends Phaser.Scene implements CombatScene {
-  private map!: Phaser.Tilemaps.Tilemap;
+export class DungeonScene extends Phaser.Scene implements CombatScene {
   /** Exposed for Monster AI (CombatScene). */
   player!: Player;
+  private floor!: BuiltFloor;
   private heroProfile: HeroProfile = DEFAULT_HERO_PROFILE;
   private playerProjectiles!: ProjectilePool;
   private enemyProjectiles!: ProjectilePool;
@@ -63,25 +88,29 @@ export class MainScene extends Phaser.Scene implements CombatScene {
   private settings!: GameSettings;
   private feedback!: Feedback;
   private damageNumbers!: DamageNumbers;
+  private encounter: Encounter | null = null;
+  private interactables: Array<{ readonly sprite: Phaser.GameObjects.Sprite; readonly onInteract: () => void }> = [];
   private pointerAttackQueued = false;
   private pointerSecondaryQueued = false;
   private gameOverTriggered = false;
-  private roundOverlayVisible = false;
+  private floorOverlayVisible = false;
   private paused = false;
   private sessionId: string | null = null;
+  private continueRun = false;
 
   constructor() {
-    super({ key: "MainScene" });
+    super({ key: "DungeonScene" });
   }
 
-  init(data: Partial<MainSceneData>) {
+  init(data: Partial<DungeonSceneData>) {
     this.sessionId = data.sessionId ?? null;
+    this.continueRun = data.continueRun ?? false;
   }
 
   /** Phaser never calls a `shutdown()` method; cleanup is bound to the SHUTDOWN event in create(). */
   private cleanup(): void {
     this.scene.stop("UIScene");
-    EventBus.removeListener("round-continue", this.onRoundContinue);
+    EventBus.removeListener("floor-continue", this.onFloorContinue);
     EventBus.removeListener("pause-resume", this.onPauseResume);
     EventBus.removeListener("pause-quit", this.onPauseQuit);
     this.feedback.destroy();
@@ -89,13 +118,14 @@ export class MainScene extends Phaser.Scene implements CombatScene {
   }
 
   create() {
-    this.cameras.main.setBackgroundColor("#0a0a0f");
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanup());
 
-    // Reset scene state (persists across retry when Phaser reuses the scene instance)
+    // Reset scene state (persists across restarts when Phaser reuses the scene instance)
     this.gameOverTriggered = false;
-    this.roundOverlayVisible = false;
+    this.floorOverlayVisible = false;
     this.paused = false;
+    this.encounter = null;
+    this.interactables = [];
     this.pointerAttackQueued = false;
     this.pointerSecondaryQueued = false;
 
@@ -103,31 +133,41 @@ export class MainScene extends Phaser.Scene implements CombatScene {
     this.setupInput();
 
     this.heroProfile = getHeroProfile(PLAYER_CHARACTER_ID) ?? DEFAULT_HERO_PROFILE;
-    RunState.start({ hero: this.heroProfile, sessionId: this.sessionId });
-
-    this.map = this.make.tilemap({ key: "map" });
-    const tileset = this.map.addTilesetImage("TilesetField", "TilesetField");
-    if (!tileset) {
-      throw new Error("Failed to add TilesetField tileset");
+    if (!this.continueRun) {
+      RunState.start({ hero: this.heroProfile, sessionId: this.sessionId });
     }
-    this.map.createLayer("Tile Layer 1", tileset, 0, 0)?.setScrollFactor(1);
+    const runState = RunState.get();
+    const plan = runState.getFloorPlan();
 
-    const mapWidthPx = this.map.widthInPixels;
-    const mapHeightPx = this.map.heightInPixels;
-    this.physics.world.setBounds(0, 0, mapWidthPx, mapHeightPx);
+    this.floor = buildFloor(this, plan, floorRng(runState.seed, plan.floor, "decor"));
+    const { bounds } = this.floor;
+    this.physics.world.setBounds(bounds.x, bounds.y, bounds.width, bounds.height);
 
-    this.player = new Player(this, mapWidthPx / 2, mapHeightPx / 2, "player");
-    this.cameras.main.setBounds(0, 0, mapWidthPx, mapHeightPx);
-    this.cameras.main.startFollow(this.player, true, 0.08, 0.08);
+    const startRoom = plan.rooms.find((room) => room.id === plan.startRoomId);
+    if (startRoom === undefined) throw new Error("Floor plan has no start room");
+    const spawn = this.floor.roomCenter(startRoom);
+    this.player = new Player(this, spawn.x, spawn.y, "player");
+
+    const camera = this.cameras.main;
+    camera.setBackgroundColor(THEME_TILES[plan.theme].background);
+    camera.setViewport(0, DUNGEON_CAMERA.topInset, this.scale.width, this.scale.height - DUNGEON_CAMERA.topInset);
+    camera.setZoom(DUNGEON_CAMERA.zoom);
+    camera.startFollow(this.player, true, 0.12, 0.12);
+    this.frameRoom(startRoom);
 
     this.feedback = new Feedback(this);
     this.damageNumbers = new DamageNumbers(this);
     this.playerProjectiles = new ProjectilePool(this, "player", COMBAT_TUNING.playerProjectilePoolSize);
     this.enemyProjectiles = new ProjectilePool(this, "enemy", COMBAT_TUNING.enemyProjectilePoolSize);
-
-    // Enemies group (Monster entities use preUpdate for AI)
     this.enemies = this.physics.add.group({ runChildUpdate: false });
 
+    const solids = [this.floor.wallLayer, this.floor.doorLayer];
+    for (const layer of solids) {
+      this.physics.add.collider(this.player, layer);
+      this.physics.add.collider(this.enemies, layer);
+      this.physics.add.collider(this.playerProjectiles.group, layer, (projectileBody) => this.despawnProjectile(projectileBody));
+      this.physics.add.collider(this.enemyProjectiles.group, layer, (projectileBody) => this.despawnProjectile(projectileBody));
+    }
     this.physics.add.overlap(this.playerProjectiles.group, this.enemies, (projectileBody, enemyBody) =>
       this.onPlayerProjectileHit(projectileBody, enemyBody)
     );
@@ -138,14 +178,12 @@ export class MainScene extends Phaser.Scene implements CombatScene {
     );
 
     this.scene.launch("UIScene");
-    EventBus.on("round-continue", this.onRoundContinue);
+    EventBus.on("floor-continue", this.onFloorContinue);
     EventBus.on("pause-resume", this.onPauseResume);
     EventBus.on("pause-quit", this.onPauseQuit);
 
     getAudioManager(this)?.stopMusic();
     getAudioManager(this)?.playMusic("combat");
-
-    this.startEnemySpawn();
 
     EventBus.emit("current-scene-ready", this);
   }
@@ -162,13 +200,14 @@ export class MainScene extends Phaser.Scene implements CombatScene {
       attack: keyboard.addKey(bindings.attack),
       secondary: keyboard.addKey(bindings.secondary),
       dodge: keyboard.addKey(bindings.dodge),
+      interact: keyboard.addKey(bindings.interact),
       pause: keyboard.addKey(bindings.pause),
     };
 
     // Right click throws in aim mode; don't open the browser menu over the canvas.
     this.input.mouse?.disableContextMenu();
     this.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
-      if (this.roundOverlayVisible) return;
+      if (this.floorOverlayVisible) return;
       if (this.settings.aimMode === "aim") {
         if (pointer.rightButtonDown()) this.pointerSecondaryQueued = true;
         else if (pointer.leftButtonDown()) this.pointerAttackQueued = true;
@@ -208,6 +247,210 @@ export class MainScene extends Phaser.Scene implements CombatScene {
     this.pointerSecondaryQueued = false;
     return input;
   }
+
+  // ---- Rooms ---------------------------------------------------------------
+
+  /** Keep the camera inside the current room; small rooms are centred. */
+  private frameRoom(room: RoomPlan): void {
+    const rect = this.floor.roomRect(room);
+    this.cameras.main.setBounds(rect.x, rect.y, rect.width, rect.height);
+  }
+
+  private updateRooms(): void {
+    const runState = RunState.get();
+    const room = this.floor.roomAt(this.player.x, this.player.y);
+    if (room === undefined) return;
+
+    if (room.id !== runState.getCurrentRoomId()) {
+      runState.enterRoom(room.id);
+      runState.hooks.emit("onRoomEnter", { roomId: room.id, roomType: room.type });
+      this.frameRoom(room);
+      if (!runState.isRoomCleared(room.id) && room.waves.length === 0) {
+        this.openPeacefulRoom(room);
+      }
+    }
+
+    if (
+      this.encounter === null &&
+      !runState.isRoomCleared(room.id) &&
+      room.waves.length > 0 &&
+      this.floor.isDeepInside(room, this.player.x, this.player.y)
+    ) {
+      this.startEncounter(room);
+    }
+
+    if (this.encounter !== null && !this.encounter.spawningNextWave && this.aliveEnemies() === 0) {
+      this.advanceEncounter();
+    }
+  }
+
+  private startEncounter(room: RoomPlan): void {
+    this.encounter = { room, waveIndex: -1, spawningNextWave: false };
+    this.floor.lockDoors(room);
+    getAudioManager(this)?.playSfx("telegraph");
+    this.advanceEncounter();
+  }
+
+  private advanceEncounter(): void {
+    const encounter = this.encounter;
+    if (encounter === null) return;
+    const nextIndex = encounter.waveIndex + 1;
+    const wave = encounter.room.waves[nextIndex];
+    if (wave === undefined) {
+      this.encounter = null;
+      this.clearRoom(encounter.room);
+      return;
+    }
+    encounter.spawningNextWave = true;
+    const delay = nextIndex === 0 ? 250 : WAVE_GAP_MS;
+    this.time.delayedCall(delay, () => {
+      if (this.encounter !== encounter) return;
+      encounter.waveIndex = nextIndex;
+      this.spawnWave(encounter.room, wave, nextIndex);
+      encounter.spawningNextWave = false;
+    });
+  }
+
+  private spawnWave(room: RoomPlan, wave: readonly string[], waveIndex: number): void {
+    const markers = getRoomTemplate(room.templateId).spawns;
+    const isBossWave = room.type === "boss" && waveIndex === 0;
+    wave.forEach((enemyId, index) => {
+      const marker = markers[index % markers.length];
+      if (marker === undefined) return;
+      const point = this.floor.spawnPoint(room, marker);
+      const rank: EncounterRank = isBossWave ? "boss" : room.type === "elite" ? "elite" : "normal";
+      this.spawnEnemy(enemyId, point.x, point.y, rank);
+    });
+  }
+
+  private spawnEnemy(enemyId: string, x: number, y: number, rank: EncounterRank): Monster | null {
+    const profile = ALL_ENEMY_PROFILES[enemyId];
+    if (profile === undefined) return null;
+    const enemy = this.add.enemy(x, y, profile, getEnemyHp(RunState.get().getFloor(), profile, rank));
+    if (rank !== "normal") {
+      enemy.setScale(enemy.scaleX * (rank === "boss" ? BOSS_STAND_IN_SCALE : ELITE_SCALE));
+      enemy.rank = rank;
+    }
+    enemy.setAlpha(0);
+    this.tweens.add({ targets: enemy, alpha: 1, duration: 300 });
+    enemy.hunt(this.time.now);
+    this.enemies.add(enemy);
+    return enemy;
+  }
+
+  private aliveEnemies(): number {
+    return this.enemies.getChildren().filter((child) => child instanceof Enemy && child.active).length;
+  }
+
+  private clearRoom(room: RoomPlan): void {
+    const runState = RunState.get();
+    this.floor.unlockDoors(room);
+    if (!runState.clearRoom(room.id)) return;
+    runState.addScore(ROOM_CLEAR_POINTS);
+    runState.hooks.emit("onRoomClear", { roomId: room.id, roomType: room.type });
+    getAudioManager(this)?.playSfx("roundComplete");
+
+    const lootRng = runState.rng.stream("loot");
+    if (room.type === "elite") {
+      runState.addTalentPoint();
+      runState.addGold(lootRng.int(8, 15));
+    } else if (room.type === "combat") {
+      runState.addGold(lootRng.int(2, 6));
+    } else if (room.type === "boss") {
+      this.onBossCleared(room);
+    }
+  }
+
+  /** Treasure and shop rooms have no fight: they clear on entry and offer an interaction. */
+  private openPeacefulRoom(room: RoomPlan): void {
+    const runState = RunState.get();
+    runState.clearRoom(room.id);
+    const center = this.floor.roomCenter(room);
+
+    if (room.type === "treasure") {
+      const chest = this.add.sprite(center.x, center.y, DUNGEON_TEXTURES.chest, 0).setScale(2).setDepth(5);
+      let opened = false;
+      this.addInteractable(chest, () => {
+        if (opened) return;
+        opened = true;
+        chest.setFrame(1);
+        const lootRng = runState.rng.stream("loot");
+        const gold = lootRng.int(10, 20);
+        runState.addGold(gold);
+        runState.heal(1);
+        runState.hooks.emit("onPickup", { kind: "gold", amount: gold });
+        this.damageNumbers.show(chest.x, chest.y - 12, gold, "crit");
+        getAudioManager(this)?.playSfx("roundComplete");
+      });
+    } else if (room.type === "shop") {
+      let healsLeft = SHOP_HEALS_PER_ROOM;
+      const heart = this.add.sprite(center.x, center.y, DUNGEON_TEXTURES.heart).setScale(2).setDepth(5);
+      const label = this.add
+        .text(center.x, center.y + 22, `Heal ${SHOP_HEAL_PRICE}g`, { fontFamily: "monospace", fontSize: "10px", color: "#ffd23f" })
+        .setOrigin(0.5, 0)
+        .setDepth(5);
+      this.addInteractable(heart, () => {
+        if (healsLeft <= 0 || runState.getHealth() >= runState.getMaxHealth()) return;
+        if (!runState.spendGold(SHOP_HEAL_PRICE)) return;
+        healsLeft -= 1;
+        runState.heal(1);
+        getAudioManager(this)?.playSfx("menuAccept");
+        if (healsLeft === 0) {
+          heart.setAlpha(0.3);
+          label.setText("Sold out");
+        }
+      });
+    }
+  }
+
+  private addInteractable(sprite: Phaser.GameObjects.Sprite, onInteract: () => void): void {
+    this.interactables.push({ sprite, onInteract });
+  }
+
+  /** Interact with whatever is in reach: on key press, or by walking over chests. */
+  private updateInteractables(): void {
+    const pressed = Phaser.Input.Keyboard.JustDown(this.keys.interact);
+    for (const interactable of this.interactables) {
+      const distance = Phaser.Math.Distance.Between(this.player.x, this.player.y, interactable.sprite.x, interactable.sprite.y);
+      if (distance > 36) continue;
+      const isChest = interactable.sprite.texture.key === DUNGEON_TEXTURES.chest;
+      if (pressed || isChest) interactable.onInteract();
+    }
+  }
+
+  private onBossCleared(room: RoomPlan): void {
+    const runState = RunState.get();
+    runState.addScore(FLOOR_CLEAR_POINTS);
+    if (runState.isFinalFloor()) {
+      runState.markVictory();
+      this.gameOverTriggered = true;
+      this.time.delayedCall(800, () => void this.handleGameOver(true));
+      return;
+    }
+    const center = this.floor.roomCenter(room);
+    const portal = this.add.sprite(center.x, center.y, DUNGEON_TEXTURES.portal).setScale(2).setDepth(4);
+    portal.play(PORTAL_ANIMATION);
+    let used = false;
+    this.addInteractable(portal, () => {
+      if (used) return;
+      used = true;
+      this.floorOverlayVisible = true;
+      runState.addTalentPoint();
+      this.player.setVelocity(0, 0);
+      this.physics.pause();
+      EventBus.emit("floor-complete");
+    });
+    this.add
+      .text(center.x, center.y + 30, "Descend [interact]", { fontFamily: "monospace", fontSize: "10px", color: "#e8e8ff" })
+      .setOrigin(0.5, 0)
+      .setDepth(5);
+  }
+
+  private onFloorContinue = (): void => {
+    RunState.get().advanceFloor();
+    const data: DungeonSceneData = { sessionId: this.sessionId, continueRun: true };
+    this.scene.restart(data);
+  };
 
   // ---- Player actions ------------------------------------------------------
 
@@ -297,8 +540,7 @@ export class MainScene extends Phaser.Scene implements CombatScene {
     origin: { readonly x: number; readonly y: number }
   ): void {
     const runState = RunState.get();
-    const stats = runState.getStats();
-    const roll = rollDamage(baseDamage, stats, runState.rng.stream("combat"));
+    const roll = rollDamage(baseDamage, runState.getStats(), runState.rng.stream("combat"));
     const now = this.time.now;
 
     enemy.takeDamage(roll.amount);
@@ -344,18 +586,10 @@ export class MainScene extends Phaser.Scene implements CombatScene {
 
     const lootRng = runState.rng.stream("loot");
     runState.addGold(lootRng.int(enemy.profile.goldDrop.min, enemy.profile.goldDrop.max));
-    runState.addScore(enemy.getPoints());
+    runState.addScore(enemy.getPoints() * (enemy.rank === "boss" ? 10 : enemy.rank === "elite" ? 2 : 1));
     runState.incrementCounter("kills", 1);
-    runState.incrementRoundKill();
+    runState.incrementFloorKill();
     runState.hooks.emit("onKill", { targetId: enemy.enemyId, enemyId: enemy.profile.id, x: enemy.x, y: enemy.y });
-
-    if (runState.canAdvanceRound() && !this.roundOverlayVisible) {
-      this.roundOverlayVisible = true;
-      runState.addTalentPoint();
-      this.player.setVelocity(0, 0);
-      this.physics.pause();
-      EventBus.emit("round-complete");
-    }
   }
 
   private damagePlayer(amount: number, sourceId: string, from: { readonly x: number; readonly y: number }): void {
@@ -382,8 +616,13 @@ export class MainScene extends Phaser.Scene implements CombatScene {
       this.player.setVelocity(0, 0);
       this.player.setTint(0x555566);
       this.tweens.add({ targets: this.player, alpha: 0.2, angle: 90, duration: COMBAT_TUNING.playerDeathDelayMs });
-      this.time.delayedCall(COMBAT_TUNING.playerDeathDelayMs, () => void this.handleGameOver());
+      this.time.delayedCall(COMBAT_TUNING.playerDeathDelayMs, () => void this.handleGameOver(false));
     }
+  }
+
+  private despawnProjectile(projectileBody: Parameters<Phaser.Types.Physics.Arcade.ArcadePhysicsCallback>[0]): void {
+    const projectile = toGameObject(projectileBody);
+    if (projectile instanceof Projectile) projectile.despawn();
   }
 
   private onPlayerProjectileHit(
@@ -400,7 +639,7 @@ export class MainScene extends Phaser.Scene implements CombatScene {
 
   private onEnemyContact(enemyBody: Parameters<Phaser.Types.Physics.Arcade.ArcadePhysicsCallback>[0]): void {
     const enemy = toGameObject(enemyBody);
-    if (!(enemy instanceof Enemy) || !enemy.active) return;
+    if (!(enemy instanceof Enemy) || !enemy.active || enemy.alpha < 0.9) return;
     this.damagePlayer(enemy.getDamage(), enemy.profile.id, enemy);
   }
 
@@ -430,20 +669,16 @@ export class MainScene extends Phaser.Scene implements CombatScene {
   }
 
   summonEnemies(summoner: Enemy, enemyId: string, count: number): void {
-    const profile = ALL_ENEMY_PROFILES[enemyId];
-    if (profile === undefined) return;
     const spawnRng = RunState.get().rng.stream("spawns");
     for (let index = 0; index < count; index += 1) {
       const angle = spawnRng.float(0, Math.PI * 2);
-      const minion = this.add.enemy(
+      const minion = this.spawnEnemy(
+        enemyId,
         summoner.x + Math.cos(angle) * 24,
         summoner.y + Math.sin(angle) * 24,
-        profile,
-        getEnemyHpForRound(RunState.get().getRound(), profile)
+        "normal"
       );
-      minion.summonerId = summoner.enemyId;
-      minion.hunt(this.time.now);
-      this.enemies.add(minion);
+      if (minion !== null) minion.summonerId = summoner.enemyId;
     }
   }
 
@@ -455,59 +690,35 @@ export class MainScene extends Phaser.Scene implements CombatScene {
     return alive;
   }
 
-  // ---- Spawning & rounds -----------------------------------------------------
+  // ---- Debug (test hook only) ----------------------------------------------------
 
-  private spawnEnemy(): void {
-    const spawnRng = RunState.get().rng.stream("spawns");
-    let x: number;
-    let y: number;
+  /** Move the player to the centre of a room. Returns false if the room does not exist. */
+  debugTeleport(roomId: string): boolean {
+    const room = RunState.get().getFloorPlan().rooms.find((candidate) => candidate.id === roomId);
+    if (room === undefined) return false;
+    const center = this.floor.roomCenter(room);
+    this.player.setPosition(center.x, center.y);
+    return true;
+  }
 
-    const spawnLayer = this.map.getObjectLayer("SpawnPoints");
-    if (spawnLayer && spawnLayer.objects.length > 0) {
-      const point = spawnRng.pick(spawnLayer.objects);
-      x = point.x ?? 0;
-      y = point.y ?? 0;
-    } else {
-      const bounds = this.physics.world.bounds;
-      const side = spawnRng.int(0, 3);
-      if (side === 0) {
-        x = bounds.left;
-        y = spawnRng.int(bounds.top, bounds.bottom);
-      } else if (side === 1) {
-        x = bounds.right;
-        y = spawnRng.int(bounds.top, bounds.bottom);
-      } else if (side === 2) {
-        x = spawnRng.int(bounds.left, bounds.right);
-        y = bounds.top;
-      } else {
-        x = spawnRng.int(bounds.left, bounds.right);
-        y = bounds.bottom;
-      }
+  /** Kill every active enemy through the normal kill path (score, loot, hooks). */
+  debugKillAll(): number {
+    const targets = this.enemies.getChildren().filter((child): child is Enemy => child instanceof Enemy && child.active);
+    for (const enemy of targets) {
+      enemy.takeDamage(enemy.currentHp);
+      this.killEnemy(enemy);
     }
-
-    const round = RunState.get().getRound();
-    const profile = pickWeightedMonster(spawnRng.next());
-    const enemy = this.add.enemy(x, y, profile, getEnemyHpForRound(round, profile));
-    // Arena spawns come in hunting; room-based idle enemies arrive in Phase 3.
-    enemy.hunt(this.time.now);
-    this.enemies.add(enemy);
+    return targets.length;
   }
 
-  private startEnemySpawn(): void {
-    this.time.addEvent({
-      delay: ENEMY_SPAWN_INTERVAL_MS,
-      callback: () => {
-        if (this.roundOverlayVisible || this.paused || this.gameOverTriggered) return;
-        const count = getSpawnCountForRound(RunState.get().getRound());
-        for (let spawned = 0; spawned < count; spawned += 1) {
-          this.spawnEnemy();
-        }
-      },
-      loop: true,
-    });
+  /** Trigger every interactable in the current room (chest, shop, portal). */
+  debugInteract(): void {
+    for (const interactable of [...this.interactables]) interactable.onInteract();
   }
 
-  private async handleGameOver(): Promise<void> {
+  // ---- Run end ---------------------------------------------------------------
+
+  private async handleGameOver(victory: boolean): Promise<void> {
     if (this.scene.isActive("GameOverScene")) return;
     this.gameOverTriggered = true;
     getAudioManager(this)?.stopMusic();
@@ -531,7 +742,8 @@ export class MainScene extends Phaser.Scene implements CombatScene {
     }
 
     EventBus.emit("game-over", runState.getScore(), rank);
-    this.scene.start("GameOverScene", { score: runState.getScore(), rank });
+    const data: GameOverData = { score: runState.getScore(), rank, victory };
+    this.scene.start("GameOverScene", data);
   }
 
   private onPauseResume = (): void => {
@@ -541,37 +753,11 @@ export class MainScene extends Phaser.Scene implements CombatScene {
 
   private onPauseQuit = (): void => {
     this.gameOverTriggered = true;
-    void this.handleGameOver();
-  };
-
-  private onRoundContinue = (): void => {
-    const runState = RunState.get();
-    const sessionId = runState.getSessionId();
-    if (sessionId !== null) {
-      // Fire-and-forget: round telemetry must never stall the game.
-      ApiService.submitRound({
-        sessionId,
-        roundNumber: runState.getRound(),
-        kills: runState.getRoundKills(),
-        durationMs: runState.getRoundDurationMs(),
-        scoreAtEnd: runState.getScore(),
-      }).catch((error: unknown) => console.warn("Round submission failed", error));
-    }
-    runState.advanceRound();
-
-    // Clear the field for the new round
-    this.enemies.clear(true, true);
-    this.playerProjectiles.despawnAll();
-    this.enemyProjectiles.despawnAll();
-    this.player.resetCombat();
-    this.player.setPosition(this.map.widthInPixels / 2, this.map.heightInPixels / 2);
-
-    this.roundOverlayVisible = false;
-    this.physics.resume();
+    void this.handleGameOver(false);
   };
 
   update(time: number) {
-    if (this.roundOverlayVisible || this.gameOverTriggered) return;
+    if (this.floorOverlayVisible || this.gameOverTriggered) return;
 
     if (Phaser.Input.Keyboard.JustDown(this.keys.pause)) {
       this.paused = true;
@@ -584,8 +770,12 @@ export class MainScene extends Phaser.Scene implements CombatScene {
     const actions = this.player.step(time, this.readInput(), RunState.get().getStats());
     for (const action of actions) this.resolveAction(action);
 
+    this.updateRooms();
+    this.updateInteractables();
+
     const bounds = this.physics.world.bounds;
     this.playerProjectiles.cull(bounds);
     this.enemyProjectiles.cull(bounds);
   }
 }
+
