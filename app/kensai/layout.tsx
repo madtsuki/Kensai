@@ -3,6 +3,7 @@ import { UserMenu } from "@/components/UserMenu";
 import { GuestSession } from "@/components/GuestSession";
 import { Gamepad2, User, BarChart3, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { LegalLinks } from "@/components/LegalLinks";
 
 export default function KensaiLayout({
   children,
@@ -40,6 +41,9 @@ export default function KensaiLayout({
             </Button>
           ))}
         </nav>
+        <div className="border-t border-border p-4">
+          <LegalLinks />
+        </div>
       </aside>
       <main className="flex-1 flex flex-col min-h-0 overflow-auto">
         <GuestSession>{children}</GuestSession>

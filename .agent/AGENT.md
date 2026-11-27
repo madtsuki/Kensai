@@ -112,7 +112,9 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `game/ui/ControlsPanel.ts` | Controls screen (keys, mouse, gamepad) with "replay tutorial" |
 | `game/input/gamepad.ts` | Gamepad reader (sticks, buttons, one-shot presses) merged into player input |
 | `game/entities/TelegraphMarker.ts` | Attack warnings: "!" shape always, high-contrast option for colorblind players |
-| `app/credits`, `app/privacy` | Asset credits (Ninja Adventure, CC0) and privacy notice |
+| `app/credits`, `app/privacy`, `app/terms` | Asset credits (Ninja Adventure, CC0), privacy policy, terms of service |
+| `lib/consent.ts`, `components/ConsentBanner.tsx`, `components/LegalLinks.tsx` | Consent (analytics, ads; off until chosen, GPC honored), banner, footer and legal links; see `docs/CONSENT.md` |
+| `lib/legal.ts`, `lib/retention.ts` | Minimum age; data retention (analytics events pruned after 13 months) |
 | `docs/LAUNCH.md` | Manual launch checklist (itch.io, CrazyGames, domain, balance pass) |
 | `app/admin/analytics` | Dashboard (D1 retention, median floor/run length, ad completion, deaths by floor) for ADMIN_EMAILS |
 | `game/shared/meta.ts` | Souls formula and unlock catalog (heroes, wider drafts, augment pools, skins), shared with the API |
@@ -287,7 +289,7 @@ The project uses:
 
 - Scenes and UI talk to the **platform adapter** (`getPlatform()` from `game/platform`), never to ApiService directly. Adapters: `WebPlatform` (our site + API, optional ad provider), `ItchPlatform` (offline, no ads), `CrazyGamesPlatform` (portal SDK for ads/gameplay events, our API for runs).
 - All HTTP calls go through `game/services/ApiService.ts` (used by the adapters).
-- Analytics: `Analytics.track(name, props)` (`game/services/Analytics.ts`) batches events to `POST /api/events`.
+- Analytics: `Analytics.track(name, props)` (`game/services/Analytics.ts`) batches events to `POST /api/events`, only with analytics consent (`lib/consent.ts`). Ads on web only with ad consent; anything new that collects data or loads third-party scripts must check `consentAllows(...)`.
 - No raw `fetch` in scenes or other game code.
 - Report caught errors with `reportError()` (`game/services/errorReporting.ts`); never import Sentry in game code.
 - Use `ApiService.startRun()`, `completeRun()`, `getProfile()`, `purchaseUnlock()`, `getLeaderboard()`.

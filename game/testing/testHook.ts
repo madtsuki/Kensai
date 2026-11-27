@@ -2,6 +2,7 @@ import type * as Phaser from "phaser";
 import { RunState } from "../state/RunState";
 import { Enemy } from "../entities/Enemy";
 import { EventBus } from "../EventBus";
+import { Analytics } from "../services/Analytics";
 import { startRun } from "../scenes/startRun";
 import { DungeonScene } from "../scenes/DungeonScene";
 import type { FloorPlan } from "../shared/dungeon/types";
@@ -30,6 +31,8 @@ export interface KensaiTestHook {
   debugState: () => Record<string, unknown> | null;
   /** Throw an uncaught error inside the next game step (error monitoring check). */
   throwSceneError: () => void;
+  /** Record a test analytics event and send the queue now (consent checks still apply). */
+  flushAnalytics: () => void;
 }
 
 declare global {
@@ -62,6 +65,10 @@ export function installTestHook(game: Phaser.Game): void {
     interact: () => dungeonScene(game)?.debugInteract(),
     continueFloor: () => EventBus.emit("floor-continue"),
     debugState: () => dungeonScene(game)?.debugState() ?? null,
+    flushAnalytics: () => {
+      Analytics.track("run_start", { test: true });
+      Analytics.flush();
+    },
     throwSceneError: () => {
       game.events.once("step", () => {
         throw new Error("Deliberate scene error (test hook)");

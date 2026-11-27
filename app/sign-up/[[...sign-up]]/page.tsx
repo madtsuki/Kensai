@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Icons } from "@/components/ui/icons";
 import { OAuthButtons } from "@/components/OAuthButtons";
+import { MINIMUM_AGE } from "@/lib/legal";
 
 export default function SignUpPage() {
   const [isLoading, setIsLoading] = useState(false);
@@ -28,9 +29,15 @@ export default function SignUpPage() {
     const email = String(formData.get("email") ?? "").trim();
     const password = String(formData.get("password") ?? "");
     const name = String(formData.get("name") ?? "").trim();
+    const acceptTerms = formData.get("acceptTerms") === "on";
 
     if (!email || !password || !name) {
       setError("All fields are required");
+      return;
+    }
+
+    if (!acceptTerms) {
+      setError(`Please confirm you are ${MINIMUM_AGE} or older and accept the terms`);
       return;
     }
 
@@ -44,7 +51,7 @@ export default function SignUpPage() {
       const res = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password, name }),
+        body: JSON.stringify({ email, password, name, acceptTerms }),
       });
 
       const data: { error?: string } = await res.json().catch(() => ({}));
@@ -132,6 +139,20 @@ export default function SignUpPage() {
                 At least 8 characters
               </p>
             </div>
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" name="acceptTerms" required className="mt-1" disabled={isLoading} />
+              <span>
+                I am {MINIMUM_AGE} or older and accept the{" "}
+                <Link href="/terms" className="underline">
+                  terms
+                </Link>{" "}
+                and{" "}
+                <Link href="/privacy" className="underline">
+                  privacy policy
+                </Link>
+                .
+              </span>
+            </label>
           </CardContent>
           <CardFooter>
             <div className="grid w-full gap-y-4">

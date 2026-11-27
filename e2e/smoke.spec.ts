@@ -34,3 +34,27 @@ test("credits and privacy pages render", async ({ page }) => {
   await page.goto("/privacy");
   await expect(page.getByRole("heading", { name: "Privacy" })).toBeVisible();
 });
+
+test("declining consent sends no analytics or ad requests", async ({ page }) => {
+  const optionalRequests: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/api/events")) optionalRequests.push(request.url());
+  });
+  await page.goto("/kensai/game");
+  await page.getByRole("button", { name: "Reject all" }).click();
+  await page.waitForFunction(() => window.__TEST__?.ready === true, undefined, { timeout: 60_000 });
+  await page.evaluate(() => {
+    window.__TEST__?.startRun();
+    window.__TEST__?.flushAnalytics();
+  });
+  await page.waitForTimeout(2_000);
+  expect(optionalRequests).toEqual([]);
+  expect(await page.evaluate(() => localStorage.getItem("kensai-consent"))).toContain('"analytics":false');
+});
+
+test("terms page renders and legal links are on the landing page", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "Terms" })).toBeVisible();
+  await page.goto("/terms");
+  await expect(page.getByRole("heading", { name: "Terms of service" })).toBeVisible();
+});

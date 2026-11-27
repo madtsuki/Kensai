@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { LegalLinks } from "@/components/LegalLinks";
 import { useSession } from "next-auth/react";
 import { Button } from "@/components/ui/button";
 import { UserMenu } from "@/components/UserMenu";
@@ -69,8 +70,7 @@ export default function Home() {
 
       <footer className="border-t border-border px-6 py-4 text-center text-sm text-muted-foreground space-x-3">
         <span>Kensai</span>
-        <Link href="/credits" className="underline">Credits</Link>
-        <Link href="/privacy" className="underline">Privacy</Link>
+        <LegalLinks className="inline-flex flex-wrap justify-center gap-x-3" />
       </footer>
     </div>
   );

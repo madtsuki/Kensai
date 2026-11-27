@@ -4,6 +4,7 @@ import { handleRoute, jsonError, readJson } from "@/lib/api";
 import { currentUser } from "@/lib/profiles";
 import { clientIp, rateLimited } from "@/lib/rateLimit";
 import { analyticsBatchSchema } from "@/game/shared/analytics";
+import { maybePruneExpiredData } from "@/lib/retention";
 
 const EVENTS_RATE = { capacity: 30, refillPerSecond: 30 / 60 } as const;
 
@@ -30,6 +31,7 @@ export async function POST(request: Request) {
         }))
       );
     }
+    await maybePruneExpiredData(db);
     return Response.json({ ok: true, accepted: parsed.data.events.length });
   });
 }

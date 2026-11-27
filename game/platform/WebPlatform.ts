@@ -1,5 +1,6 @@
 import { ApiService, type LeaderboardBoard, type RunMode } from "../services/ApiService";
 import type { RunLog } from "../shared/runLog";
+import { consentAllows } from "@/lib/consent";
 import { AD_PLACEMENTS, InterstitialPacer, type AdPlacement, type AdResult, type AnalyticsEvent, type PlatformAdapter } from "./PlatformAdapter";
 
 /**
@@ -24,7 +25,10 @@ export class DemoAdProvider implements AdProvider {
   }
 }
 
-/** Our own site (Next.js + API). Ads only when an AdProvider is configured. */
+/**
+ * Our own site (Next.js + API). Ads only when an AdProvider is configured and
+ * the player has consented to ads (never with Global Privacy Control).
+ */
 export class WebPlatform implements PlatformAdapter {
   readonly id: "web" | "itch" = "web";
   private readonly pacer = new InterstitialPacer();
@@ -32,7 +36,9 @@ export class WebPlatform implements PlatformAdapter {
   constructor(
     private readonly ads: AdProvider | null,
     /** itch.io builds have no server: runs stay local. */
-    private readonly online = true
+    private readonly online = true,
+    /** Checked before every ad call; injectable for tests. */
+    private readonly adsAllowed: () => boolean = () => consentAllows("ads")
   ) {}
 
   async init(): Promise<void> {}
@@ -51,11 +57,11 @@ export class WebPlatform implements PlatformAdapter {
   gameplayStop(): void {}
 
   canShowRewarded(placement: AdPlacement): boolean {
-    return this.ads !== null && AD_PLACEMENTS.includes(placement);
+    return this.ads !== null && AD_PLACEMENTS.includes(placement) && this.adsAllowed();
   }
 
   async showRewardedAd(placement: AdPlacement): Promise<AdResult> {
-    if (this.ads === null) return "unavailable";
+    if (this.ads === null || !this.adsAllowed()) return "unavailable";
     try {
       return await this.ads.rewarded(placement);
     } catch {
@@ -66,7 +72,7 @@ export class WebPlatform implements PlatformAdapter {
   async showInterstitial(): Promise<void> {
     this.pacer.recordRunFinished();
     const now = Date.now();
-    if (this.ads === null || !this.pacer.shouldShow(now)) return;
+    if (this.ads === null || !this.adsAllowed() || !this.pacer.shouldShow(now)) return;
     this.pacer.markShown(now);
     try {
       await this.ads.interstitial();

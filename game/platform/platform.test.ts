@@ -31,11 +31,29 @@ describe("WebPlatform", () => {
 
   it("completes demo rewarded ads", async () => {
     vi.useFakeTimers();
-    const platform = new WebPlatform(new DemoAdProvider(100));
+    const platform = new WebPlatform(new DemoAdProvider(100), true, () => true);
     expect(platform.canShowRewarded("doubleSouls")).toBe(true);
     const result = platform.showRewardedAd("doubleSouls");
     await vi.advanceTimersByTimeAsync(100);
     expect(await result).toBe("completed");
+  });
+
+  it("never calls the ad provider without ad consent", async () => {
+    let calls = 0;
+    const provider = {
+      rewarded: async () => {
+        calls += 1;
+        return "completed" as const;
+      },
+      interstitial: async () => {
+        calls += 1;
+      },
+    };
+    const platform = new WebPlatform(provider, true, () => false);
+    expect(platform.canShowRewarded("revive")).toBe(false);
+    expect(await platform.showRewardedAd("revive")).toBe("unavailable");
+    for (let run = 0; run < 5; run += 1) await platform.showInterstitial();
+    expect(calls).toBe(0);
   });
 
   it("itch builds stay offline", async () => {

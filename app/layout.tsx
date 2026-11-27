@@ -1,4 +1,6 @@
 import { Providers } from "@/components/providers";
+import { ConsentBanner } from "@/components/ConsentBanner";
+import { SiteFooter } from "@/components/LegalLinks";
 import type { Metadata } from "next";
 import "./globals.css";
 
@@ -15,7 +17,11 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body>
-        <Providers>{children}</Providers>
+        <Providers>
+          {children}
+          <SiteFooter />
+          <ConsentBanner />
+        </Providers>
       </body>
     </html>
   );

@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { getProviders, signIn } from "next-auth/react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { MINIMUM_AGE } from "@/lib/legal";
 
 interface OAuthProvider {
   readonly id: string;
@@ -48,7 +50,13 @@ export function OAuthButtons({ callbackUrl }: { readonly callbackUrl: string }) 
           Continue with {provider.name}
         </Button>
       ))}
-      <p className="text-center text-xs text-muted-foreground">or use your email</p>
+      <p className="text-center text-xs text-muted-foreground">
+        By continuing you confirm you are {MINIMUM_AGE} or older and accept the{" "}
+        <Link href="/terms" className="underline">
+          terms
+        </Link>
+        . Or use your email:
+      </p>
     </div>
   );
 }

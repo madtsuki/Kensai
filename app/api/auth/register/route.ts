@@ -8,12 +8,14 @@ import { handleRoute, jsonError, readJson } from "@/lib/api";
 import { emailSchema, firstIssue, passwordSchema } from "@/lib/accountSchemas";
 import { sendVerificationEmail } from "@/lib/accountEmails";
 import { validateDisplayName } from "@/lib/displayName";
+import { MINIMUM_AGE } from "@/lib/legal";
 import { clientIp, RATE_LIMITS, rateLimited } from "@/lib/rateLimit";
 
 const registerSchema = z.object({
   email: emailSchema,
   password: passwordSchema,
   name: z.string().max(64, "Name too long"),
+  acceptTerms: z.literal(true, `Please confirm you are ${MINIMUM_AGE} or older and accept the terms`),
 });
 
 /**
