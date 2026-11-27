@@ -15,12 +15,13 @@ paths:
 - Shared with `app/api/` (Phaser-free only): `game/shared/` (scoring)
 - Content as data: `game/content/` (types, heroes, enemies, talents)
 - Config/constants: `game/config/` (gameplay, ui, audio, rounds, CharacterConfig)
-- Entities: `game/entities/` (Enemy, Monster)
-- Loaders: `game/loaders/` (CharacterLoader, EnemyLoader, assetPath)
+- Combat: `game/combat/` (Damage, Hitbox, MeleeCombo, EnemyBrain are Phaser-free; Feedback, CombatScene)
+- Entities: `game/entities/` (Player, Enemy, Monster, Projectile/ProjectilePool)
+- Loaders: `game/loaders/` (CharacterLoader, EnemyLoader, FxLoader, assetPath)
 - State: `game/state/RunState.ts` (per run), `game/state/MetaState.ts` (persistent)
 - Scenes: `game/scenes/` (BootScene, MenuScene, MainScene, UIScene, GameOverScene, startRun)
 - API calls: `game/services/ApiService.ts`
-- UI components: `game/ui/` (HUD, RoundCompleteOverlay, PauseOverlay)
+- UI components: `game/ui/` (HUD, RoundCompleteOverlay, PauseOverlay, DamageNumbers)
 - Phaser factory extensions: `game/phaserExtensions.ts` (registers `this.add.enemy()`)
 - Event bus (React/UI only): `game/EventBus.ts`
 - Test seam: `game/testing/testHook.ts`

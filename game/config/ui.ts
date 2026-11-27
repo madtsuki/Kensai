@@ -35,3 +35,16 @@ export const HUD_ROUND_Y = 30;
 export const HUD_KILLS_Y = 55;
 export const HUD_TIMER_Y = 80;
 export const HUD_SCORE_FONT_SIZE = "32px";
+
+/** Floating damage numbers (world space). */
+export const DAMAGE_NUMBER_STYLE = {
+  fontFamily: HUD_FONT_FAMILY,
+  fontSize: "12px",
+  color: "#ffffff",
+  critColor: "#ffd23f",
+  playerColor: "#ff4466",
+  stroke: "#000000",
+} as const;
+
+/** Tint used while an enemy telegraphs an attack. */
+export const TELEGRAPH_TINT = 0xff8a3d;

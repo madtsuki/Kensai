@@ -83,7 +83,9 @@ API routes (e.g. /api/health, /api/sessions, /api/scores)
 | `game/config/` | Config/constants |
 | `game/config/ui.ts` | HUD styling (colors, font sizes, positions) |
 | `game/config/gameplay.ts` | PLAYER_SPEED, PROJECTILE_SPEED, ENEMY_SPEED, etc. |
-| `game/entities/` | Enemy, Monster |
+| `game/entities/` | Player (movement, dodge, combo, cooldowns), Enemy, Monster (AI via EnemyBrain), Projectile + ProjectilePool |
+| `game/combat/` | Phaser-free combat logic (`Damage`, `Hitbox`, `MeleeCombo`, `EnemyBrain` state machine) plus `Feedback` (hit-stop, shake, flash) and the `CombatScene` interface |
+| `game/loaders/FxLoader.ts` | Slash FX and enemy projectile sheets |
 | `game/loaders/EnemyLoader.ts` | Enemy asset loading |
 | `game/loaders/CharacterLoader.ts` | Character asset loading |
 | `game/core/` | Phaser-free building blocks: `rng.ts` (seeded streams), `stats.ts` (stat pipeline), `hooks.ts` (gameplay hooks), `time.ts` (cooldowns) |
@@ -93,7 +95,7 @@ API routes (e.g. /api/health, /api/sessions, /api/scores)
 | `game/state/MetaState.ts` | Persistent progression: souls, unlocks, selected hero (localStorage) |
 | `game/state/types.ts` | Run counters, initial talent ranks |
 | `game/services/ApiService.ts` | All API calls go through here |
-| `game/ui/` | HUD, RoundCompleteOverlay, PauseOverlay |
+| `game/ui/` | HUD, RoundCompleteOverlay, PauseOverlay, DamageNumbers |
 | `lib/db/index.ts` | Lazy Drizzle client: `getDb()` throws `DatabaseNotConfiguredError` when `DATABASE_URL` is missing |
 | `lib/db/schema.ts` | Drizzle schema; migrations in `lib/db/migrations/` |
 | `lib/api.ts` | Route helpers: `handleRoute` (503 on missing DB), `jsonError`, `readJson` |

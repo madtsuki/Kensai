@@ -8,7 +8,10 @@ export const KEYBINDING_ACTIONS = [
   "moveDown",
   "moveLeft",
   "moveRight",
-  "shoot",
+  "attack",
+  "secondary",
+  "dodge",
+  "interact",
   "pause",
 ] as const;
 export type KeybindingAction = (typeof KEYBINDING_ACTIONS)[number];
@@ -21,7 +24,10 @@ export const keybindingsSchema = z.object({
   moveDown: keyCodeSchema,
   moveLeft: keyCodeSchema,
   moveRight: keyCodeSchema,
-  shoot: keyCodeSchema,
+  attack: keyCodeSchema,
+  secondary: keyCodeSchema,
+  dodge: keyCodeSchema,
+  interact: keyCodeSchema,
   pause: keyCodeSchema,
 });
 
@@ -33,6 +39,7 @@ export const gameSettingsSchema = z.object({
   keybindings: keybindingsSchema,
   musicVolume: volumeSchema,
   sfxVolume: volumeSchema,
+  screenShake: z.boolean(),
 });
 
 export type GameSettings = z.infer<typeof gameSettingsSchema>;
@@ -44,7 +51,10 @@ const DEFAULT_KEYBINDINGS: Keybindings = {
   moveDown: 83, // S
   moveLeft: 65, // A
   moveRight: 68, // D
-  shoot: 32, // Space
+  attack: 32, // Space (melee); left click also attacks in aim mode
+  secondary: 69, // E (ranged throw); right click also throws in aim mode
+  dodge: 16, // Shift
+  interact: 70, // F
   pause: 27, // Escape
 };
 
@@ -53,6 +63,12 @@ export const DEFAULT_SETTINGS: GameSettings = {
   keybindings: { ...DEFAULT_KEYBINDINGS },
   musicVolume: 0.7,
   sfxVolume: 0.7,
+  screenShake: true,
+};
+
+/** Key names renamed between versions: old name -> new name. */
+const LEGACY_KEYBINDING_NAMES: Readonly<Record<string, KeybindingAction>> = {
+  shoot: "attack",
 };
 
 /**
@@ -73,6 +89,9 @@ export function parseSettingsLenient(value: unknown): GameSettings {
   const rawBindings = record["keybindings"];
   if (typeof rawBindings === "object" && rawBindings !== null) {
     const bindingRecord: Record<string, unknown> = { ...rawBindings };
+    for (const [legacyName, action] of Object.entries(LEGACY_KEYBINDING_NAMES)) {
+      if (bindingRecord[action] === undefined) bindingRecord[action] = bindingRecord[legacyName];
+    }
     for (const action of KEYBINDING_ACTIONS) {
       const parsed = keyCodeSchema.safeParse(bindingRecord[action]);
       if (parsed.success) keybindings[action] = parsed.data;
@@ -84,6 +103,7 @@ export function parseSettingsLenient(value: unknown): GameSettings {
     keybindings,
     musicVolume: musicVolume.success ? musicVolume.data : DEFAULT_SETTINGS.musicVolume,
     sfxVolume: sfxVolume.success ? sfxVolume.data : DEFAULT_SETTINGS.sfxVolume,
+    screenShake: typeof record["screenShake"] === "boolean" ? record["screenShake"] : DEFAULT_SETTINGS.screenShake,
   };
 }
 

@@ -18,13 +18,17 @@ const PhaserGame = dynamic(
 
 function ControlsHint() {
   const [settings] = useState(() => getSettings());
-  const shootKey = keyCodeToLabel(settings.keybindings.shoot);
+  const attackKey = keyCodeToLabel(settings.keybindings.attack);
+  const throwKey = keyCodeToLabel(settings.keybindings.secondary);
+  const dodgeKey = keyCodeToLabel(settings.keybindings.dodge);
 
   if (settings.aimMode === "straight") {
     return (
       <p className="text-sm text-muted-foreground">
         <span className="text-primary">WASD</span> Move & Aim &nbsp;|&nbsp;
-        <span className="text-primary">{shootKey}</span> Shoot
+        <span className="text-primary">{attackKey}</span> Slash &nbsp;|&nbsp;
+        <span className="text-primary">{throwKey}</span> Throw &nbsp;|&nbsp;
+        <span className="text-primary">{dodgeKey}</span> Dodge
       </p>
     );
   }
@@ -33,8 +37,9 @@ function ControlsHint() {
     <p className="text-sm text-muted-foreground">
       <span className="text-primary">WASD</span> Move &nbsp;|&nbsp;
       <span className="text-primary">Mouse</span> Aim &nbsp;|&nbsp;
-      <span className="text-primary">Click</span> or{" "}
-      <span className="text-primary">{shootKey}</span> Shoot
+      <span className="text-primary">Click</span>/<span className="text-primary">{attackKey}</span> Slash &nbsp;|&nbsp;
+      <span className="text-primary">Right click</span>/<span className="text-primary">{throwKey}</span> Throw &nbsp;|&nbsp;
+      <span className="text-primary">{dodgeKey}</span> Dodge
     </p>
   );
 }

@@ -33,12 +33,17 @@ describe("parseSettingsLenient", () => {
     const parsed = parseSettingsLenient({
       aimMode: "straight",
       musicVolume: 5,
-      keybindings: { moveUp: 38, shoot: "space" },
+      keybindings: { moveUp: 38, attack: "space" },
     });
     expect(parsed.aimMode).toBe("straight");
     expect(parsed.musicVolume).toBe(DEFAULT_SETTINGS.musicVolume);
     expect(parsed.keybindings.moveUp).toBe(38);
-    expect(parsed.keybindings.shoot).toBe(DEFAULT_SETTINGS.keybindings.shoot);
+    expect(parsed.keybindings.attack).toBe(DEFAULT_SETTINGS.keybindings.attack);
+  });
+
+  it("migrates the legacy shoot binding to attack", () => {
+    const parsed = parseSettingsLenient({ keybindings: { shoot: 75 } });
+    expect(parsed.keybindings.attack).toBe(75);
   });
 
   it("does not share the defaults object", () => {
@@ -61,7 +66,7 @@ describe("getAllKeyCodes", () => {
   it("deduplicates key codes", () => {
     const settings = {
       ...DEFAULT_SETTINGS,
-      keybindings: { ...DEFAULT_SETTINGS.keybindings, shoot: 87 },
+      keybindings: { ...DEFAULT_SETTINGS.keybindings, attack: 87 },
     };
     expect(getAllKeyCodes(settings).filter((code) => code === 87)).toHaveLength(1);
   });

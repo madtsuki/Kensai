@@ -1,106 +1,140 @@
 import * as Phaser from "phaser";
 import { Enemy } from "./Enemy";
 import { RunState } from "../state/RunState";
+import { EnemyBrain, type BrainIntent } from "../combat/EnemyBrain";
+import { isCombatScene, type CombatScene } from "../combat/CombatScene";
+import { TELEGRAPH_TINT } from "../config/ui";
 import type { EnemyProfile } from "../content/types";
 
-/** Scene that has a player sprite for enemy AI to target */
-export interface SceneWithPlayer extends Phaser.Scene {
-  player: Phaser.Physics.Arcade.Sprite;
-}
-
-export function isSceneWithPlayer(
-  scene: Phaser.Scene
-): scene is SceneWithPlayer {
-  return "player" in scene && scene.player !== undefined;
-}
+type Direction = "up" | "down" | "left" | "right";
 
 /**
- * Monster enemy with chase, patrol, and flee behaviors.
+ * AI-driven enemy. The Phaser-free EnemyBrain picks the state; this class
+ * turns its intent into velocity, animation, and attacks via the CombatScene.
  */
 export class Monster extends Enemy {
-  private patrolTimer = 0;
+  private readonly brain: EnemyBrain;
+  private dashAngle = 0;
+  private telegraphing = false;
 
   constructor(
-    scene: SceneWithPlayer,
+    scene: CombatScene,
     x: number,
     y: number,
     profile: EnemyProfile,
     hp: number
   ) {
     super(scene, x, y, profile, hp);
-    this.patrolTimer = RunState.get().rng.stream("ai").float(0, 1000);
+    const aiRng = RunState.get().rng.stream("ai");
+    this.brain = new EnemyBrain(
+      { archetype: profile.archetype, attack: profile.attack, noticeRange: profile.noticeRange },
+      aiRng.chance(0.5) ? 1 : -1
+    );
+  }
+
+  /** Wake up when hit from outside notice range. */
+  alert(now: number): void {
+    this.brain.alert(now);
+  }
+
+  /** Chase the player from anywhere (arena spawns, summons). */
+  hunt(now: number): void {
+    this.brain.hunt(now);
   }
 
   preUpdate(time: number, delta: number): void {
     super.preUpdate(time, delta);
     if (!this.active) return;
-
     const scene = this.scene;
-    if (!isSceneWithPlayer(scene)) return;
+    if (!isCombatScene(scene)) return;
     const player = scene.player;
-    if (!player || !player.active) return;
+    if (!player.active) return;
 
-    switch (this.profile.behavior) {
-      case "chase": {
-        const angle = Phaser.Math.Angle.Between(
-          this.x,
-          this.y,
-          player.x,
-          player.y
-        );
-        this.setVelocity(
-          Math.cos(angle) * this.speed,
-          Math.sin(angle) * this.speed
-        );
-        break;
+    if (this.isKnockedBack(time)) return;
+
+    const distance = Phaser.Math.Distance.Between(this.x, this.y, player.x, player.y);
+    const angleToPlayer = Phaser.Math.Angle.Between(this.x, this.y, player.x, player.y);
+    const summon = this.profile.attack.summon;
+    const output = this.brain.update({
+      now: time,
+      distanceToPlayer: distance,
+      canSummon: summon === undefined || scene.countSummons(this) < summon.maxAlive,
+    });
+
+    if (output.attackStarted) this.startAttack(scene, angleToPlayer);
+    this.applyIntent(output.intent, angleToPlayer);
+    this.setTelegraph(output.intent.kind === "telegraph");
+  }
+
+  private startAttack(scene: CombatScene, angleToPlayer: number): void {
+    const { attack } = this.profile;
+    if (attack.projectile !== undefined) {
+      const { count, spread } = attack.projectile;
+      for (let index = 0; index < count; index += 1) {
+        const offset = count === 1 ? 0 : -spread / 2 + (spread * index) / (count - 1);
+        scene.fireEnemyProjectile(this, angleToPlayer + offset, attack.projectile);
       }
-      case "patrol": {
-        this.patrolTimer += delta;
-        const period = 1500;
-        const phase = (this.patrolTimer % period) / period;
-        const direction = phase < 0.5 ? 1 : -1;
-        this.setVelocity(this.speed * 0.5 * direction, 0);
-        break;
-      }
-      case "flee": {
-        const hpRatio = this.currentHp / Math.max(1, this.maxHp);
-        if (hpRatio < 0.4) {
-          const angle = Phaser.Math.Angle.Between(
-            player.x,
-            player.y,
-            this.x,
-            this.y
-          );
-          this.setVelocity(
-            Math.cos(angle) * this.speed * 1.2,
-            Math.sin(angle) * this.speed * 1.2
-          );
-        } else {
-          const angle = Phaser.Math.Angle.Between(
-            this.x,
-            this.y,
-            player.x,
-            player.y
-          );
-          this.setVelocity(
-            Math.cos(angle) * this.speed,
-            Math.sin(angle) * this.speed
-          );
-        }
-        break;
-      }
+    }
+    if (attack.summon !== undefined) {
+      scene.summonEnemies(this, attack.summon.enemyId, attack.summon.count);
+    }
+    this.dashAngle = angleToPlayer;
+  }
+
+  private applyIntent(intent: BrainIntent, angleToPlayer: number): void {
+    switch (intent.kind) {
+      case "stop":
+      case "telegraph":
+      case "shoot":
+      case "summon":
+        this.setVelocity(0, 0);
+        return;
+      case "melee":
+        // Short lunge toward the player.
+        this.moveAt(angleToPlayer, this.speed * 1.8);
+        return;
+      case "moveToward":
+        this.moveAt(angleToPlayer, this.speed);
+        return;
+      case "moveAway":
+        this.moveAt(angleToPlayer + Math.PI, this.speed);
+        return;
+      case "strafe":
+        this.moveAt(angleToPlayer + (Math.PI / 2) * intent.direction, this.speed * 0.7);
+        return;
+      case "dash":
+        this.moveAt(this.dashAngle, this.profile.attack.dashSpeed ?? this.speed * 3);
+        return;
       default: {
-        const angle = Phaser.Math.Angle.Between(
-          this.x,
-          this.y,
-          player.x,
-          player.y
-        );
-        this.setVelocity(
-          Math.cos(angle) * this.speed,
-          Math.sin(angle) * this.speed
-        );
+        const exhaustiveCheck: never = intent;
+        throw new Error(`Unhandled intent: ${JSON.stringify(exhaustiveCheck)}`);
       }
+    }
+  }
+
+  private moveAt(angle: number, speed: number): void {
+    const velocityX = Math.cos(angle) * speed;
+    const velocityY = Math.sin(angle) * speed;
+    this.setVelocity(velocityX, velocityY);
+    this.playWalk(velocityX, velocityY);
+  }
+
+  private playWalk(velocityX: number, velocityY: number): void {
+    const direction: Direction =
+      Math.abs(velocityY) >= Math.abs(velocityX) ? (velocityY < 0 ? "up" : "down") : velocityX < 0 ? "left" : "right";
+    const key = `${this.profile.textureKey}-walk-${direction}`;
+    if (this.scene.anims.exists(key) && this.anims.currentAnim?.key !== key) {
+      this.anims.play(key, true);
+    }
+  }
+
+  private setTelegraph(active: boolean): void {
+    if (active === this.telegraphing) return;
+    this.telegraphing = active;
+    if (active) {
+      this.setTint(TELEGRAPH_TINT);
+    } else {
+      this.clearTint();
     }
   }
 }

@@ -2,7 +2,7 @@ import { getDb } from "@/lib/db";
 import { userSettings } from "@/lib/db/schema";
 import { auth } from "@/auth";
 import { eq } from "drizzle-orm";
-import { DEFAULT_SETTINGS, gameSettingsSchema } from "@/lib/settings";
+import { DEFAULT_SETTINGS, gameSettingsSchema, parseSettingsLenient } from "@/lib/settings";
 import { handleRoute, jsonError, readJson } from "@/lib/api";
 
 export async function GET() {
@@ -17,8 +17,8 @@ export async function GET() {
       .where(eq(userSettings.userId, userId))
       .limit(1);
 
-    const stored = gameSettingsSchema.safeParse(row?.settings);
-    return Response.json({ settings: stored.success ? stored.data : DEFAULT_SETTINGS });
+    const settings = row === undefined ? DEFAULT_SETTINGS : parseSettingsLenient(row.settings);
+    return Response.json({ settings });
   });
 }
 

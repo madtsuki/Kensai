@@ -6,7 +6,8 @@ import {
   HERO_PROFILES,
   DEFAULT_HERO_PROFILE,
 } from "../content/heroes";
-import { preloadEnemy } from "../loaders/EnemyLoader";
+import { createEnemyAnimations, preloadEnemy } from "../loaders/EnemyLoader";
+import { createFxAnimations, preloadFx } from "../loaders/FxLoader";
 import { ALL_ENEMY_PROFILES } from "../content/enemies";
 import { preloadAudio, AudioManager } from "../services/AudioManager";
 
@@ -41,6 +42,8 @@ export class BootScene extends Phaser.Scene {
       preloadEnemy(this, profile);
     }
 
+    preloadFx(this);
+
     // Tilemap: test map (Phaser requires fixed-size maps, not infinite)
     this.load.tilemapTiledJSON("map", "/assets/maps/test.json");
     this.load.image("TilesetField", "/assets/tilesets/TilesetField.png");
@@ -54,6 +57,10 @@ export class BootScene extends Phaser.Scene {
       getHeroProfile(PLAYER_CHARACTER_ID) ?? DEFAULT_HERO_PROFILE;
     const characterLoader = new CharacterLoader(this, heroProfile);
     characterLoader.createAnimations("player");
+    for (const profile of Object.values(ALL_ENEMY_PROFILES)) {
+      createEnemyAnimations(this, profile);
+    }
+    createFxAnimations(this);
 
     this.registry.set("audioManager", new AudioManager(this));
 

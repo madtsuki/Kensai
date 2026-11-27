@@ -1,14 +1,20 @@
 import * as Phaser from "phaser";
 import type { EnemyProfile } from "../content/types";
 
+let nextEnemyId = 0;
+
 /**
  * Base enemy entity. Uses typed class properties for runtime state (not setData/getData).
  */
 export class Enemy extends Phaser.Physics.Arcade.Sprite {
   readonly profile: EnemyProfile;
+  readonly enemyId: string;
   currentHp: number;
   readonly maxHp: number;
   readonly speed: number;
+  /** Set when this enemy was spawned by a summoner. */
+  summonerId: string | null = null;
+  protected knockbackUntil = 0;
 
   constructor(
     scene: Phaser.Scene,
@@ -19,6 +25,8 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
   ) {
     const frameConfig = profile.frameConfig ?? { width: 16, height: 16 };
     super(scene, x, y, profile.textureKey, 0);
+    nextEnemyId += 1;
+    this.enemyId = `${profile.id}-${nextEnemyId}`;
     this.profile = profile;
     this.currentHp = hp;
     this.maxHp = hp;
@@ -26,10 +34,23 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     scene.add.existing(this);
     scene.physics.add.existing(this);
     this.setDisplaySize(frameConfig.width * 2, frameConfig.height * 2);
+    this.setDepth(8);
   }
 
   takeDamage(amount: number): void {
     this.currentHp = Math.max(0, this.currentHp - amount);
+  }
+
+  /** Push the enemy; resistance reduces the push and shortens it. */
+  applyKnockback(velocityX: number, velocityY: number, now: number, durationMs: number): void {
+    const factor = 1 - this.profile.knockbackResistance;
+    if (factor <= 0) return;
+    this.setVelocity(velocityX * factor, velocityY * factor);
+    this.knockbackUntil = now + durationMs * factor;
+  }
+
+  isKnockedBack(now: number): boolean {
+    return now < this.knockbackUntil;
   }
 
   isDead(): boolean {

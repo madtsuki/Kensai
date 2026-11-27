@@ -236,6 +236,13 @@ export const AUDIO_BINDINGS = {
   },
   sfx: {
     shoot: SOUND_CATALOG.whooshSlash.whoosh,
+    slash: SOUND_CATALOG.whooshSlash.slash,
+    slashHeavy: SOUND_CATALOG.whooshSlash.sword2,
+    dodge: SOUND_CATALOG.whooshSlash.whoosh2,
+    critHit: SOUND_CATALOG.hitImpact.impact3,
+    playerHurt: SOUND_CATALOG.hitImpact.impact,
+    enemyShoot: SOUND_CATALOG.whooshSlash.launch,
+    telegraph: SOUND_CATALOG.alert.alert2,
     hit: SOUND_CATALOG.hitImpact.hit1,
     enemyDeath: SOUND_CATALOG.elemental.explosion,
     roundComplete: JINGLE_CATALOG.success1,

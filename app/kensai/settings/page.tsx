@@ -18,25 +18,20 @@ import {
   loadSettingsFromApi,
   keyCodeToLabel,
   DEFAULT_SETTINGS,
+  KEYBINDING_ACTIONS,
   type GameSettings,
   type KeybindingAction,
 } from "@/lib/settings";
-
-const KEYBINDING_ACTIONS: KeybindingAction[] = [
-  "moveUp",
-  "moveDown",
-  "moveLeft",
-  "moveRight",
-  "shoot",
-  "pause",
-];
 
 const KEYBINDING_LABELS: Record<KeybindingAction, string> = {
   moveUp: "Move Up",
   moveDown: "Move Down",
   moveLeft: "Move Left",
   moveRight: "Move Right",
-  shoot: "Shoot",
+  attack: "Attack (melee)",
+  secondary: "Throw (ranged)",
+  dodge: "Dodge",
+  interact: "Interact",
   pause: "Pause",
 };
 
@@ -94,7 +89,7 @@ export default function SettingsPage() {
         <CardHeader>
           <CardTitle>Game Mode</CardTitle>
           <CardDescription>
-            Choose how aiming works when shooting
+            Choose how aiming works for slashes and throws
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -114,7 +109,7 @@ export default function SettingsPage() {
           </div>
           <p className="text-sm text-muted-foreground">
             {settings.aimMode === "aim"
-              ? "Aim with the mouse cursor. Click or press shoot to fire toward the cursor."
+              ? "Aim with the mouse cursor. Left click slashes and right click throws toward the cursor."
               : "Shoot straight in the direction you are moving. Keyboard only."}
           </p>
         </CardContent>
@@ -165,6 +160,19 @@ export default function SettingsPage() {
                 })
               }
             />
+          </div>
+          <Separator />
+          <div className="flex items-center justify-between gap-4">
+            <Label htmlFor="screen-shake">Screen shake</Label>
+            <Button
+              id="screen-shake"
+              variant={settings.screenShake ? "default" : "outline"}
+              size="sm"
+              aria-pressed={settings.screenShake}
+              onClick={() => persist({ ...settings, screenShake: !settings.screenShake })}
+            >
+              {settings.screenShake ? "On" : "Off"}
+            </Button>
           </div>
         </CardContent>
       </Card>

@@ -43,28 +43,43 @@ export class AudioManager {
     if (this.currentMusicKey === fullKey) return;
     this.stopMusic();
     this.currentMusicKey = fullKey;
-    const music = this.scene.sound.add(fullKey, {
-      volume: this.musicVolume,
-      loop: true,
+    this.safely(() => {
+      const music = this.scene.sound.add(fullKey, {
+        volume: this.musicVolume,
+        loop: true,
+      });
+      music.play();
     });
-    music.play();
+  }
+
+  /** Audio must never break gameplay (e.g. a closed AudioContext after a hot reload). */
+  private safely(play: () => void): void {
+    try {
+      play();
+    } catch (error) {
+      console.warn("Audio playback failed", error);
+    }
   }
 
   stopMusic(): void {
-    if (this.currentMusicKey) {
-      this.scene.sound.stopByKey(this.currentMusicKey);
+    const key = this.currentMusicKey;
+    if (key) {
+      this.safely(() => this.scene.sound.stopByKey(key));
       this.currentMusicKey = null;
     }
   }
 
   playSfx(key: SfxKey): void {
     this.applySettings();
+    if (this.sfxVolume <= 0) return;
     const fullKey = `sfx-${key}`;
-    this.scene.sound.get(fullKey)?.stop();
-    const sfx = this.scene.sound.add(fullKey, {
-      volume: this.sfxVolume,
+    this.safely(() => {
+      this.scene.sound.get(fullKey)?.stop();
+      const sfx = this.scene.sound.add(fullKey, {
+        volume: this.sfxVolume,
+      });
+      sfx.play();
     });
-    sfx.play();
   }
 
   stopAll(): void {
