@@ -112,7 +112,8 @@ export class Monster extends Enemy {
     }
   }
 
-  private moveAt(angle: number, speed: number): void {
+  private moveAt(angle: number, baseSpeed: number): void {
+    const speed = baseSpeed * this.statuses.speedMultiplier();
     const velocityX = Math.cos(angle) * speed;
     const velocityY = Math.sin(angle) * speed;
     this.setVelocity(velocityX, velocityY);

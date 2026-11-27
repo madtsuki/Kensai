@@ -6,6 +6,12 @@ export interface EventMap {
   "game-over": [score: number, rank: number | null];
   "floor-complete": [];
   "floor-continue": [];
+  "augments-changed": [];
+  /** Offer a draft of augment ids (from DungeonScene to UIScene). */
+  "draft-offered": [augmentIds: readonly string[], title: string];
+  "draft-picked": [augmentId: string | null];
+  "talents-opened": [];
+  "talents-closed": [];
   "pause-requested": [];
   "pause-resume": [];
   "pause-quit": [];

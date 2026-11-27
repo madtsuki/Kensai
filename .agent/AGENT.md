@@ -97,7 +97,12 @@ API routes (e.g. /api/health, /api/sessions, /api/scores)
 | `game/state/MetaState.ts` | Persistent progression: souls, unlocks, selected hero (localStorage) |
 | `game/state/types.ts` | Run counters, initial talent ranks |
 | `game/services/ApiService.ts` | All API calls go through here |
-| `game/ui/` | HUD, Minimap, FloorCompleteOverlay, PauseOverlay, DamageNumbers |
+| `game/ui/` | HUD (HP, level/XP, shield, gold), Minimap, TalentTreeOverlay (also the floor-complete screen), DraftOverlay, PauseOverlay, DamageNumbers, OverlayKit |
+| `game/builds/` | Augment drafting (`draft.ts`), `AugmentRuntime` (subscribes augment hooks), `AugmentEffects` interface the scene implements |
+| `game/content/augments.ts` | ~27 augments: rarity, tags, stacks, stat bonuses and/or hook behaviors; shop prices |
+| `game/content/talents.ts` | Per-hero talent trees (3 tiers, prerequisites) and the XP curve |
+| `game/combat/StatusEffects.ts` | Burn, poison, bleed, slow (Phaser-free) |
+| `game/entities/Pickup.ts` | Gold, XP gems, hearts, potions with magnet pull |
 | `game/shared/dungeon/` | Phaser-free floor generator (`generateFloor`), room templates, encounter budgets, `FloorPlan` types |
 | `game/dungeon/` | Runtime: `FloorBuilder` paints a FloorPlan into one tilemap (walls, doors, obstacles); `tiles.ts` theme tile ids |
 | `game/config/scaling.ts` | Enemy HP per floor and rank, room/floor clear points |

@@ -9,6 +9,9 @@ import {
 import { createEnemyAnimations, preloadEnemy } from "../loaders/EnemyLoader";
 import { createFxAnimations, preloadFx } from "../loaders/FxLoader";
 import { createDungeonAnimations, preloadDungeon } from "../loaders/DungeonLoader";
+import { PICKUP_TEXTURES } from "../entities/Pickup";
+import { AUGMENT_ICON_IDS, AUGMENT_ICONS, augmentIconKey } from "../content/augments";
+import { assetPath } from "../loaders/assetPath";
 import { ALL_ENEMY_PROFILES } from "../content/enemies";
 import { preloadAudio, AudioManager } from "../services/AudioManager";
 
@@ -46,6 +49,12 @@ export class BootScene extends Phaser.Scene {
     preloadFx(this);
 
     preloadDungeon(this);
+    for (const texture of Object.values(PICKUP_TEXTURES)) {
+      this.load.image(texture.key, assetPath(texture.path));
+    }
+    for (const icon of AUGMENT_ICON_IDS) {
+      this.load.image(augmentIconKey(icon), assetPath(AUGMENT_ICONS[icon]));
+    }
 
     // Audio
     preloadAudio(this);

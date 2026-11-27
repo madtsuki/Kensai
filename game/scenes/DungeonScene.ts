@@ -35,9 +35,15 @@ import { getRoomTemplate } from "../shared/dungeon/templates";
 import type { RoomPlan } from "../shared/dungeon/types";
 import { DUNGEON_TEXTURES, PORTAL_ANIMATION } from "../loaders/DungeonLoader";
 import { getSettings, type GameSettings } from "@/lib/settings";
+import { Pickup, XP_BASE_MAGNET, type PickupKind } from "../entities/Pickup";
+import { AugmentRuntime } from "../builds/AugmentRuntime";
+import type { AugmentEffects } from "../builds/effects";
+import { rollDraft, ROOM_CLEAR_DRAFT_CHANCE, SOURCE_MIN_RARITY, type DraftSource } from "../builds/draft";
+import { augmentIconKey, augmentPrice, rerollPrice, RARITY_COLORS } from "../content/augments";
+import type { StatusKind } from "../combat/StatusEffects";
 import { getAudioManager } from "../services/AudioManager";
 
-type HitSource = "melee" | "ranged";
+type HitSource = "melee" | "ranged" | "effect";
 
 interface InputKeys {
   readonly up: Phaser.Input.Keyboard.Key;
@@ -48,6 +54,7 @@ interface InputKeys {
   readonly secondary: Phaser.Input.Keyboard.Key;
   readonly dodge: Phaser.Input.Keyboard.Key;
   readonly interact: Phaser.Input.Keyboard.Key;
+  readonly talents: Phaser.Input.Keyboard.Key;
   readonly pause: Phaser.Input.Keyboard.Key;
 }
 
@@ -59,6 +66,16 @@ interface Encounter {
 }
 
 const SHOP_HEAL_PRICE = 20;
+const HEART_DROP_CHANCE = 0.05;
+const STATUS_KINDS_BY_PRIORITY: readonly StatusKind[] = ["burn", "poison", "bleed", "slow"];
+const STATUS_TINTS: Readonly<Record<StatusKind, number>> = {
+  burn: 0xff7a3d,
+  poison: 0x7dff6b,
+  bleed: 0xff3d5a,
+  slow: 0x8ad4ff,
+};
+
+type Positioned = Phaser.GameObjects.GameObject & { readonly x: number; readonly y: number };
 const SHOP_HEALS_PER_ROOM = 2;
 const WAVE_GAP_MS = 700;
 
@@ -89,7 +106,12 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
   private feedback!: Feedback;
   private damageNumbers!: DamageNumbers;
   private encounter: Encounter | null = null;
-  private interactables: Array<{ readonly sprite: Phaser.GameObjects.Sprite; readonly onInteract: () => void }> = [];
+  private interactables: Array<{ readonly sprite: Positioned; readonly onInteract: () => void }> = [];
+  private pickups: Pickup[] = [];
+  private augmentRuntime: AugmentRuntime | null = null;
+  /** A modal (draft, talents) is open: the world is frozen. */
+  private modalOpen = false;
+  private pendingDrafts: Array<{ readonly ids: readonly string[]; readonly title: string }> = [];
   private pointerAttackQueued = false;
   private pointerSecondaryQueued = false;
   private gameOverTriggered = false;
@@ -111,6 +133,11 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
   private cleanup(): void {
     this.scene.stop("UIScene");
     EventBus.removeListener("floor-continue", this.onFloorContinue);
+    EventBus.removeListener("augments-changed", this.onAugmentsChanged);
+    EventBus.removeListener("draft-picked", this.onDraftPicked);
+    EventBus.removeListener("talents-closed", this.onModalClosed);
+    this.augmentRuntime?.dispose();
+    this.augmentRuntime = null;
     EventBus.removeListener("pause-resume", this.onPauseResume);
     EventBus.removeListener("pause-quit", this.onPauseQuit);
     this.feedback.destroy();
@@ -126,6 +153,9 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     this.paused = false;
     this.encounter = null;
     this.interactables = [];
+    this.pickups = [];
+    this.modalOpen = false;
+    this.pendingDrafts = [];
     this.pointerAttackQueued = false;
     this.pointerSecondaryQueued = false;
 
@@ -179,6 +209,11 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
 
     this.scene.launch("UIScene");
     EventBus.on("floor-continue", this.onFloorContinue);
+    EventBus.on("augments-changed", this.onAugmentsChanged);
+    EventBus.on("draft-picked", this.onDraftPicked);
+    EventBus.on("talents-closed", this.onModalClosed);
+    this.augmentRuntime = new AugmentRuntime(runState.hooks, this.createAugmentEffects());
+    this.augmentRuntime.sync(runState.getAugments());
     EventBus.on("pause-resume", this.onPauseResume);
     EventBus.on("pause-quit", this.onPauseQuit);
 
@@ -201,6 +236,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
       secondary: keyboard.addKey(bindings.secondary),
       dodge: keyboard.addKey(bindings.dodge),
       interact: keyboard.addKey(bindings.interact),
+      talents: keyboard.addKey(bindings.talents),
       pause: keyboard.addKey(bindings.pause),
     };
 
@@ -351,12 +387,15 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     getAudioManager(this)?.playSfx("roundComplete");
 
     const lootRng = runState.rng.stream("loot");
+    const center = this.floor.roomCenter(room);
     if (room.type === "elite") {
-      runState.addTalentPoint();
-      runState.addGold(lootRng.int(8, 15));
+      this.dropPickups(center.x, center.y, "gold", lootRng.int(8, 15));
+      this.offerDraft("elite", "Elite defeated");
     } else if (room.type === "combat") {
-      runState.addGold(lootRng.int(2, 6));
+      this.dropPickups(center.x, center.y, "gold", lootRng.int(2, 6));
+      if (lootRng.chance(ROOM_CLEAR_DRAFT_CHANCE)) this.offerDraft("roomClear", "Room cleared");
     } else if (room.type === "boss") {
+      this.offerDraft("boss", "Boss defeated");
       this.onBossCleared(room);
     }
   }
@@ -380,30 +419,86 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
         runState.heal(1);
         runState.hooks.emit("onPickup", { kind: "gold", amount: gold });
         this.damageNumbers.show(chest.x, chest.y - 12, gold, "crit");
-        getAudioManager(this)?.playSfx("roundComplete");
+        this.offerDraft("treasure", "Treasure");
       });
     } else if (room.type === "shop") {
-      let healsLeft = SHOP_HEALS_PER_ROOM;
-      const heart = this.add.sprite(center.x, center.y, DUNGEON_TEXTURES.heart).setScale(2).setDepth(5);
-      const label = this.add
-        .text(center.x, center.y + 22, `Heal ${SHOP_HEAL_PRICE}g`, { fontFamily: "monospace", fontSize: "10px", color: "#ffd23f" })
-        .setOrigin(0.5, 0)
-        .setDepth(5);
-      this.addInteractable(heart, () => {
-        if (healsLeft <= 0 || runState.getHealth() >= runState.getMaxHealth()) return;
-        if (!runState.spendGold(SHOP_HEAL_PRICE)) return;
-        healsLeft -= 1;
-        runState.heal(1);
-        getAudioManager(this)?.playSfx("menuAccept");
-        if (healsLeft === 0) {
-          heart.setAlpha(0.3);
-          label.setText("Sold out");
-        }
-      });
+      this.openShop(room);
     }
   }
 
-  private addInteractable(sprite: Phaser.GameObjects.Sprite, onInteract: () => void): void {
+  /** Shop: three augments for gold, a heal, and a paid reroll of the augments. */
+  private openShop(room: RoomPlan): void {
+    const runState = RunState.get();
+    const center = this.floor.roomCenter(room);
+    const slots = [-1, 0, 1].map((offset) => ({ x: center.x + offset * 90, y: center.y - 50 }));
+    let wares: Phaser.GameObjects.GameObject[] = [];
+
+    const stock = () => {
+      for (const ware of wares) ware.destroy();
+      wares = [];
+      this.interactables = this.interactables.filter((interactable) => interactable.sprite.active);
+      const offers = rollDraft(runState.rng.stream("draft"), runState.getAugments(), { count: 3 });
+      offers.forEach((augment, index) => {
+        const slot = slots[index];
+        if (slot === undefined) return;
+        const price = augmentPrice(augment.rarity, runState.getFloor());
+        const icon = this.add.image(slot.x, slot.y, augmentIconKey(augment.icon)).setScale(2).setDepth(5);
+        const label = this.add
+          .text(slot.x, slot.y + 18, `${augment.name}\n${price}g [interact]`, {
+            fontFamily: "monospace",
+            fontSize: "9px",
+            align: "center",
+            color: `#${RARITY_COLORS[augment.rarity].toString(16).padStart(6, "0")}`,
+          })
+          .setOrigin(0.5, 0)
+          .setDepth(5);
+        wares.push(icon, label);
+        let sold = false;
+        this.addInteractable(icon, () => {
+          if (sold || !runState.spendGold(price)) return;
+          sold = true;
+          runState.addAugment(augment.id);
+          getAudioManager(this)?.playSfx("menuAccept");
+          icon.setAlpha(0.25);
+          label.setText(`${augment.name}\nSold`);
+        });
+      });
+    };
+    stock();
+
+    let healsLeft = SHOP_HEALS_PER_ROOM;
+    const heart = this.add.sprite(center.x - 60, center.y + 60, DUNGEON_TEXTURES.heart).setScale(2).setDepth(5);
+    const healLabel = this.add
+      .text(heart.x, heart.y + 18, `Heal ${SHOP_HEAL_PRICE}g`, { fontFamily: "monospace", fontSize: "9px", color: "#ff4466" })
+      .setOrigin(0.5, 0)
+      .setDepth(5);
+    this.addInteractable(heart, () => {
+      if (healsLeft <= 0 || runState.getHealth() >= runState.getMaxHealth()) return;
+      if (!runState.spendGold(SHOP_HEAL_PRICE)) return;
+      healsLeft -= 1;
+      runState.heal(1);
+      getAudioManager(this)?.playSfx("menuAccept");
+      if (healsLeft === 0) {
+        heart.setAlpha(0.3);
+        healLabel.setText("Sold out");
+      }
+    });
+
+    const reroll = this.add.sprite(center.x + 60, center.y + 60, augmentIconKey("scroll")).setScale(2).setDepth(5);
+    const rerollLabel = this.add
+      .text(reroll.x, reroll.y + 18, `Reroll ${rerollPrice(runState.getShopRerolls())}g`, { fontFamily: "monospace", fontSize: "9px", color: "#4aa3ff" })
+      .setOrigin(0.5, 0)
+      .setDepth(5);
+    this.addInteractable(reroll, () => {
+      if (!runState.spendGold(rerollPrice(runState.getShopRerolls()))) return;
+      runState.recordShopReroll();
+      rerollLabel.setText(`Reroll ${rerollPrice(runState.getShopRerolls())}g`);
+      getAudioManager(this)?.playSfx("menuAccept");
+      stock();
+    });
+  }
+
+  private addInteractable(sprite: Positioned, onInteract: () => void): void {
     this.interactables.push({ sprite, onInteract });
   }
 
@@ -413,7 +508,8 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     for (const interactable of this.interactables) {
       const distance = Phaser.Math.Distance.Between(this.player.x, this.player.y, interactable.sprite.x, interactable.sprite.y);
       if (distance > 36) continue;
-      const isChest = interactable.sprite.texture.key === DUNGEON_TEXTURES.chest;
+      const isChest =
+        interactable.sprite instanceof Phaser.GameObjects.Sprite && interactable.sprite.texture.key === DUNGEON_TEXTURES.chest;
       if (pressed || isChest) interactable.onInteract();
     }
   }
@@ -540,21 +636,24 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     origin: { readonly x: number; readonly y: number }
   ): void {
     const runState = RunState.get();
-    const roll = rollDamage(baseDamage, runState.getStats(), runState.rng.stream("combat"));
+    // Effects (DoTs, explosions) never crit, so they cannot chain into crit-triggered augments.
+    const critStats = source === "effect" ? { critChance: 0, critMultiplier: 1 } : runState.getStats();
+    const roll = rollDamage(baseDamage, critStats, runState.rng.stream("combat"));
     const now = this.time.now;
 
     enemy.takeDamage(roll.amount);
-    const push = knockbackVelocity(origin, enemy, knockback);
-    enemy.applyKnockback(push.x, push.y, now, COMBAT_TUNING.enemyKnockbackMs);
     if (enemy instanceof Monster) enemy.alert(now);
-
-    this.feedback.flash(enemy);
     this.damageNumbers.show(enemy.x, enemy.y - enemy.displayHeight / 2, roll.amount, roll.isCrit ? "crit" : "normal");
-    this.feedback.hitStop(roll.isCrit ? COMBAT_TUNING.critHitStopMs : COMBAT_TUNING.hitStopMs);
-    if (roll.isCrit) {
-      this.feedback.shake(COMBAT_TUNING.shakeOnCrit.durationMs, COMBAT_TUNING.shakeOnCrit.intensity);
+    if (source !== "effect") {
+      const push = knockbackVelocity(origin, enemy, knockback);
+      enemy.applyKnockback(push.x, push.y, now, COMBAT_TUNING.enemyKnockbackMs);
+      this.feedback.flash(enemy);
+      this.feedback.hitStop(roll.isCrit ? COMBAT_TUNING.critHitStopMs : COMBAT_TUNING.hitStopMs);
+      if (roll.isCrit) {
+        this.feedback.shake(COMBAT_TUNING.shakeOnCrit.durationMs, COMBAT_TUNING.shakeOnCrit.intensity);
+      }
+      getAudioManager(this)?.playSfx(roll.isCrit ? "critHit" : "hit");
     }
-    getAudioManager(this)?.playSfx(roll.isCrit ? "critHit" : "hit");
 
     runState.incrementCounter("damageDealt", roll.amount);
     runState.hooks.emit("onHit", {
@@ -585,7 +684,10 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     });
 
     const lootRng = runState.rng.stream("loot");
-    runState.addGold(lootRng.int(enemy.profile.goldDrop.min, enemy.profile.goldDrop.max));
+    this.dropPickups(enemy.x, enemy.y, "gold", lootRng.int(enemy.profile.goldDrop.min, enemy.profile.goldDrop.max));
+    const xp = enemy.profile.xp * (enemy.rank === "boss" ? 8 : enemy.rank === "elite" ? 2 : 1);
+    this.dropPickups(enemy.x, enemy.y, "xp", xp);
+    if (lootRng.chance(HEART_DROP_CHANCE)) this.dropPickups(enemy.x, enemy.y, "heart", 1);
     runState.addScore(enemy.getPoints() * (enemy.rank === "boss" ? 10 : enemy.rank === "elite" ? 2 : 1));
     runState.incrementCounter("kills", 1);
     runState.incrementFloorKill();
@@ -690,6 +792,184 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     return alive;
   }
 
+  // ---- Builds: drafts, pickups, statuses, augment effects -------------------
+
+  private openModal(): void {
+    this.modalOpen = true;
+    this.player.setVelocity(0, 0);
+    this.physics.pause();
+  }
+
+  private onModalClosed = (): void => {
+    this.modalOpen = false;
+    this.physics.resume();
+    this.showNextDraft();
+  };
+
+  /** Queue a draft; several sources can fire at once (e.g. boss clear and treasure). */
+  private offerDraft(source: DraftSource, title: string): void {
+    const runState = RunState.get();
+    const offers = rollDraft(runState.rng.stream("draft"), runState.getAugments(), {
+      count: 3,
+      minRarity: SOURCE_MIN_RARITY[source],
+    });
+    if (offers.length === 0) return;
+    this.pendingDrafts.push({ ids: offers.map((augment) => augment.id), title });
+    if (!this.modalOpen) this.showNextDraft();
+  }
+
+  private showNextDraft(): void {
+    const next = this.pendingDrafts.shift();
+    if (next === undefined || this.gameOverTriggered) return;
+    this.openModal();
+    EventBus.emit("draft-offered", next.ids, next.title);
+  }
+
+  private onDraftPicked = (augmentId: string | null): void => {
+    if (augmentId !== null) RunState.get().addAugment(augmentId);
+    this.onModalClosed();
+  };
+
+  private onAugmentsChanged = (): void => {
+    this.augmentRuntime?.sync(RunState.get().getAugments());
+  };
+
+  /** Split an amount into a few pickups scattered around a point. */
+  private dropPickups(x: number, y: number, kind: PickupKind, amount: number): void {
+    if (amount <= 0) return;
+    const pieces = kind === "heart" || kind === "potion" ? 1 : Math.min(5, amount);
+    const spawnRng = RunState.get().rng.stream("loot");
+    let remaining = amount;
+    for (let index = 0; index < pieces; index += 1) {
+      const value = index === pieces - 1 ? remaining : Math.floor(amount / pieces);
+      remaining -= value;
+      const angle = spawnRng.float(0, Math.PI * 2);
+      const distance = spawnRng.float(4, 18);
+      this.pickups.push(new Pickup(this, x + Math.cos(angle) * distance, y + Math.sin(angle) * distance, kind, value));
+    }
+  }
+
+  private updatePickups(deltaMs: number): void {
+    const radius = RunState.get().getStat("pickupRadius");
+    this.pickups = this.pickups.filter((pickup) => {
+      const pull = pickup.kind === "xp" ? Math.max(radius, XP_BASE_MAGNET) : radius;
+      if (!pickup.pullToward(this.player.x, this.player.y, pull, deltaMs)) return true;
+      this.collectPickup(pickup);
+      pickup.destroy();
+      return false;
+    });
+  }
+
+  private collectPickup(pickup: Pickup): void {
+    const runState = RunState.get();
+    switch (pickup.kind) {
+      case "gold":
+        runState.addGold(pickup.amount);
+        getAudioManager(this)?.playSfx("coin");
+        break;
+      case "xp": {
+        const levels = runState.addXp(pickup.amount);
+        if (levels > 0) this.announceLevelUp();
+        break;
+      }
+      case "heart":
+        runState.heal(pickup.amount);
+        break;
+      case "potion":
+        runState.heal(pickup.amount * 2);
+        break;
+      default: {
+        const exhaustiveCheck: never = pickup.kind;
+        throw new Error(`Unhandled pickup: ${String(exhaustiveCheck)}`);
+      }
+    }
+    runState.incrementCounter("pickupsCollected", 1);
+    runState.hooks.emit("onPickup", { kind: pickup.kind, amount: pickup.amount });
+  }
+
+  private announceLevelUp(): void {
+    getAudioManager(this)?.playSfx("levelUp");
+    const text = this.add
+      .text(this.player.x, this.player.y - 28, "LEVEL UP!  [T] talents", {
+        fontFamily: "monospace",
+        fontSize: "11px",
+        color: "#00d4aa",
+        stroke: "#000000",
+        strokeThickness: 3,
+      })
+      .setOrigin(0.5, 1)
+      .setDepth(210);
+    this.tweens.add({ targets: text, y: text.y - 24, alpha: 0, duration: 1400, onComplete: () => text.destroy() });
+  }
+
+  private updateStatuses(deltaMs: number): void {
+    for (const child of [...this.enemies.getChildren()]) {
+      if (!(child instanceof Enemy) || !child.active) continue;
+      for (const tick of child.statuses.tick(deltaMs)) {
+        this.damageEnemy(child, tick.damage, "effect", 0, child);
+        if (!child.active) break;
+      }
+      if (!child.active || child.tintFill) continue;
+      const tinted = STATUS_KINDS_BY_PRIORITY.find((kind) => child.statuses.has(kind));
+      if (tinted !== undefined) child.setTint(STATUS_TINTS[tinted]);
+      else if (child.isTinted && child.rank === "normal") child.clearTint();
+    }
+  }
+
+  private enemiesNear(x: number, y: number, radius: number): Enemy[] {
+    return this.enemies
+      .getChildren()
+      .filter((child): child is Enemy => child instanceof Enemy && child.active)
+      .filter((enemy) => Phaser.Math.Distance.Between(x, y, enemy.x, enemy.y) <= radius);
+  }
+
+  private findEnemy(enemyId: string): Enemy | undefined {
+    return this.enemies.getChildren().find((child): child is Enemy => child instanceof Enemy && child.enemyId === enemyId);
+  }
+
+  private createAugmentEffects(): AugmentEffects {
+    return {
+      rng: RunState.get().rng.stream("combat"),
+      damageInRadius: (x, y, radius, amount) => {
+        this.flashRing(x, y, radius, 0xff8a3d);
+        for (const enemy of this.enemiesNear(x, y, radius)) this.damageEnemy(enemy, amount, "effect", 0, { x, y });
+      },
+      applyStatus: (targetId, kind, stacks) => this.findEnemy(targetId)?.statuses.apply(kind, stacks),
+      applyStatusInRadius: (x, y, radius, kind, stacks) => {
+        this.flashRing(x, y, radius, STATUS_TINTS[kind]);
+        for (const enemy of this.enemiesNear(x, y, radius)) enemy.statuses.apply(kind, stacks);
+      },
+      chainLightning: (fromTargetId, jumps, damage) => {
+        let from = this.findEnemy(fromTargetId);
+        const hit = new Set<string>([fromTargetId]);
+        for (let jump = 0; jump < jumps && from !== undefined; jump += 1) {
+          const origin = from;
+          const next = this.enemiesNear(origin.x, origin.y, 140).find((enemy) => !hit.has(enemy.enemyId));
+          if (next === undefined) break;
+          hit.add(next.enemyId);
+          this.drawBolt(origin.x, origin.y, next.x, next.y);
+          this.damageEnemy(next, damage, "effect", 0, origin);
+          from = next;
+        }
+      },
+      healPlayer: (amount) => RunState.get().heal(amount),
+      addShield: (amount) => RunState.get().addShield(amount),
+      addGold: (amount) => RunState.get().addGold(amount),
+      resetRangedCooldown: () => this.player.resetRangedCooldown(),
+      playerPosition: () => ({ x: this.player.x, y: this.player.y }),
+    };
+  }
+
+  private flashRing(x: number, y: number, radius: number, color: number): void {
+    const ring = this.add.circle(x, y, radius, color, 0.18).setStrokeStyle(2, color, 0.8).setDepth(11);
+    this.tweens.add({ targets: ring, alpha: 0, duration: 260, onComplete: () => ring.destroy() });
+  }
+
+  private drawBolt(fromX: number, fromY: number, toX: number, toY: number): void {
+    const bolt = this.add.line(0, 0, fromX, fromY, toX, toY, 0x8ad4ff).setOrigin(0, 0).setLineWidth(2).setDepth(11);
+    this.tweens.add({ targets: bolt, alpha: 0, duration: 180, onComplete: () => bolt.destroy() });
+  }
+
   // ---- Debug (test hook only) ----------------------------------------------------
 
   /** Move the player to the centre of a room. Returns false if the room does not exist. */
@@ -709,6 +989,20 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
       this.killEnemy(enemy);
     }
     return targets.length;
+  }
+
+  /** Internal flags for debugging stuck states. */
+  debugState(): Record<string, unknown> {
+    return {
+      modalOpen: this.modalOpen,
+      paused: this.paused,
+      physicsPaused: this.physics.world.isPaused,
+      floorOverlayVisible: this.floorOverlayVisible,
+      gameOverTriggered: this.gameOverTriggered,
+      encounter: this.encounter === null ? null : { room: this.encounter.room.id, wave: this.encounter.waveIndex, spawning: this.encounter.spawningNextWave },
+      pendingDrafts: this.pendingDrafts.length,
+      pickups: this.pickups.length,
+    };
   }
 
   /** Trigger every interactable in the current room (chest, shop, portal). */
@@ -756,8 +1050,14 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     void this.handleGameOver(false);
   };
 
-  update(time: number) {
-    if (this.floorOverlayVisible || this.gameOverTriggered) return;
+  update(time: number, delta: number) {
+    if (this.floorOverlayVisible || this.gameOverTriggered || this.modalOpen) return;
+
+    if (Phaser.Input.Keyboard.JustDown(this.keys.talents)) {
+      this.openModal();
+      EventBus.emit("talents-opened");
+      return;
+    }
 
     if (Phaser.Input.Keyboard.JustDown(this.keys.pause)) {
       this.paused = true;
@@ -772,6 +1072,8 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
 
     this.updateRooms();
     this.updateInteractables();
+    this.updatePickups(delta);
+    this.updateStatuses(delta);
 
     const bounds = this.physics.world.bounds;
     this.playerProjectiles.cull(bounds);

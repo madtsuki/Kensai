@@ -8,8 +8,8 @@ import {
   HUD_FONT_FAMILY,
 } from "../config/ui";
 
-/** Max health pips to render (base 3 + talent extra 3). */
-const MAX_HEALTH_PIPS = 6;
+/** Max health pips to render (talents and augments can add up to ~10). */
+const MAX_HEALTH_PIPS = 12;
 
 const BAR_H = 52;
 const BAR_Y = 0;
@@ -32,6 +32,10 @@ export class HUD {
   private scoreText!: Phaser.GameObjects.Text;
   private killsText!: Phaser.GameObjects.Text;
   private timerText!: Phaser.GameObjects.Text;
+  private goldText!: Phaser.GameObjects.Text;
+  private levelText!: Phaser.GameObjects.Text;
+  private shieldText!: Phaser.GameObjects.Text;
+  private xpBar!: Phaser.GameObjects.Rectangle;
 
   private gameStateChangedHandler: () => void;
 
@@ -64,6 +68,7 @@ export class HUD {
     this.root.add(borderLine);
 
     this.buildLeft(midY);
+    this.buildProgress(midY);
     this.buildCenter(cx, midY);
     this.buildRight(midY);
 
@@ -80,9 +85,9 @@ export class HUD {
   private buildLeft(midY: number): void {
     const x = PAD;
 
-    const pipW = 18;
+    const pipW = 12;
     const pipH = 10;
-    const pipGap = 5;
+    const pipGap = 4;
     const pipStartX = x + 26;
 
     this.root.add(
@@ -136,11 +141,12 @@ export class HUD {
       { label: "TIME", x: this.width - PAD - 0 },
       { label: "KILLS", x: this.width - PAD - 110 },
       { label: "SCORE", x: this.width - PAD - 220 },
+      { label: "GOLD", x: this.width - PAD - 330 },
     ];
 
     this.root.add(
       this.scene.add
-        .rectangle(this.width - PAD - 265, midY, 1, BAR_H - 18, 0x2a2a44, 1)
+        .rectangle(this.width - PAD - 375, midY, 1, BAR_H - 18, 0x2a2a44, 1)
     );
 
     slots.forEach(({ label, x }) => {
@@ -168,9 +174,10 @@ export class HUD {
       if (label === "SCORE") this.scoreText = valueText;
       else if (label === "KILLS") this.killsText = valueText;
       else if (label === "TIME") this.timerText = valueText;
+      else if (label === "GOLD") this.goldText = valueText.setColor("#ffd23f");
     });
 
-    [this.width - PAD - 55, this.width - PAD - 165].forEach((sx) => {
+    [this.width - PAD - 55, this.width - PAD - 165, this.width - PAD - 275].forEach((sx) => {
       this.root.add(
         this.scene.add.rectangle(sx, midY, 1, BAR_H - 18, 0x2a2a44, 1)
       );
@@ -179,9 +186,38 @@ export class HUD {
     this.updateAll();
   }
 
+  /** Level, XP bar and shield, under the health pips. */
+  private buildProgress(midY: number): void {
+    this.levelText = this.scene.add
+      .text(PAD, midY + 14, "LV 1", { fontSize: "10px", color: HUD_ACCENT_COLOR, fontFamily: HUD_FONT_FAMILY, fontStyle: "bold" })
+      .setOrigin(0, 0.5);
+    this.root.add(this.levelText);
+    const barX = PAD + 44;
+    const barWidth = 150;
+    this.root.add(this.scene.add.rectangle(barX, midY + 14, barWidth, 4, 0x1c1c30, 1).setOrigin(0, 0.5));
+    this.xpBar = this.scene.add.rectangle(barX, midY + 14, 0, 4, 0x00d4aa, 1).setOrigin(0, 0.5);
+    this.root.add(this.xpBar);
+    this.shieldText = this.scene.add
+      .text(barX + barWidth + 10, midY + 14, "", { fontSize: "10px", color: "#8ad4ff", fontFamily: HUD_FONT_FAMILY })
+      .setOrigin(0, 0.5);
+    this.root.add(this.shieldText);
+  }
+
+  private updateProgress(): void {
+    const state = this.gameState;
+    const points = state.getTalentPoints();
+    this.levelText?.setText(`LV ${state.getLevel()}${points > 0 ? `  +${points} [T]` : ""}`);
+    const maxWidth = 150;
+    this.xpBar?.setSize(Math.max(0, Math.min(1, state.getXp() / state.getXpToNextLevel())) * maxWidth, 4);
+    const shield = state.getShield();
+    this.shieldText?.setText(shield > 0 ? `SHIELD x${shield}` : "");
+    this.goldText?.setText(String(state.getGold()));
+  }
+
   private updateAll(): void {
     if (!this.root?.active) return;
     this.updateHealth();
+    this.updateProgress();
     this.roundText?.setText(`FLOOR ${this.gameState.getFloor()}`);
     this.scoreText?.setText(String(this.gameState.getScore()));
     this.killsText?.setText(String(this.gameState.getCounters().kills));

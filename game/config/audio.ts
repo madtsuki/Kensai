@@ -243,6 +243,8 @@ export const AUDIO_BINDINGS = {
     playerHurt: SOUND_CATALOG.hitImpact.impact,
     enemyShoot: SOUND_CATALOG.whooshSlash.launch,
     telegraph: SOUND_CATALOG.alert.alert2,
+    coin: SOUND_CATALOG.bonus.coin,
+    levelUp: SOUND_CATALOG.bonus.powerUp1,
     hit: SOUND_CATALOG.hitImpact.hit1,
     enemyDeath: SOUND_CATALOG.elemental.explosion,
     roundComplete: JINGLE_CATALOG.success1,

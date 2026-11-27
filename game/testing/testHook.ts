@@ -27,6 +27,7 @@ export interface KensaiTestHook {
   interact: () => void;
   /** Skip the floor-complete overlay. */
   continueFloor: () => void;
+  debugState: () => Record<string, unknown> | null;
 }
 
 declare global {
@@ -58,6 +59,7 @@ export function installTestHook(game: Phaser.Game): void {
     killAllEnemies: () => dungeonScene(game)?.debugKillAll() ?? 0,
     interact: () => dungeonScene(game)?.debugInteract(),
     continueFloor: () => EventBus.emit("floor-continue"),
+    debugState: () => dungeonScene(game)?.debugState() ?? null,
     startRun: () => {
       const scene = game.scene.getScenes(true)[0];
       if (scene !== undefined) void startRun(scene);

@@ -73,6 +73,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     return { dodge: this.dodgeCooldown.remainingFraction(now), ranged: this.rangedCooldown.remainingFraction(now) };
   }
 
+  /** Make the ranged throw available immediately (Reflex augment). */
+  resetRangedCooldown(): void {
+    this.rangedCooldown.reset();
+  }
+
   resetCombat(): void {
     this.combo.reset();
     this.rangedCooldown.reset();

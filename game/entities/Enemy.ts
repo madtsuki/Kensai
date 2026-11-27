@@ -1,5 +1,6 @@
 import * as Phaser from "phaser";
 import type { EnemyProfile } from "../content/types";
+import { StatusEffectSet } from "../combat/StatusEffects";
 
 let nextEnemyId = 0;
 
@@ -17,6 +18,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
   /** Encounter rank: elites and the floor boss are scaled up. */
   rank: "normal" | "elite" | "boss" = "normal";
   protected knockbackUntil = 0;
+  readonly statuses = new StatusEffectSet();
 
   constructor(
     scene: Phaser.Scene,

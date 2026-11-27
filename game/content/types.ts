@@ -22,6 +22,8 @@ export interface HeroProfile {
   readonly projectileTextureKey: string;
   /** Asset path under /assets/ for the projectile image. */
   readonly projectileAssetPath: string;
+  /** Talent tree this hero levels through (content/talents.ts). Defaults to the ninja tree. */
+  readonly talentTreeId?: string;
   /** Placeholder for future talent IDs or ability keys. Do not wire until AbilityProfile exists. */
   readonly abilities?: readonly string[];
 }

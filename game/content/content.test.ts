@@ -1,23 +1,79 @@
 import { describe, expect, it } from "vitest";
-import { getTalentValue, TALENT_DEFINITIONS, TALENT_IDS, talentModifiers } from "./talents";
+import { getTalentValue, isTalentUnlocked, TALENT_TREES, talentModifiers, xpForNextLevel } from "./talents";
+import { AUGMENTS, augmentModifiers, augmentPrice, getAugment, RARITIES } from "./augments";
 import { DEFAULT_HERO_PROFILE, HERO_PROFILES } from "./heroes";
 import { ALL_ENEMY_PROFILES } from "./enemies";
+import { STAT_IDS } from "../core/stats";
 
-describe("talent content", () => {
-  it("defines a value for every rank, growing with rank", () => {
-    for (const id of TALENT_IDS) {
-      const definition = TALENT_DEFINITIONS[id];
-      expect(definition.id).toBe(id);
-      expect(definition.values).toHaveLength(definition.maxRanks);
-      for (let index = 1; index < definition.values.length; index += 1) {
-        expect(definition.values[index]).toBeGreaterThan(definition.values[index - 1] ?? 0);
+describe("talent trees", () => {
+  for (const tree of Object.values(TALENT_TREES)) {
+    it(`${tree.id}: nodes are valid and reachable`, () => {
+      const ids = new Set(tree.nodes.map((node) => node.id));
+      expect(ids.size).toBe(tree.nodes.length);
+      for (const node of tree.nodes) {
+        expect(node.values).toHaveLength(node.maxRanks);
+        expect(STAT_IDS).toContain(node.stat);
+        for (const requirement of node.requires) {
+          expect(ids.has(requirement)).toBe(true);
+          const required = tree.nodes.find((candidate) => candidate.id === requirement);
+          expect(required?.tier ?? 99).toBeLessThan(node.tier);
+        }
+        if (node.tier === 1) expect(node.requires).toHaveLength(0);
       }
-    }
+      expect(tree.nodes.length).toBeGreaterThanOrEqual(9);
+    });
+  }
+
+  it("locks nodes until a prerequisite has a rank", () => {
+    const tree = TALENT_TREES["ninja"];
+    const bladeDance = tree?.nodes.find((node) => node.id === "blade_dance");
+    if (bladeDance === undefined) throw new Error("missing node");
+    expect(isTalentUnlocked(bladeDance, new Map())).toBe(false);
+    expect(isTalentUnlocked(bladeDance, new Map([["swift", 1]]))).toBe(true);
   });
 
   it("rank 0 contributes nothing and ranks clamp at max", () => {
-    expect(talentModifiers("swift", 0)).toEqual([]);
-    expect(getTalentValue("swift", 99)).toBe(getTalentValue("swift", 3));
+    const swift = TALENT_TREES["ninja"]?.nodes.find((node) => node.id === "swift");
+    if (swift === undefined) throw new Error("missing node");
+    expect(talentModifiers(swift, 0)).toEqual([]);
+    expect(getTalentValue(swift, 99)).toBe(getTalentValue(swift, swift.maxRanks));
+  });
+
+  it("needs more XP for each level", () => {
+    for (let level = 1; level < 20; level += 1) {
+      expect(xpForNextLevel(level + 1)).toBeGreaterThan(xpForNextLevel(level));
+    }
+  });
+});
+
+describe("augments", () => {
+  it("has about 25 unique, valid definitions", () => {
+    expect(AUGMENTS.length).toBeGreaterThanOrEqual(25);
+    expect(new Set(AUGMENTS.map((augment) => augment.id)).size).toBe(AUGMENTS.length);
+    for (const augment of AUGMENTS) {
+      expect(augment.maxStacks).toBeGreaterThan(0);
+      expect(augment.tags.length).toBeGreaterThan(0);
+      expect(augment.stats !== undefined || augment.hooks !== undefined).toBe(true);
+      for (const bonus of augment.stats ?? []) expect(STAT_IDS).toContain(bonus.stat);
+    }
+  });
+
+  it("covers every rarity", () => {
+    for (const rarity of RARITIES) {
+      expect(AUGMENTS.some((augment) => augment.rarity === rarity)).toBe(true);
+    }
+  });
+
+  it("scales stat bonuses with stacks", () => {
+    const vitality = getAugment("vitality");
+    if (vitality === undefined) throw new Error("missing augment");
+    expect(augmentModifiers(vitality, 3)).toEqual([{ stat: "maxHealth", kind: "flat", value: 3, source: "augment:vitality" }]);
+    expect(augmentModifiers(vitality, 0)).toEqual([]);
+  });
+
+  it("prices rise with rarity and floor", () => {
+    expect(augmentPrice("rare", 1)).toBeGreaterThan(augmentPrice("common", 1));
+    expect(augmentPrice("common", 3)).toBeGreaterThan(augmentPrice("common", 1));
   });
 });
 

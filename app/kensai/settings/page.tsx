@@ -32,6 +32,7 @@ const KEYBINDING_LABELS: Record<KeybindingAction, string> = {
   secondary: "Throw (ranged)",
   dodge: "Dodge",
   interact: "Interact",
+  talents: "Talent tree",
   pause: "Pause",
 };
 

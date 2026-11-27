@@ -12,6 +12,7 @@ export const KEYBINDING_ACTIONS = [
   "secondary",
   "dodge",
   "interact",
+  "talents",
   "pause",
 ] as const;
 export type KeybindingAction = (typeof KEYBINDING_ACTIONS)[number];
@@ -28,6 +29,7 @@ export const keybindingsSchema = z.object({
   secondary: keyCodeSchema,
   dodge: keyCodeSchema,
   interact: keyCodeSchema,
+  talents: keyCodeSchema,
   pause: keyCodeSchema,
 });
 
@@ -55,6 +57,7 @@ const DEFAULT_KEYBINDINGS: Keybindings = {
   secondary: 69, // E (ranged throw); right click also throws in aim mode
   dodge: 16, // Shift
   interact: 70, // F
+  talents: 84, // T
   pause: 27, // Escape
 };
 

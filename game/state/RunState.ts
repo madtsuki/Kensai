@@ -13,10 +13,18 @@ import { generateFloor, FLOOR_COUNT } from "../shared/dungeon/generateFloor";
 import type { FloorPlan } from "../shared/dungeon/types";
 import { DEFAULT_HERO_PROFILE } from "../content/heroes";
 import type { HeroProfile } from "../content/types";
-import { getTalentDefinition, talentModifiers, type TalentId } from "../content/talents";
+import {
+  DEFAULT_TALENT_TREE_ID,
+  getTalentNode,
+  getTalentTree,
+  isTalentUnlocked,
+  talentModifiers,
+  xpForNextLevel,
+  type TalentTree,
+} from "../content/talents";
+import { augmentModifiers, getAugment, type AugmentDefinition } from "../content/augments";
 import {
   createInitialCounters,
-  createInitialTalents,
   type RunCounterKey,
 } from "./types";
 
@@ -63,8 +71,14 @@ export class RunState {
   private health: number;
   private gold = 0;
   private counters = createInitialCounters();
-  private talents = createInitialTalents();
+  private readonly talentTree: TalentTree;
+  private talents = new Map<string, number>();
   private talentPoints = 0;
+  private level = 1;
+  private xp = 0;
+  private augments = new Map<string, number>();
+  private shield = 0;
+  private shopRerolls = 0;
   private floor = 1;
   private floorPlan: FloorPlan;
   private floorKills = 0;
@@ -79,6 +93,7 @@ export class RunState {
     this.hero = options.hero;
     this.sessionId = options.sessionId;
     this.rng = createRunRng(options.seed ?? generateSeed());
+    this.talentTree = getTalentTree(options.hero.talentTreeId ?? DEFAULT_TALENT_TREE_ID);
     this.startedAt = now;
     this.floorStartedAt = now;
     this.floorPlan = generateFloor(this.rng.seed, 1);
@@ -162,6 +177,12 @@ export class RunState {
   }
 
   takeDamage(amount: number, sourceId = "unknown"): void {
+    // A shield charge absorbs one whole hit.
+    if (this.shield > 0) {
+      this.shield -= 1;
+      EventBus.emit("game-state-changed");
+      return;
+    }
     const reduced = amount * (1 - this.stats.armor);
     this.health = Math.max(0, this.health - reduced);
     this.hooks.emit("onDamaged", { amount: reduced, sourceId });
@@ -220,8 +241,23 @@ export class RunState {
     return this.talentPoints;
   }
 
-  getTalentRank(id: TalentId): number {
-    return this.talents[id];
+  getTalentTree(): TalentTree {
+    return this.talentTree;
+  }
+
+  getTalentRank(id: string): number {
+    return this.talents.get(id) ?? 0;
+  }
+
+  getTalentRanks(): ReadonlyMap<string, number> {
+    return this.talents;
+  }
+
+  /** True when the node exists, is unlocked, not maxed, and a point is available. */
+  canSpendTalent(id: string): boolean {
+    const node = getTalentNode(this.talentTree, id);
+    if (node === undefined || this.talentPoints < 1) return false;
+    return this.getTalentRank(id) < node.maxRanks && isTalentUnlocked(node, this.talents);
   }
 
   addTalentPoint(): void {
@@ -229,15 +265,83 @@ export class RunState {
     EventBus.emit("game-state-changed");
   }
 
-  spendTalentPoint(id: TalentId): boolean {
-    if (this.talentPoints < 1) return false;
-    const currentRank = this.getTalentRank(id);
-    if (currentRank >= getTalentDefinition(id).maxRanks) return false;
-
+  spendTalentPoint(id: string): boolean {
+    const node = getTalentNode(this.talentTree, id);
+    if (node === undefined || !this.canSpendTalent(id)) return false;
+    const nextRank = this.getTalentRank(id) + 1;
     this.talentPoints -= 1;
-    this.talents[id] = currentRank + 1;
-    this.setModifiersFrom(`talent:${id}`, talentModifiers(id, currentRank + 1));
+    this.talents.set(id, nextRank);
+    this.setModifiersFrom(`talent:${id}`, talentModifiers(node, nextRank));
     return true;
+  }
+
+  // ---- XP and levels -------------------------------------------------------
+
+  getLevel(): number {
+    return this.level;
+  }
+
+  getXp(): number {
+    return this.xp;
+  }
+
+  getXpToNextLevel(): number {
+    return xpForNextLevel(this.level);
+  }
+
+  /** Add XP; each level gained grants a talent point. Returns levels gained. */
+  addXp(amount: number): number {
+    this.xp += amount;
+    let gained = 0;
+    while (this.xp >= xpForNextLevel(this.level)) {
+      this.xp -= xpForNextLevel(this.level);
+      this.level += 1;
+      this.talentPoints += 1;
+      gained += 1;
+    }
+    EventBus.emit("game-state-changed");
+    return gained;
+  }
+
+  // ---- Augments --------------------------------------------------------------
+
+  getAugments(): ReadonlyMap<string, number> {
+    return this.augments;
+  }
+
+  getAugmentStacks(id: string): number {
+    return this.augments.get(id) ?? 0;
+  }
+
+  /** Add one stack. Returns false for unknown or maxed augments. */
+  addAugment(id: string): boolean {
+    const augment: AugmentDefinition | undefined = getAugment(id);
+    if (augment === undefined) return false;
+    const stacks = this.getAugmentStacks(id);
+    if (stacks >= augment.maxStacks) return false;
+    this.augments.set(id, stacks + 1);
+    this.setModifiersFrom(`augment:${id}`, augmentModifiers(augment, stacks + 1));
+    EventBus.emit("augments-changed");
+    return true;
+  }
+
+  getShopRerolls(): number {
+    return this.shopRerolls;
+  }
+
+  recordShopReroll(): void {
+    this.shopRerolls += 1;
+  }
+
+  // ---- Shield ----------------------------------------------------------------
+
+  getShield(): number {
+    return this.shield;
+  }
+
+  addShield(amount: number): void {
+    this.shield = Math.min(3, this.shield + amount);
+    EventBus.emit("game-state-changed");
   }
 
   // ---- Floors and rooms -------------------------------------------------
