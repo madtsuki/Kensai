@@ -50,7 +50,9 @@ import type { StatusKind } from "../combat/StatusEffects";
 import { getAudioManager } from "../services/AudioManager";
 import { getPlatform } from "../platform";
 import { Analytics } from "../services/Analytics";
-import { GamepadReader, type GamepadFrame } from "../input/gamepad";
+import { GamepadReader } from "../input/gamepad";
+import { EMPTY_ACTION_FRAME, mergeActionFrames, type ActionFrame } from "../input/actions";
+import { pickAutoAim, touchInput } from "../input/touch";
 import type { TutorialStep } from "../content/tutorial";
 import type { MusicKey } from "../config/audio";
 
@@ -144,7 +146,8 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
   private seed: string | undefined = undefined;
   private heroId: string | undefined = undefined;
   private readonly gamepad = new GamepadReader();
-  private padFrame: GamepadFrame | null = null;
+  /** This frame's merged keyboard/mouse, gamepad and touch actions. */
+  private actions: ActionFrame = EMPTY_ACTION_FRAME;
   private tutorialActive = false;
   private tutorialStart = { x: 0, y: 0 };
   private mode: "standard" | "daily" = "standard";
@@ -305,7 +308,8 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     // Right click throws in aim mode; don't open the browser menu over the canvas.
     this.input.mouse?.disableContextMenu();
     this.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
-      if (this.floorOverlayVisible) return;
+      // Touches drive the on-screen controls (UIScene), never mouse attacks.
+      if (this.floorOverlayVisible || pointer.wasTouch) return;
       if (this.settings.aimMode === "aim") {
         if (pointer.rightButtonDown()) this.pointerSecondaryQueued = true;
         else if (pointer.leftButtonDown()) this.pointerAttackQueued = true;
@@ -316,7 +320,8 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     });
   }
 
-  private readInput(): PlayerInput {
+  /** Keyboard and mouse as an action frame. Mouse aim only for real mice, not touches. */
+  private readKeyboardFrame(): ActionFrame {
     let moveX = 0;
     let moveY = 0;
     if (this.keys.left.isDown) moveX -= 1;
@@ -325,32 +330,48 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     if (this.keys.down.isDown) moveY += 1;
 
     let aimAngle: number | null = null;
-    if (this.settings.aimMode === "aim") {
-      const pointer = this.input.activePointer;
+    const pointer = this.input.activePointer;
+    if (this.settings.aimMode === "aim" && !pointer.wasTouch) {
       pointer.updateWorldPoint(this.cameras.main);
       if (Number.isFinite(pointer.worldX) && Number.isFinite(pointer.worldY)) {
         aimAngle = Phaser.Math.Angle.Between(this.player.x, this.player.y, pointer.worldX, pointer.worldY);
       }
     }
 
-    const pad = this.padFrame;
-    if (pad !== null && (pad.moveX !== 0 || pad.moveY !== 0)) {
-      moveX = pad.moveX;
-      moveY = pad.moveY;
-    }
-    if (pad?.aimAngle != null) aimAngle = pad.aimAngle;
-
-    const input: PlayerInput = {
+    const frame: ActionFrame = {
       moveX,
       moveY,
-      attack: this.keys.attack.isDown || this.pointerAttackQueued || pad?.attack === true,
-      secondary: this.keys.secondary.isDown || this.pointerSecondaryQueued || pad?.secondary === true,
-      dodge: Phaser.Input.Keyboard.JustDown(this.keys.dodge) || pad?.dodgePressed === true,
       aimAngle,
+      attack: this.keys.attack.isDown || this.pointerAttackQueued,
+      secondary: this.keys.secondary.isDown || this.pointerSecondaryQueued,
+      dodgePressed: Phaser.Input.Keyboard.JustDown(this.keys.dodge),
+      interactPressed: Phaser.Input.Keyboard.JustDown(this.keys.interact),
+      talentsPressed: Phaser.Input.Keyboard.JustDown(this.keys.talents),
+      pausePressed: Phaser.Input.Keyboard.JustDown(this.keys.pause),
     };
     this.pointerAttackQueued = false;
     this.pointerSecondaryQueued = false;
-    return input;
+    return frame;
+  }
+
+  /** The player's input this frame; touch play gets aim assist toward nearby enemies. */
+  private readInput(): PlayerInput {
+    const actions = this.actions;
+    let aimAngle = actions.aimAngle;
+    if (aimAngle === null && touchInput.active) {
+      const targets = this.enemies
+        .getChildren()
+        .filter((child): child is Enemy => child instanceof Enemy && child.active && !child.isDead());
+      aimAngle = pickAutoAim(this.player, { x: actions.moveX, y: actions.moveY }, targets);
+    }
+    return {
+      moveX: actions.moveX,
+      moveY: actions.moveY,
+      attack: actions.attack,
+      secondary: actions.secondary,
+      dodge: actions.dodgePressed,
+      aimAngle,
+    };
   }
 
   // ---- Rooms ---------------------------------------------------------------
@@ -617,7 +638,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
 
   /** Interact with whatever is in reach: on key press, or by walking over chests. */
   private updateInteractables(): void {
-    const pressed = Phaser.Input.Keyboard.JustDown(this.keys.interact) || this.padFrame?.interactPressed === true;
+    const pressed = this.actions.interactPressed;
     for (const interactable of this.interactables) {
       const distance = Phaser.Math.Distance.Between(this.player.x, this.player.y, interactable.sprite.x, interactable.sprite.y);
       if (distance > 36) continue;
@@ -1270,6 +1291,10 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     };
   }
 
+  debugPlayerPosition(): { readonly x: number; readonly y: number } {
+    return { x: this.player.x, y: this.player.y };
+  }
+
   debugSetGodMode(enabled: boolean): void {
     this.debugTouch();
     this.debugFlags.godMode = enabled;
@@ -1451,26 +1476,19 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
   };
 
   update(time: number, delta: number) {
-    this.padFrame = this.gamepad.read(this.input.gamepad);
+    this.actions = mergeActionFrames([this.readKeyboardFrame(), this.gamepad.read(this.input.gamepad), touchInput.frame()]);
     if (this.floorOverlayVisible || this.gameOverTriggered || this.modalOpen) return;
 
-    if (this.padFrame?.pausePressed === true) {
+    if (this.actions.pausePressed) {
       this.paused = true;
       this.physics.pause();
       EventBus.emit("pause-requested");
       return;
     }
 
-    if (Phaser.Input.Keyboard.JustDown(this.keys.talents) || this.padFrame?.talentsPressed === true) {
+    if (this.actions.talentsPressed) {
       this.openModal();
       EventBus.emit("talents-opened");
-      return;
-    }
-
-    if (Phaser.Input.Keyboard.JustDown(this.keys.pause)) {
-      this.paused = true;
-      this.physics.pause();
-      EventBus.emit("pause-requested");
       return;
     }
     if (this.paused) return;

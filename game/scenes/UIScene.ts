@@ -10,6 +10,8 @@ import { BossHealthBar } from "../ui/BossHealthBar";
 import { RevivePrompt } from "../ui/RevivePrompt";
 import { TutorialGuide } from "../ui/TutorialGuide";
 import { MINIMAP_STYLE } from "../config/ui";
+import { TouchControls } from "../ui/TouchControls";
+import { isTouchDevice } from "../input/touch";
 
 type OpenOverlay = "none" | "pause" | "talentsBrowse" | "floorComplete" | "draft" | "revive";
 
@@ -24,6 +26,7 @@ export class UIScene extends Phaser.Scene {
   private revivePrompt: RevivePrompt | null = null;
   private tutorial: TutorialGuide | null = null;
   private open: OpenOverlay = "none";
+  private touchControls: TouchControls | null = null;
 
   constructor() {
     super({ key: "UIScene" });
@@ -67,6 +70,7 @@ export class UIScene extends Phaser.Scene {
     EventBus.on("revive-resolved", this.hideRevive, this);
     EventBus.on("pause-requested", this.showPauseOverlay, this);
     this.scale.on("resize", this.onResize, this);
+    if (isTouchDevice()) this.touchControls = new TouchControls(this);
   }
 
   private showPauseOverlay(): void {
@@ -137,15 +141,25 @@ export class UIScene extends Phaser.Scene {
   private onResize(): void {
     this.hud?.rebuild({ width: this.scale.width });
     this.minimap?.setRight(this.scale.width - 24);
+    this.touchControls?.layout();
+  }
+
+  /** For tests: where a touch button is on the page, or null without touch controls. */
+  touchButtonPagePosition(id: Parameters<TouchControls["buttonPagePosition"]>[0]): { readonly x: number; readonly y: number } | null {
+    return this.touchControls?.buttonPagePosition(id) ?? null;
   }
 
   update() {
     this.hud?.update();
+    // Overlays (talents, drafts, pause, revive) take taps themselves.
+    this.touchControls?.setVisible(this.open === "none");
   }
 
   /** Bound to Phaser's SHUTDOWN event in create(); Phaser never calls a `shutdown()` method. */
   private cleanup(): void {
     this.scale.off("resize", this.onResize, this);
+    this.touchControls?.destroy();
+    this.touchControls = null;
     EventBus.removeListener("floor-complete", this.showFloorComplete);
     EventBus.removeListener("talents-opened", this.showTalents);
     EventBus.removeListener("draft-offered", this.showDraft);

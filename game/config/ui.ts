@@ -90,3 +90,18 @@ export const DEBUG_OVERLAY_STYLE = {
   buttonActiveColor: "#ffcc44",
   depth: 10_000,
 } as const;
+
+/** On-screen touch controls (phones and tablets). Sizes in CSS pixels. */
+export const TOUCH_CONTROLS_STYLE = {
+  buttonRadiusCss: 34,
+  joystickRadiusCss: 56,
+  /** Left fraction of the screen where a thumb starts the joystick. */
+  joystickZoneWidth: 0.45,
+  /** Keep the joystick zone clear of the HUD bar. */
+  topReservedCss: 48,
+  fill: 0x0a0a12,
+  fillAlpha: 0.35,
+  stroke: 0xe8e8ff,
+  labelColor: "#e8e8ff",
+  depth: 150,
+} as const;

@@ -46,13 +46,18 @@ function ControlsHint() {
 
 export default function GamePage() {
   return (
-    <div className="flex flex-col h-full w-full overflow-hidden">
-      <div className="shrink-0 px-4 py-2 text-center">
+    <div className="relative flex flex-col h-full w-full overflow-hidden pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)]">
+      {/* Touch devices get on-screen controls instead of the keyboard hint. */}
+      <div className="shrink-0 px-4 py-2 text-center pointer-coarse:hidden">
         <h1 className="text-xl font-bold mb-1">Kensai</h1>
         <ControlsHint />
       </div>
       <div className="flex-1 min-h-0 w-full overflow-hidden">
         <PhaserGame />
+      </div>
+      <div className="absolute inset-0 z-40 hidden flex-col items-center justify-center gap-3 bg-background/95 p-6 text-center pointer-coarse:portrait:flex">
+        <p className="text-lg font-semibold">Rotate your device</p>
+        <p className="text-sm text-muted-foreground">Kensai plays in landscape.</p>
       </div>
     </div>
   );

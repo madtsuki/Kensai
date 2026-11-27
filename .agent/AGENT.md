@@ -110,7 +110,10 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `game/ui/RevivePrompt.ts` | Rewarded-ad revive prompt |
 | `game/ui/TutorialGuide.ts`, `game/content/tutorial.ts` | First-run tutorial checklist in the start room (MetaState.tutorialDone) |
 | `game/ui/ControlsPanel.ts` | Controls screen (keys, mouse, gamepad) with "replay tutorial" |
-| `game/input/gamepad.ts` | Gamepad reader (sticks, buttons, one-shot presses) merged into player input |
+| `game/input/actions.ts` | Device-independent `ActionFrame` (move, aim, attack, secondary, dodge, interact, talents, pause) and `mergeActionFrames`; scenes never read raw keys for gameplay |
+| `game/input/gamepad.ts` | Gamepad reader (sticks, buttons, one-shot presses) producing an `ActionFrame` |
+| `game/input/touch.ts`, `game/ui/TouchControls.ts` | Touch: joystick math, button state, auto-aim (Phaser-free); on-screen joystick and buttons in UIScene on touch devices, fullscreen and landscape lock |
+| `e2e/mobile.spec.ts` | Phone-emulation e2e: touch joystick, buttons, rotate prompt |
 | `game/entities/TelegraphMarker.ts` | Attack warnings: "!" shape always, high-contrast option for colorblind players |
 | `app/credits`, `app/privacy`, `app/terms` | Asset credits (Ninja Adventure, CC0), privacy policy, terms of service |
 | `lib/consent.ts`, `components/ConsentBanner.tsx`, `components/LegalLinks.tsx` | Consent (analytics, ads; off until chosen, GPC honored), banner, footer and legal links; see `docs/CONSENT.md` |

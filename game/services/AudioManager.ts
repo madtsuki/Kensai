@@ -73,6 +73,17 @@ export class AudioManager {
     if (this.currentMusicKey === fullKey) return;
     this.stopMusic();
     this.currentMusicKey = fullKey;
+    // Mobile browsers keep audio locked until the first touch; start the music then.
+    if (this.scene.sound.locked) {
+      this.scene.sound.once("unlocked", () => {
+        if (this.currentMusicKey === fullKey) this.startMusic(fullKey);
+      });
+      return;
+    }
+    this.startMusic(fullKey);
+  }
+
+  private startMusic(fullKey: string): void {
     this.safely(() => {
       const music = this.scene.sound.add(fullKey, {
         volume: musicVolume(this.musicSlider),

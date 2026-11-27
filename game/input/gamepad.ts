@@ -1,19 +1,11 @@
+import type { ActionFrame } from "./actions";
+
 /** Standard-mapping gamepad buttons (Xbox labels). */
 export const PAD_BUTTONS = { a: 0, b: 1, x: 2, y: 3, rb: 5, back: 8, start: 9 } as const;
 const STICK_DEADZONE = 0.25;
 
-export interface GamepadFrame {
-  readonly moveX: number;
-  readonly moveY: number;
-  /** Right-stick aim, or null when centred. */
-  readonly aimAngle: number | null;
-  readonly attack: boolean;
-  readonly secondary: boolean;
-  readonly dodgePressed: boolean;
-  readonly interactPressed: boolean;
-  readonly talentsPressed: boolean;
-  readonly pausePressed: boolean;
-}
+/** A gamepad's actions for one frame (see game/input/actions.ts). */
+export type GamepadFrame = ActionFrame;
 
 /** The parts of Phaser's gamepad plugin we read (structural, so tests can pass a plain object). */
 export interface GamepadSource {

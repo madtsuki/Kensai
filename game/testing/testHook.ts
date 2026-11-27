@@ -7,6 +7,8 @@ import { DEBUG_TOOLS_ENABLED } from "../debug/flags";
 import type { DungeonSceneData } from "../scenes/startRun";
 import { startRun } from "../scenes/startRun";
 import { DungeonScene } from "../scenes/DungeonScene";
+import { UIScene } from "../scenes/UIScene";
+import { touchInput, type TouchButton } from "../input/touch";
 import type { FloorPlan } from "../shared/dungeon/types";
 
 /** Hooks and debug commands for Playwright and developers. Only installed in development or when NEXT_PUBLIC_E2E=1. */
@@ -40,6 +42,11 @@ export interface KensaiTestHook {
   getSeed: () => string;
   /** Visible text in a scene (e.g. the game-over summary). */
   getSceneTexts: (sceneKey: string) => string[];
+  getPlayerPosition: () => { readonly x: number; readonly y: number } | null;
+  /** On-screen touch controls are showing (touch devices). */
+  isTouchControlsActive: () => boolean;
+  /** Page coordinates of a touch button (attack, secondary, dodge, interact, talents, pause). */
+  getTouchButtonPosition: (id: TouchButton) => { readonly x: number; readonly y: number } | null;
   /** Same commands as the F9 debug overlay. */
   debug: {
     setGodMode: (enabled: boolean) => void;
@@ -101,6 +108,12 @@ export function installTestHook(game: Phaser.Game): void {
       scene.scene.start("DungeonScene", data);
     },
     getSeed: () => RunState.get().seed,
+    getPlayerPosition: () => dungeonScene(game)?.debugPlayerPosition() ?? null,
+    isTouchControlsActive: () => touchInput.active,
+    getTouchButtonPosition: (id) => {
+      const scene = game.scene.getScene("UIScene");
+      return scene instanceof UIScene && scene.scene.isActive() ? scene.touchButtonPagePosition(id) : null;
+    },
     getSceneTexts: (sceneKey) => {
       const scene = game.scene.getScene(sceneKey);
       if (scene === null || !scene.scene.isActive()) return [];

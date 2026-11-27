@@ -18,8 +18,20 @@ export default function KensaiLayout({
   ];
 
   return (
-    <div className="h-screen flex overflow-hidden">
-      <aside className="w-56 border-r border-border flex flex-col">
+    <div className="h-dvh flex flex-col lg:flex-row overflow-hidden">
+      {/* Phones and small tablets: a slim top bar instead of the sidebar. */}
+      <nav className="lg:hidden flex shrink-0 items-center gap-1 overflow-x-auto border-b border-border px-2 py-1 text-sm">
+        <Link href="/kensai" className="px-2 font-bold">
+          Kensai
+        </Link>
+        {navItems.map((item) => (
+          <Link key={item.href} href={item.href} className="flex items-center gap-1 rounded px-2 py-1 hover:bg-muted">
+            <item.icon className="size-4" />
+            {item.label}
+          </Link>
+        ))}
+      </nav>
+      <aside className="hidden lg:flex w-56 border-r border-border flex-col">
         <div className="p-4 border-b border-border flex items-center justify-between">
           <Link href="/kensai" className="font-bold text-lg">
             Kensai
