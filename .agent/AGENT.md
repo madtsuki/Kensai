@@ -64,7 +64,7 @@ User visits /game
     → MenuScene → DungeonScene on Play (floor generated from the run seed)
     → Game runs (movement, shooting, enemies)
 
-API routes (e.g. /api/health, /api/sessions, /api/scores)
+API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
     → Next.js Route Handler
     → lib/db (Drizzle + postgres-js, lazy getDb())
     → PostgreSQL
@@ -96,7 +96,10 @@ API routes (e.g. /api/health, /api/sessions, /api/scores)
 | `game/shared/` | Phaser-free code shared with `app/api/` (scoring) |
 | `game/content/` | Data-only content: heroes, enemies, talents, types |
 | `game/state/RunState.ts` | Per-run state: health, score, gold, talents, stats, seed, RNG, hooks |
-| `game/state/MetaState.ts` | Persistent progression: souls, unlocks, selected hero (localStorage) |
+| `game/state/MetaState.ts` | Persistent progression mirror: souls, unlocks (from the server profile), selected hero and skins |
+| `game/shared/meta.ts` | Souls formula and unlock catalog (heroes, wider drafts, augment pools, skins), shared with the API |
+| `lib/profiles.ts`, `lib/guest.ts`, `lib/runSchemas.ts` | Server helpers: profiles and souls, guest tokens, run request schemas |
+| `components/GuestSession.tsx` | Guest sign-in, settings and profile sync for /kensai pages |
 | `game/state/types.ts` | Run counters, initial talent ranks |
 | `game/services/ApiService.ts` | All API calls go through here |
 | `game/ui/` | HUD (HP, level/XP, shield, gold), Minimap, TalentTreeOverlay (also the floor-complete screen), DraftOverlay, PauseOverlay, DamageNumbers, OverlayKit |
@@ -264,15 +267,27 @@ The project uses:
 
 - All API calls go through `game/services/ApiService.ts`.
 - No raw `fetch` in scenes or other game code.
-- Use `ApiService.createSession()`, `ApiService.submitScore()`, `ApiService.getLeaderboard()`.
+- Use `ApiService.startRun()`, `completeRun()`, `getProfile()`, `purchaseUnlock()`, `getLeaderboard()`.
+- Every visitor has a session: `components/GuestSession.tsx` signs in as a guest (NextAuth "guest" credentials provider) and restores the same guest from a signed token in localStorage. Sign-up upgrades the guest row in place.
 
 ### When to Call APIs
 
 | Event | API Call |
 |-------|----------|
-| User clicks "Play" in MenuScene | `POST /api/sessions` → pass `sessionId` to `RunState.start` |
-| Game over (player death or quit) | `POST /api/scores` with `RunState.toApiPayload()` |
-| MenuScene "Leaderboard" tab | `GET /api/leaderboard` |
+| Hero picked in HeroSelectScene | `POST /api/runs` → `{ runId, seed }`; the server picks the seed; pass both to `RunState.start` |
+| Run ends (death, quit, victory) | `POST /api/runs/:id/complete` with score and `RunState.toRunResult()` → rank, souls earned |
+| Page load (/kensai) | `GET /api/profile` → souls and unlocks into `MetaState` |
+| Unlock bought (hero select or profile page) | `POST /api/profile/unlock` |
+| Stats page | `GET /api/runs` (history), `GET /api/leaderboard` |
+
+### Database
+
+| Table | Purpose |
+|-------|---------|
+| `users` | Accounts and guests (`is_guest`, nullable email/password, `display_name`) |
+| `runs` | One row per run: seed, mode, hero, status (active → submitted/rejected), result, score, souls |
+| `player_profiles` | Souls, unlocks, stat totals per user |
+| `user_settings` | Game settings JSON |
 
 ---
 

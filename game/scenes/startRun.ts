@@ -1,9 +1,13 @@
 import type * as Phaser from "phaser";
 import { ApiService } from "../services/ApiService";
 import { MetaState } from "../state/MetaState";
+import { isHeroUnlocked, STARTER_HERO_IDS } from "../shared/meta";
 
 export interface DungeonSceneData {
-  sessionId: string | null;
+  /** Server run id; null when offline (no score submission). */
+  runId: string | null;
+  /** Seed from the server (or a local one when offline). */
+  seed?: string;
   /** True when moving to the next floor of the same run (keeps RunState). */
   continueRun?: boolean;
   /** Hero to play; defaults to the selected hero in MetaState. */
@@ -11,19 +15,21 @@ export interface DungeonSceneData {
 }
 
 /**
- * Create a server session (if signed in) and only then start DungeonScene, so the
- * scene's create() never has to await anything. A failed or unauthenticated
- * request still starts the run, just without score submission.
+ * Register the run with the server (which picks the seed) and only then start
+ * DungeonScene, so the scene's create() never has to await anything. A failed
+ * request still starts the run offline, just without submission.
  */
 export async function startRun(scene: Phaser.Scene, heroId?: string): Promise<void> {
-  let sessionId: string | null = null;
+  const meta = MetaState.get();
+  const requested = heroId ?? meta.getSelectedHeroId() ?? STARTER_HERO_IDS[0] ?? "NinjaDark";
+  // A stored choice can be stale (e.g. a new guest on a device that picked a locked hero).
+  const chosenHero = isHeroUnlocked(requested, meta.getUnlocks()) ? requested : STARTER_HERO_IDS[0] ?? "NinjaDark";
+  let data: DungeonSceneData = { runId: null, heroId: chosenHero };
   try {
-    const session = await ApiService.createSession();
-    sessionId = session?.sessionId ?? null;
+    const run = await ApiService.startRun(chosenHero);
+    if (run !== null) data = { runId: run.runId, seed: run.seed, heroId: chosenHero };
   } catch (error) {
-    console.warn("Could not create session; playing offline", error);
+    console.warn("Could not start a server run; playing offline", error);
   }
-  const chosenHero = heroId ?? MetaState.get().getSelectedHeroId();
-  const data: DungeonSceneData = { sessionId, ...(chosenHero !== null && { heroId: chosenHero }) };
   scene.scene.start("DungeonScene", data);
 }

@@ -120,7 +120,7 @@ describe("AugmentRuntime", () => {
 
 describe("RunState builds", () => {
   it("applies augment stats and caps stacks", () => {
-    const run = RunState.start({ hero: DEFAULT_HERO_PROFILE, sessionId: null, seed: "BUILD" });
+    const run = RunState.start({ hero: DEFAULT_HERO_PROFILE, runId: null, seed: "BUILD" });
     expect(run.addAugment("glass_cannon")).toBe(true);
     expect(run.addAugment("glass_cannon")).toBe(false);
     expect(run.getStat("meleeDamage")).toBeCloseTo(1.6);
@@ -129,7 +129,7 @@ describe("RunState builds", () => {
   });
 
   it("levels up from XP and grants talent points", () => {
-    const run = RunState.start({ hero: DEFAULT_HERO_PROFILE, sessionId: null, seed: "XP" });
+    const run = RunState.start({ hero: DEFAULT_HERO_PROFILE, runId: null, seed: "XP" });
     const needed = run.getXpToNextLevel();
     expect(run.addXp(needed - 1)).toBe(0);
     expect(run.addXp(1)).toBe(1);
@@ -138,7 +138,7 @@ describe("RunState builds", () => {
   });
 
   it("only spends talent points on unlocked nodes", () => {
-    const run = RunState.start({ hero: DEFAULT_HERO_PROFILE, sessionId: null, seed: "TALENT" });
+    const run = RunState.start({ hero: DEFAULT_HERO_PROFILE, runId: null, seed: "TALENT" });
     run.addTalentPoint();
     run.addTalentPoint();
     expect(run.spendTalentPoint("blade_dance")).toBe(false);
@@ -148,7 +148,7 @@ describe("RunState builds", () => {
   });
 
   it("a shield absorbs one hit", () => {
-    const run = RunState.start({ hero: DEFAULT_HERO_PROFILE, sessionId: null, seed: "SHIELD" });
+    const run = RunState.start({ hero: DEFAULT_HERO_PROFILE, runId: null, seed: "SHIELD" });
     run.addShield(1);
     run.takeDamage(2);
     expect(run.getHealth()).toBe(DEFAULT_HERO_PROFILE.stats.maxHealth);

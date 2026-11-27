@@ -12,6 +12,7 @@ export interface GameOverData {
   score?: number;
   rank?: number | null;
   victory?: boolean;
+  soulsEarned?: number;
 }
 
 export class GameOverScene extends Phaser.Scene {
@@ -54,6 +55,12 @@ export class GameOverScene extends Phaser.Scene {
         fontFamily: HUD_FONT_FAMILY,
       })
       .setOrigin(0.5, 0.5);
+
+    if ((data.soulsEarned ?? 0) > 0) {
+      this.add
+        .text(centerX, centerY + 8, `+${data.soulsEarned} souls`, { fontSize: "16px", color: "#b35cff", fontFamily: HUD_FONT_FAMILY })
+        .setOrigin(0.5, 0.5);
+    }
 
     // Floors cleared
     this.add

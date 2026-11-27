@@ -42,16 +42,15 @@ export default function Home() {
           Kensai
         </h1>
         <p className="text-muted-foreground text-lg mb-8 text-center max-w-md">
-          Hack-and-slash action. Compete on the leaderboard. Master the arena.
+          Roguelite dungeon crawler. Slash through three floors, build your hero, climb the leaderboard.
         </p>
-        {isSignedIn ? (
-          <Button size="lg" asChild>
-            <Link href="/kensai">Play Kensai</Link>
-          </Button>
-        ) : (
-          <Button size="lg" asChild>
-            <Link href="/sign-up">Get started</Link>
-          </Button>
+        <Button size="lg" asChild>
+          <Link href="/kensai/game">Play now</Link>
+        </Button>
+        {!isSignedIn && (
+          <p className="mt-3 text-sm text-muted-foreground">
+            No account needed. <Link href="/sign-up" className="underline">Sign up</Link> any time to keep your progress.
+          </p>
         )}
       </main>
 

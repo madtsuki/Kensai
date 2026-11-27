@@ -30,15 +30,21 @@ import {
 
 export interface StartRunOptions {
   readonly hero: HeroProfile;
-  readonly sessionId: string | null;
+  readonly runId: string | null;
   /** Omit for a fresh random seed. */
   readonly seed?: string;
 }
 
-export interface ScorePayload {
-  readonly sessionId: string;
-  readonly score: number;
-  readonly stats: Record<string, number>;
+export interface RunResultSummary {
+  readonly floorReached: number;
+  readonly floorsCleared: number;
+  readonly roomsCleared: number;
+  readonly kills: number;
+  readonly bossesKilled: number;
+  readonly victory: boolean;
+  readonly augments: readonly string[];
+  readonly level: number;
+  readonly durationMs: number;
 }
 
 export function heroBaseStats(hero: HeroProfile): StatBlock {
@@ -58,7 +64,7 @@ export class RunState {
   private static instance: RunState | null = null;
 
   readonly hero: HeroProfile;
-  readonly sessionId: string | null;
+  readonly runId: string | null;
   readonly rng: RunRng;
   readonly hooks = new GameplayHooks();
   readonly startedAt: number;
@@ -88,10 +94,12 @@ export class RunState {
   private clearedRooms = new Set<string>();
   private roomsCleared = 0;
   private floorsCleared = 0;
+  private bossesKilled = 0;
+  private victory = false;
 
   private constructor(options: StartRunOptions, now: number) {
     this.hero = options.hero;
-    this.sessionId = options.sessionId;
+    this.runId = options.runId;
     this.rng = createRunRng(options.seed ?? generateSeed());
     this.talentTree = getTalentTree(options.hero.talentTreeId ?? DEFAULT_TALENT_TREE_ID);
     this.startedAt = now;
@@ -108,7 +116,7 @@ export class RunState {
   /** Current run. Creates a default offline run if none was started (e.g. HUD in isolation). */
   static get(): RunState {
     if (RunState.instance === null) {
-      RunState.instance = new RunState({ hero: DEFAULT_HERO_PROFILE, sessionId: null }, Date.now());
+      RunState.instance = new RunState({ hero: DEFAULT_HERO_PROFILE, runId: null }, Date.now());
     }
     return RunState.instance;
   }
@@ -420,6 +428,7 @@ export class RunState {
   /** Counts the last floor as cleared on victory. */
   markVictory(): void {
     this.floorsCleared += 1;
+    this.victory = true;
     EventBus.emit("game-state-changed");
   }
 
@@ -431,24 +440,34 @@ export class RunState {
     return Date.now() - this.startedAt;
   }
 
-  getSessionId(): string | null {
-    return this.sessionId;
+  getRunId(): string | null {
+    return this.runId;
   }
 
-  toApiPayload(): ScorePayload {
-    if (this.sessionId === null) {
-      throw new Error("Cannot create API payload: no session");
-    }
+  getBossesKilled(): number {
+    return this.bossesKilled;
+  }
+
+  recordBossKill(): void {
+    this.bossesKilled += 1;
+  }
+
+  isVictory(): boolean {
+    return this.victory;
+  }
+
+  /** Summary sent to the server when the run ends. */
+  toRunResult(): RunResultSummary {
     return {
-      sessionId: this.sessionId,
-      score: this.score,
-      stats: {
-        ...this.counters,
-        floorsCleared: this.floorsCleared,
-        maxFloor: this.floor,
-        roomsCleared: this.roomsCleared,
-        gold: this.gold,
-      },
+      floorReached: this.floor,
+      floorsCleared: this.floorsCleared,
+      roomsCleared: this.roomsCleared,
+      kills: this.counters.kills,
+      bossesKilled: this.bossesKilled,
+      victory: this.victory,
+      augments: [...this.augments.keys()],
+      level: this.level,
+      durationMs: this.getElapsedMs(),
     };
   }
 }

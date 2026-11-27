@@ -12,6 +12,7 @@ import { createEnemyAnimations, preloadEnemy } from "../loaders/EnemyLoader";
 import { createFxAnimations, preloadFx } from "../loaders/FxLoader";
 import { createDungeonAnimations, preloadDungeon } from "../loaders/DungeonLoader";
 import { createBossAnimations, preloadBosses } from "../loaders/BossLoader";
+import { UNLOCKS } from "../shared/meta";
 import { PICKUP_TEXTURES } from "../entities/Pickup";
 import { AUGMENT_ICON_IDS, AUGMENT_ICONS, augmentIconKey } from "../content/augments";
 import { assetPath } from "../loaders/assetPath";
@@ -29,6 +30,12 @@ export class BootScene extends Phaser.Scene {
       const hero = getHeroProfile(heroId) ?? DEFAULT_HERO_PROFILE;
       new CharacterLoader(this, hero).preload(heroAnimationPrefix(heroId));
       this.load.image(heroFacesetKey(heroId), assetPath(`${hero.assetPath}/Faceset.png`));
+    }
+    // Cosmetic skins: other pack characters, drawn with the same animation layout.
+    for (const unlock of UNLOCKS) {
+      if (unlock.kind !== "skin" || unlock.characterId === undefined) continue;
+      const character = getHeroProfile(unlock.characterId);
+      if (character !== undefined) new CharacterLoader(this, character).preload(heroAnimationPrefix(character.id));
     }
     preloadBosses(this);
 
@@ -69,6 +76,11 @@ export class BootScene extends Phaser.Scene {
     for (const heroId of V1_HERO_IDS) {
       const hero = getHeroProfile(heroId) ?? DEFAULT_HERO_PROFILE;
       new CharacterLoader(this, hero).createAnimations(heroAnimationPrefix(heroId));
+    }
+    for (const unlock of UNLOCKS) {
+      if (unlock.kind !== "skin" || unlock.characterId === undefined) continue;
+      const character = getHeroProfile(unlock.characterId);
+      if (character !== undefined) new CharacterLoader(this, character).createAnimations(heroAnimationPrefix(character.id));
     }
     createBossAnimations(this);
     for (const profile of Object.values(ALL_ENEMY_PROFILES)) {

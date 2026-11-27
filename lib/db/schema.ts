@@ -1,57 +1,96 @@
+import { sql } from "drizzle-orm";
 import {
   boolean,
+  date,
   index,
   integer,
   jsonb,
   pgTable,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import type { GameSettings } from "../settings";
 
-export const users = pgTable("users", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  email: text("email").notNull().unique(),
-  name: text("name"),
-  passwordHash: text("password_hash").notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
-
-export const sessions = pgTable("sessions", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  userId: text("user_id").notNull(),
-  startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
-  used: boolean("used").notNull().default(false),
-});
-
-export const scores = pgTable(
-  "scores",
+export const users = pgTable(
+  "users",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    userId: text("user_id").notNull(),
-    score: integer("score").notNull(),
-    sessionId: uuid("session_id").references(() => sessions.id),
-    stats: jsonb("stats").$type<Record<string, number>>(),
+    /** Null for guests. Stored lowercase; unique case-insensitively. */
+    email: text("email"),
+    name: text("name"),
+    /** Shown on leaderboards; guests get "Guest-XXXX". */
+    displayName: text("display_name").notNull(),
+    /** Null for guests until they sign up. */
+    passwordHash: text("password_hash"),
+    isGuest: boolean("is_guest").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index("scores_score_idx").on(table.score.desc())]
+  (table) => [uniqueIndex("users_email_lower_idx").on(sql`lower(${table.email})`)]
 );
 
-export const rounds = pgTable(
-  "rounds",
+export const RUN_MODES = ["standard", "daily"] as const;
+export type RunMode = (typeof RUN_MODES)[number];
+export const RUN_STATUSES = ["active", "submitted", "rejected"] as const;
+export type RunStatus = (typeof RUN_STATUSES)[number];
+
+/** Summary the client sends when a run ends (validated server side). */
+export interface RunResult {
+  readonly floorReached: number;
+  readonly floorsCleared: number;
+  readonly roomsCleared: number;
+  readonly kills: number;
+  readonly bossesKilled: number;
+  readonly victory: boolean;
+  readonly augments: readonly string[];
+  readonly level: number;
+  readonly durationMs: number;
+}
+
+/** One run: floor 1 until death or victory. Replaces the old sessions, scores and rounds tables. */
+export const runs = pgTable(
+  "runs",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    sessionId: uuid("session_id")
+    userId: uuid("user_id")
       .notNull()
-      .references(() => sessions.id),
-    roundNumber: integer("round_number").notNull(),
-    kills: integer("kills").notNull(),
-    durationMs: integer("duration_ms").notNull(),
-    scoreAtEnd: integer("score_at_end").notNull(),
+      .references(() => users.id, { onDelete: "cascade" }),
+    seed: text("seed").notNull(),
+    mode: text("mode").$type<RunMode>().notNull().default("standard"),
+    boardDate: date("board_date"),
+    heroId: text("hero_id").notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+    status: text("status").$type<RunStatus>().notNull().default("active"),
+    result: jsonb("result").$type<RunResult>(),
+    score: integer("score").notNull().default(0),
+    soulsEarned: integer("souls_earned").notNull().default(0),
   },
-  (table) => [index("rounds_session_id_idx").on(table.sessionId)]
+  (table) => [
+    index("runs_user_id_idx").on(table.userId),
+    index("runs_status_score_idx").on(table.status, table.score.desc()),
+  ]
 );
+
+export interface StatsTotals {
+  readonly runs: number;
+  readonly kills: number;
+  readonly victories: number;
+  readonly bestScore: number;
+  readonly deepestFloor: number;
+}
+
+/** Persistent meta progression per user. */
+export const playerProfiles = pgTable("player_profiles", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  souls: integer("souls").notNull().default(0),
+  unlocks: jsonb("unlocks").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+  statsTotals: jsonb("stats_totals").$type<StatsTotals>(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 export const userSettings = pgTable("user_settings", {
   userId: uuid("user_id")
@@ -68,11 +107,8 @@ export const userSettings = pgTable("user_settings", {
 
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
-export type Session = typeof sessions.$inferSelect;
-export type NewSession = typeof sessions.$inferInsert;
-export type Score = typeof scores.$inferSelect;
-export type NewScore = typeof scores.$inferInsert;
-export type Round = typeof rounds.$inferSelect;
-export type NewRound = typeof rounds.$inferInsert;
+export type Run = typeof runs.$inferSelect;
+export type NewRun = typeof runs.$inferInsert;
+export type PlayerProfile = typeof playerProfiles.$inferSelect;
 export type UserSetting = typeof userSettings.$inferSelect;
 export type NewUserSetting = typeof userSettings.$inferInsert;

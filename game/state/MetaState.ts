@@ -16,6 +16,8 @@ export const metaSnapshotSchema = z.object({
   selectedHeroId: z.string().nullable(),
   runsPlayed: z.number().int().min(0),
   bestScore: z.number().int().min(0),
+  /** Selected cosmetic skin per hero: heroId -> pack character id. */
+  skins: z.record(z.string(), z.string()).default({}),
 });
 
 export type MetaSnapshot = z.infer<typeof metaSnapshotSchema>;
@@ -28,6 +30,7 @@ export function createEmptyMeta(): MetaSnapshot {
     selectedHeroId: null,
     runsPlayed: 0,
     bestScore: 0,
+    skins: {},
   };
 }
 
@@ -87,7 +90,17 @@ export class MetaState {
   }
 
   toSnapshot(): MetaSnapshot {
-    return { ...this.snapshot, unlocks: [...this.snapshot.unlocks] };
+    return { ...this.snapshot, unlocks: [...this.snapshot.unlocks], skins: { ...this.snapshot.skins } };
+  }
+
+  /** Character id to draw for a hero: its selected skin, or the hero itself. */
+  getSkin(heroId: string): string {
+    return this.snapshot.skins[heroId] ?? heroId;
+  }
+
+  selectSkin(heroId: string, characterId: string): void {
+    this.snapshot.skins = { ...this.snapshot.skins, [heroId]: characterId };
+    this.persist();
   }
 
   /** Replace local state, e.g. with the server copy. */
@@ -98,6 +111,23 @@ export class MetaState {
 
   getSouls(): number {
     return this.snapshot.souls;
+  }
+
+  /** Server is the source of truth for souls once signed in. */
+  setSouls(souls: number): void {
+    this.snapshot.souls = Math.max(0, Math.floor(souls));
+    this.persist();
+  }
+
+  getUnlocks(): readonly string[] {
+    return this.snapshot.unlocks;
+  }
+
+  /** Replace souls and unlocks with the server profile. */
+  applyServerProfile(profile: { readonly souls: number; readonly unlocks: readonly string[] }): void {
+    this.snapshot.souls = Math.max(0, Math.floor(profile.souls));
+    this.snapshot.unlocks = [...profile.unlocks];
+    this.persist();
   }
 
   addSouls(amount: number): void {

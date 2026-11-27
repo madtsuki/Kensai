@@ -11,7 +11,7 @@ test("sign-in page renders", async ({ page }) => {
 });
 
 test("protected API returns JSON 401 instead of redirecting", async ({ request }) => {
-  const response = await request.post("/api/sessions", { maxRedirects: 0 });
+  const response = await request.post("/api/runs", { maxRedirects: 0, data: { heroId: "NinjaDark" } });
   expect(response.status()).toBe(401);
   expect(await response.json()).toEqual({ error: "Unauthorized" });
 });
@@ -20,4 +20,10 @@ test("health reports database status as JSON", async ({ request }) => {
   const response = await request.get("/api/health");
   const body: unknown = await response.json();
   expect(body).toHaveProperty("db");
+});
+
+test("the game boots for a visitor without an account", async ({ page }) => {
+  await page.goto("/kensai/game");
+  await page.waitForFunction(() => window.__TEST__?.ready === true, undefined, { timeout: 60_000 });
+  expect(await page.evaluate(() => window.__TEST__?.getActiveSceneKeys())).toContain("MenuScene");
 });

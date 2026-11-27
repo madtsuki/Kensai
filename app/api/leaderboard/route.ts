@@ -1,6 +1,6 @@
+import { and, desc, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db";
-import { scores, users } from "@/lib/db/schema";
-import { desc, inArray } from "drizzle-orm";
+import { runs, users } from "@/lib/db/schema";
 import { handleRoute } from "@/lib/api";
 
 const DEFAULT_LIMIT = 10;
@@ -13,41 +13,29 @@ function parseLimit(request: Request): number {
   return Math.min(parsed, MAX_LIMIT);
 }
 
+/** Top submitted runs. Display names only, never emails. Boards per mode/date arrive in Phase 7. */
 export async function GET(request: Request) {
   return handleRoute(async () => {
-    const db = getDb();
-    const topScores = await db
+    const top = await getDb()
       .select({
-        userId: scores.userId,
-        score: scores.score,
-        createdAt: scores.createdAt,
+        score: runs.score,
+        heroId: runs.heroId,
+        createdAt: runs.endedAt,
+        username: users.displayName,
       })
-      .from(scores)
-      .orderBy(desc(scores.score))
+      .from(runs)
+      .innerJoin(users, eq(users.id, runs.userId))
+      .where(and(eq(runs.status, "submitted"), eq(runs.mode, "standard")))
+      .orderBy(desc(runs.score))
       .limit(parseLimit(request));
 
-    if (topScores.length === 0) {
-      return Response.json({ leaderboard: [] });
-    }
-
-    const uniqueUserIds = [...new Set(topScores.map((entry) => entry.userId))];
-    const userRows = await db
-      .select({ id: users.id, name: users.name })
-      .from(users)
-      .where(inArray(users.id, uniqueUserIds));
-
-    // Never expose emails: fall back to an anonymous label.
-    const usernameById = new Map(
-      userRows.map((user) => [user.id, user.name ?? "Anonymous"])
-    );
-
-    const leaderboard = topScores.map((entry, index) => ({
+    const leaderboard = top.map((entry, index) => ({
       rank: index + 1,
       score: entry.score,
-      username: usernameById.get(entry.userId) ?? "Anonymous",
-      createdAt: entry.createdAt,
+      username: entry.username,
+      heroId: entry.heroId,
+      createdAt: entry.createdAt?.toISOString() ?? "",
     }));
-
     return Response.json({ leaderboard });
   });
 }

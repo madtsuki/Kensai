@@ -1,10 +1,11 @@
 import type { NextAuthConfig } from "next-auth";
 
+// Pages under /kensai are open: visitors get a guest session on the client.
+// These APIs need a session (account or guest).
 const protectedRoutes = [
-  /^\/kensai(\/.*)?$/,
-  /^\/api\/sessions(\/.*)?$/,
-  /^\/api\/scores(\/.*)?$/,
-  /^\/api\/rounds(\/.*)?$/,
+  /^\/api\/runs(\/.*)?$/,
+  /^\/api\/profile(\/.*)?$/,
+  /^\/api\/guest\/token$/,
   /^\/api\/settings(\/.*)?$/,
 ];
 

@@ -3,8 +3,8 @@ import { RunState } from "./RunState";
 import { DEFAULT_HERO_PROFILE } from "../content/heroes";
 import { generateFloor } from "../shared/dungeon/generateFloor";
 
-function startRun(sessionId: string | null = null, seed = "TESTSEED"): RunState {
-  return RunState.start({ hero: DEFAULT_HERO_PROFILE, sessionId, seed });
+function startRun(runId: string | null = null, seed = "TESTSEED"): RunState {
+  return RunState.start({ hero: DEFAULT_HERO_PROFILE, runId, seed });
 }
 
 describe("RunState", () => {
@@ -18,7 +18,7 @@ describe("RunState", () => {
 
   it("starts from the hero base stats", () => {
     const run = startRun("session-1");
-    expect(run.getSessionId()).toBe("session-1");
+    expect(run.getRunId()).toBe("session-1");
     expect(run.getStat("moveSpeed")).toBe(DEFAULT_HERO_PROFILE.stats.speed);
     expect(run.getHealth()).toBe(DEFAULT_HERO_PROFILE.stats.maxHealth);
     expect(run.seed).toBe("TESTSEED");
@@ -28,7 +28,7 @@ describe("RunState", () => {
     startRun("first").addScore(50);
     const next = startRun(null);
     expect(next.getScore()).toBe(0);
-    expect(next.getSessionId()).toBeNull();
+    expect(next.getRunId()).toBeNull();
   });
 
   it("same seed gives the same rolls", () => {
@@ -113,7 +113,14 @@ describe("RunState", () => {
     expect(run.getGold()).toBe(0);
   });
 
-  it("refuses to build an API payload without a session", () => {
-    expect(() => startRun(null).toApiPayload()).toThrow();
+  it("summarises the run for the server", () => {
+    const run = startRun();
+    run.recordBossKill();
+    run.addAugment("vitality");
+    const summary = run.toRunResult();
+    expect(summary.floorReached).toBe(1);
+    expect(summary.bossesKilled).toBe(1);
+    expect(summary.augments).toEqual(["vitality"]);
+    expect(summary.victory).toBe(false);
   });
 });
