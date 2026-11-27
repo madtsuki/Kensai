@@ -269,6 +269,48 @@ export const AUDIO_ASSETS = AUDIO_BINDINGS;
 export type MusicKey = keyof typeof AUDIO_BINDINGS.music;
 export type SfxKey = keyof typeof AUDIO_BINDINGS.sfx;
 
+/**
+ * Mix levels (#14 "audio is too loud"). The volume sliders scale these: 100% on
+ * a slider means the mixed level below, not full-scale. Raw pack files are
+ * mastered loud, so music sits well under effects and the harshest effects are trimmed.
+ */
+export const AUDIO_MIX = {
+  musicGain: 0.4,
+  sfxGain: 0.55,
+  sfxTrim: {
+    hit: 0.7,
+    critHit: 0.7,
+    enemyDeath: 0.45,
+    playerHurt: 0.8,
+    coin: 0.45,
+    enemyShoot: 0.5,
+    doorLock: 0.6,
+    telegraph: 0.5,
+    shoot: 0.8,
+    slash: 0.85,
+    victory: 0.8,
+    gameOver: 0.8,
+  } satisfies Partial<Record<SfxKey, number>>,
+  /** The same effect never plays twice within this many milliseconds. */
+  sfxMinIntervalMs: 60,
+  /** At most this many effects play at once; extras are dropped. */
+  maxConcurrentSfx: 8,
+} as const;
+
+/** Final playback volume for a slider value (0..1). */
+export function musicVolume(sliderValue: number): number {
+  return clamp01(sliderValue) * AUDIO_MIX.musicGain;
+}
+
+export function sfxVolume(sliderValue: number, key: SfxKey): number {
+  const trims: Partial<Record<SfxKey, number>> = AUDIO_MIX.sfxTrim;
+  return clamp01(sliderValue) * AUDIO_MIX.sfxGain * (trims[key] ?? 1);
+}
+
+function clamp01(value: number): number {
+  return Math.min(1, Math.max(0, value));
+}
+
 export function getAudioPath(relativePath: string): string {
   return `/assets/Audio/${encodeURI(relativePath)}`;
 }
