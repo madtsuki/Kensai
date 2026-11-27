@@ -34,6 +34,7 @@ export function startGame(containerId: string): Phaser.Game {
       keyboard: {
         capture: captureKeys,
       },
+      gamepad: true,
     },
     scene: [BootScene, MenuScene, HeroSelectScene, DungeonScene, UIScene, GameOverScene],
   };

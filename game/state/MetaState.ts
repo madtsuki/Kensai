@@ -18,6 +18,8 @@ export const metaSnapshotSchema = z.object({
   bestScore: z.number().int().min(0),
   /** Selected cosmetic skin per hero: heroId -> pack character id. */
   skins: z.record(z.string(), z.string()).default({}),
+  /** First-run tutorial completed. */
+  tutorialDone: z.boolean().default(false),
 });
 
 export type MetaSnapshot = z.infer<typeof metaSnapshotSchema>;
@@ -31,6 +33,7 @@ export function createEmptyMeta(): MetaSnapshot {
     runsPlayed: 0,
     bestScore: 0,
     skins: {},
+    tutorialDone: false,
   };
 }
 
@@ -96,6 +99,15 @@ export class MetaState {
   /** Character id to draw for a hero: its selected skin, or the hero itself. */
   getSkin(heroId: string): string {
     return this.snapshot.skins[heroId] ?? heroId;
+  }
+
+  isTutorialDone(): boolean {
+    return this.snapshot.tutorialDone;
+  }
+
+  setTutorialDone(done: boolean): void {
+    this.snapshot.tutorialDone = done;
+    this.persist();
   }
 
   selectSkin(heroId: string, characterId: string): void {

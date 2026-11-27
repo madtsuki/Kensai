@@ -41,6 +41,12 @@ describe("parseSettingsLenient", () => {
     expect(parsed.keybindings.attack).toBe(DEFAULT_SETTINGS.keybindings.attack);
   });
 
+  it("defaults accessibility options for older saved settings", () => {
+    const parsed = parseSettingsLenient({ aimMode: "aim", musicVolume: 0.2 });
+    expect(parsed.highContrastTelegraphs).toBe(false);
+    expect(parsed.screenShake).toBe(true);
+  });
+
   it("migrates the legacy shoot binding to attack", () => {
     const parsed = parseSettingsLenient({ keybindings: { shoot: 75 } });
     expect(parsed.keybindings.attack).toBe(75);

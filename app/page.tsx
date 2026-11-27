@@ -54,8 +54,23 @@ export default function Home() {
         )}
       </main>
 
-      <footer className="border-t border-border px-6 py-4 text-center text-sm text-muted-foreground">
-        Kensai — Phaser.js + Next.js
+      <section className="px-6 pb-12 grid gap-4 sm:grid-cols-3 max-w-4xl mx-auto w-full">
+        {[
+          ["Three floors", "Procedural dungeons, elites with affixes and three bosses with phase patterns."],
+          ["Build your hero", "Talent trees, 27 augments with synergies, two heroes and unlocks."],
+          ["Daily run", "One seed for everyone each day. Server-verified leaderboards."],
+        ].map(([title, text]) => (
+          <div key={title} className="rounded-lg border border-border p-4">
+            <h2 className="font-semibold mb-1">{title}</h2>
+            <p className="text-sm text-muted-foreground">{text}</p>
+          </div>
+        ))}
+      </section>
+
+      <footer className="border-t border-border px-6 py-4 text-center text-sm text-muted-foreground space-x-3">
+        <span>Kensai</span>
+        <Link href="/credits" className="underline">Credits</Link>
+        <Link href="/privacy" className="underline">Privacy</Link>
       </footer>
     </div>
   );

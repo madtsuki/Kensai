@@ -27,3 +27,10 @@ test("the game boots for a visitor without an account", async ({ page }) => {
   await page.waitForFunction(() => window.__TEST__?.ready === true, undefined, { timeout: 60_000 });
   expect(await page.evaluate(() => window.__TEST__?.getActiveSceneKeys())).toContain("MenuScene");
 });
+
+test("credits and privacy pages render", async ({ page }) => {
+  await page.goto("/credits");
+  await expect(page.getByRole("heading", { name: "Credits" })).toBeVisible();
+  await page.goto("/privacy");
+  await expect(page.getByRole("heading", { name: "Privacy" })).toBeVisible();
+});

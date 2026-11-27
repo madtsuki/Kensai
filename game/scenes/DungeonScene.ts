@@ -49,6 +49,9 @@ import type { StatusKind } from "../combat/StatusEffects";
 import { getAudioManager } from "../services/AudioManager";
 import { getPlatform } from "../platform";
 import { Analytics } from "../services/Analytics";
+import { GamepadReader, type GamepadFrame } from "../input/gamepad";
+import type { TutorialStep } from "../content/tutorial";
+import type { MusicKey } from "../config/audio";
 
 type HitSource = "melee" | "ranged" | "effect";
 
@@ -83,6 +86,12 @@ const STATUS_TINTS: Readonly<Record<StatusKind, number>> = {
 };
 
 type Positioned = Phaser.GameObjects.GameObject & { readonly x: number; readonly y: number };
+
+const FLOOR_MUSIC: Readonly<Record<"dungeon" | "cavern" | "temple", MusicKey>> = {
+  dungeon: "dungeon",
+  cavern: "cavern",
+  temple: "temple",
+};
 
 /** Augments the player can be offered with their current unlocks. */
 function availableAugments(unlocks: readonly string[]): AugmentDefinition[] {
@@ -133,6 +142,10 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
   private runId: string | null = null;
   private seed: string | undefined = undefined;
   private heroId: string | undefined = undefined;
+  private readonly gamepad = new GamepadReader();
+  private padFrame: GamepadFrame | null = null;
+  private tutorialActive = false;
+  private tutorialStart = { x: 0, y: 0 };
   private mode: "standard" | "daily" = "standard";
   private continueRun = false;
 
@@ -156,6 +169,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     EventBus.removeListener("draft-picked", this.onDraftPicked);
     EventBus.removeListener("talents-closed", this.onModalClosed);
     EventBus.removeListener("draft-reroll-requested", this.onDraftReroll);
+    EventBus.removeListener("tutorial-finished", this.onTutorialFinished);
     EventBus.removeListener("revive-chosen", this.onReviveChosen);
     getPlatform().gameplayStop();
     this.augmentRuntime?.dispose();
@@ -256,7 +270,16 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     EventBus.on("pause-quit", this.onPauseQuit);
 
     getAudioManager(this)?.stopMusic();
-    getAudioManager(this)?.playMusic("combat");
+    getAudioManager(this)?.playMusic(FLOOR_MUSIC[plan.theme]);
+
+    this.tutorialActive = !this.continueRun && !MetaState.get().isTutorialDone();
+    if (this.tutorialActive) {
+      this.tutorialStart = { x: this.player.x, y: this.player.y };
+      // A little gold to practise picking up.
+      this.dropPickups(this.player.x + 70, this.player.y + 20, "gold", 3);
+      EventBus.on("tutorial-finished", this.onTutorialFinished);
+      this.time.delayedCall(100, () => EventBus.emit("tutorial-started"));
+    }
 
     EventBus.emit("current-scene-ready", this);
   }
@@ -309,12 +332,19 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
       }
     }
 
+    const pad = this.padFrame;
+    if (pad !== null && (pad.moveX !== 0 || pad.moveY !== 0)) {
+      moveX = pad.moveX;
+      moveY = pad.moveY;
+    }
+    if (pad?.aimAngle != null) aimAngle = pad.aimAngle;
+
     const input: PlayerInput = {
       moveX,
       moveY,
-      attack: this.keys.attack.isDown || this.pointerAttackQueued,
-      secondary: this.keys.secondary.isDown || this.pointerSecondaryQueued,
-      dodge: Phaser.Input.Keyboard.JustDown(this.keys.dodge),
+      attack: this.keys.attack.isDown || this.pointerAttackQueued || pad?.attack === true,
+      secondary: this.keys.secondary.isDown || this.pointerSecondaryQueued || pad?.secondary === true,
+      dodge: Phaser.Input.Keyboard.JustDown(this.keys.dodge) || pad?.dodgePressed === true,
       aimAngle,
     };
     this.pointerAttackQueued = false;
@@ -361,7 +391,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
   private startEncounter(room: RoomPlan): void {
     this.encounter = { room, waveIndex: -1, spawningNextWave: false };
     this.floor.lockDoors(room);
-    getAudioManager(this)?.playSfx("telegraph");
+    getAudioManager(this)?.playSfx("doorLock");
     this.advanceEncounter();
   }
 
@@ -426,6 +456,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     this.tweens.add({ targets: instance, alpha: 1, duration: 500 });
     this.enemies.add(instance);
     this.cameras.main.shake(300, 0.004);
+    getAudioManager(this)?.playMusic("boss");
     EventBus.emit("boss-health", boss.id, instance.currentHp, instance.maxHp);
   }
 
@@ -490,6 +521,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
         if (opened) return;
         opened = true;
         chest.setFrame(1);
+        getAudioManager(this)?.playSfx("chestOpen");
         const lootRng = runState.rng.stream("loot");
         const gold = lootRng.int(10, 20);
         runState.addGold(gold);
@@ -584,7 +616,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
 
   /** Interact with whatever is in reach: on key press, or by walking over chests. */
   private updateInteractables(): void {
-    const pressed = Phaser.Input.Keyboard.JustDown(this.keys.interact);
+    const pressed = Phaser.Input.Keyboard.JustDown(this.keys.interact) || this.padFrame?.interactPressed === true;
     for (const interactable of this.interactables) {
       const distance = Phaser.Math.Distance.Between(this.player.x, this.player.y, interactable.sprite.x, interactable.sprite.y);
       if (distance > 36) continue;
@@ -596,7 +628,9 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
 
   private onBossCleared(room: RoomPlan): void {
     const runState = RunState.get();
+    getAudioManager(this)?.playMusic(FLOOR_MUSIC[runState.getFloorPlan().theme]);
     if (runState.isFinalFloor()) {
+      getAudioManager(this)?.playSfx("victory");
       runState.markVictory();
       this.gameOverTriggered = true;
       this.time.delayedCall(800, () => void this.handleGameOver(true));
@@ -855,7 +889,11 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
   // ---- CombatScene (used by Monster AI) --------------------------------------
 
   telegraphCircle(x: number, y: number, radius: number, durationMs: number): void {
-    const circle = this.add.circle(x, y, radius, 0xff4466, 0.12).setStrokeStyle(2, 0xff4466, 0.9).setDepth(3);
+    const color = this.settings.highContrastTelegraphs ? 0xffffff : 0xff4466;
+    const circle = this.add
+      .circle(x, y, radius, color, 0.12)
+      .setStrokeStyle(this.settings.highContrastTelegraphs ? 4 : 2, color, 0.9)
+      .setDepth(3);
     this.tweens.add({ targets: circle, fillAlpha: 0.35, duration: durationMs, onComplete: () => circle.destroy() });
   }
 
@@ -1030,6 +1068,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
       }
       case "heart":
         runState.heal(pickup.amount);
+        getAudioManager(this)?.playSfx("heal");
         break;
       case "potion":
         runState.heal(pickup.amount * 2);
@@ -1125,6 +1164,30 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     const bolt = this.add.line(0, 0, fromX, fromY, toX, toY, 0x8ad4ff).setOrigin(0, 0).setLineWidth(2).setDepth(11);
     this.tweens.add({ targets: bolt, alpha: 0, duration: 180, onComplete: () => bolt.destroy() });
   }
+
+  // ---- Tutorial (first run only) ---------------------------------------------------
+
+  private tutorialProgress(step: TutorialStep): void {
+    EventBus.emit("tutorial-progress", step);
+  }
+
+  private updateTutorial(actions: readonly PlayerAction[]): void {
+    if (Phaser.Math.Distance.Between(this.player.x, this.player.y, this.tutorialStart.x, this.tutorialStart.y) > 60) {
+      this.tutorialProgress("move");
+    }
+    for (const action of actions) {
+      if (action.kind === "melee") this.tutorialProgress("slash");
+      else if (action.kind === "ranged") this.tutorialProgress("throw");
+      else if (action.kind === "dodge") this.tutorialProgress("dodge");
+    }
+    if (RunState.get().getGold() > 0) this.tutorialProgress("pickup");
+    if (RunState.get().getCurrentRoomId() !== RunState.get().getFloorPlan().startRoomId) this.tutorialProgress("door");
+  }
+
+  private onTutorialFinished = (): void => {
+    this.tutorialActive = false;
+    MetaState.get().setTutorialDone(true);
+  };
 
   // ---- Rewarded revive ------------------------------------------------------------
 
@@ -1265,9 +1328,17 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
   };
 
   update(time: number, delta: number) {
+    this.padFrame = this.gamepad.read(this.input.gamepad);
     if (this.floorOverlayVisible || this.gameOverTriggered || this.modalOpen) return;
 
-    if (Phaser.Input.Keyboard.JustDown(this.keys.talents)) {
+    if (this.padFrame?.pausePressed === true) {
+      this.paused = true;
+      this.physics.pause();
+      EventBus.emit("pause-requested");
+      return;
+    }
+
+    if (Phaser.Input.Keyboard.JustDown(this.keys.talents) || this.padFrame?.talentsPressed === true) {
       this.openModal();
       EventBus.emit("talents-opened");
       return;
@@ -1281,8 +1352,10 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     }
     if (this.paused) return;
 
-    const actions = this.player.step(time, this.readInput(), RunState.get().getStats());
+    const input = this.readInput();
+    const actions = this.player.step(time, input, RunState.get().getStats());
     for (const action of actions) this.resolveAction(action);
+    if (this.tutorialActive) this.updateTutorial(actions);
 
     this.updateRooms();
     this.updateInteractables();

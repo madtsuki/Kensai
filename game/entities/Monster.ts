@@ -3,7 +3,7 @@ import { Enemy } from "./Enemy";
 import { RunState } from "../state/RunState";
 import { EnemyBrain, type BrainIntent } from "../combat/EnemyBrain";
 import { isCombatScene, type CombatScene } from "../combat/CombatScene";
-import { TELEGRAPH_TINT } from "../config/ui";
+import { TelegraphMarker } from "./TelegraphMarker";
 import type { EnemyProfile } from "../content/types";
 
 type Direction = "up" | "down" | "left" | "right";
@@ -16,6 +16,7 @@ export class Monster extends Enemy {
   private readonly brain: EnemyBrain;
   private dashAngle = 0;
   private telegraphing = false;
+  private readonly marker = new TelegraphMarker(this);
 
   constructor(
     scene: CombatScene,
@@ -130,12 +131,18 @@ export class Monster extends Enemy {
   }
 
   private setTelegraph(active: boolean): void {
+    if (active) this.marker.follow();
     if (active === this.telegraphing) return;
     this.telegraphing = active;
     if (active) {
-      this.setTint(TELEGRAPH_TINT);
+      this.marker.show();
     } else {
-      this.clearTint();
+      this.marker.hide();
     }
+  }
+
+  destroy(fromScene?: boolean): void {
+    this.marker.hide();
+    super.destroy(fromScene);
   }
 }

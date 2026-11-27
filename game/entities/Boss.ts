@@ -5,7 +5,7 @@ import { isCombatScene, type CombatScene } from "../combat/CombatScene";
 import { bossTextureKey, type BossDefinition } from "../content/bosses";
 import { ENEMY_PROJECTILE_TEXTURE } from "../content/enemies/monsters";
 import type { EnemyProfile } from "../content/types";
-import { TELEGRAPH_TINT } from "../config/ui";
+import { TelegraphMarker } from "./TelegraphMarker";
 
 /** Adapts a boss definition to the EnemyProfile shape the shared combat code expects. */
 function bossProfile(boss: BossDefinition): EnemyProfile {
@@ -36,6 +36,7 @@ export class Boss extends Enemy {
   private volleysFired = 0;
   private nextSpiralShotAt = 0;
   private spiralAngle = 0;
+  private readonly marker = new TelegraphMarker(this);
 
   constructor(scene: CombatScene, x: number, y: number, boss: BossDefinition, hp: number) {
     super(scene, x, y, bossProfile(boss), hp);
@@ -72,7 +73,7 @@ export class Boss extends Enemy {
     const pattern = output.pattern;
     switch (output.state) {
       case "rest": {
-        this.clearTint();
+        this.marker.hide();
         const angle = Phaser.Math.Angle.Between(this.x, this.y, player.x, player.y);
         const speed = this.speed * this.brain.phase.moveSpeedMultiplier * this.statuses.speedMultiplier();
         this.setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed);
@@ -81,11 +82,12 @@ export class Boss extends Enemy {
       }
       case "telegraph":
         this.setVelocity(0, 0);
-        this.setTint(TELEGRAPH_TINT);
+        this.marker.show();
+        this.marker.follow();
         if (output.telegraphStarted && pattern !== null) this.beginTelegraph(scene, pattern);
         return;
       case "active":
-        this.clearTint();
+        this.marker.hide();
         if (pattern !== null) this.runPattern(scene, pattern, time, output.activeStarted);
         return;
       case "recover":
@@ -188,6 +190,11 @@ export class Boss extends Enemy {
         throw new Error(`Unhandled boss pattern: ${JSON.stringify(exhaustiveCheck)}`);
       }
     }
+  }
+
+  destroy(fromScene?: boolean): void {
+    this.marker.hide();
+    super.destroy(fromScene);
   }
 
   private playLoop(sheet: "idle" | "walk"): void {

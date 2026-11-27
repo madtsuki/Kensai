@@ -8,6 +8,7 @@ import { Minimap } from "../ui/Minimap";
 import { PauseOverlay } from "../ui/PauseOverlay";
 import { BossHealthBar } from "../ui/BossHealthBar";
 import { RevivePrompt } from "../ui/RevivePrompt";
+import { TutorialGuide } from "../ui/TutorialGuide";
 import { MINIMAP_STYLE } from "../config/ui";
 
 type OpenOverlay = "none" | "pause" | "talentsBrowse" | "floorComplete" | "draft" | "revive";
@@ -21,6 +22,7 @@ export class UIScene extends Phaser.Scene {
   private pauseOverlay: PauseOverlay | null = null;
   private bossBar: BossHealthBar | null = null;
   private revivePrompt: RevivePrompt | null = null;
+  private tutorial: TutorialGuide | null = null;
   private open: OpenOverlay = "none";
 
   constructor() {
@@ -36,6 +38,7 @@ export class UIScene extends Phaser.Scene {
     this.hud.create({ width });
     this.minimap = new Minimap(this, width - 24, MINIMAP_STYLE.top);
     this.bossBar = new BossHealthBar(this);
+    this.tutorial = new TutorialGuide(this);
 
     this.talentOverlay = new TalentTreeOverlay(this, { onClose: () => this.closeTalents() });
     this.draftOverlay = new DraftOverlay(this, {
@@ -156,6 +159,8 @@ export class UIScene extends Phaser.Scene {
     this.minimap?.destroy();
     this.bossBar?.destroy();
     this.bossBar = null;
+    this.tutorial?.destroy();
+    this.tutorial = null;
     this.talentOverlay?.destroy();
     this.draftOverlay?.destroy();
     this.pauseOverlay?.destroy();

@@ -175,6 +175,30 @@ export default function SettingsPage() {
               {settings.screenShake ? "On" : "Off"}
             </Button>
           </div>
+          <div className="flex items-center justify-between gap-4">
+            <Label htmlFor="high-contrast">High-contrast attack warnings (colorblind friendly)</Label>
+            <Button
+              id="high-contrast"
+              variant={settings.highContrastTelegraphs ? "default" : "outline"}
+              size="sm"
+              aria-pressed={settings.highContrastTelegraphs}
+              onClick={() => persist({ ...settings, highContrastTelegraphs: !settings.highContrastTelegraphs })}
+            >
+              {settings.highContrastTelegraphs ? "On" : "Off"}
+            </Button>
+          </div>
+          <div className="flex items-center justify-between gap-4">
+            <Label htmlFor="high-contrast">High-contrast attack warnings (colorblind friendly)</Label>
+            <Button
+              id="high-contrast"
+              variant={settings.highContrastTelegraphs ? "default" : "outline"}
+              size="sm"
+              aria-pressed={settings.highContrastTelegraphs}
+              onClick={() => persist({ ...settings, highContrastTelegraphs: !settings.highContrastTelegraphs })}
+            >
+              {settings.highContrastTelegraphs ? "On" : "Off"}
+            </Button>
+          </div>
         </CardContent>
       </Card>
 

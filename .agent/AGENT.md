@@ -104,6 +104,12 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `game/standalone/`, `vite.game.config.ts` | Standalone static build (`pnpm build:game` → `dist-game/`), copies only manifest assets |
 | `game/loaders/assetManifest.ts` | Every runtime asset the game can load; size budget (15 MB) checked in tests and the standalone build |
 | `game/ui/RevivePrompt.ts` | Rewarded-ad revive prompt |
+| `game/ui/TutorialGuide.ts`, `game/content/tutorial.ts` | First-run tutorial checklist in the start room (MetaState.tutorialDone) |
+| `game/ui/ControlsPanel.ts` | Controls screen (keys, mouse, gamepad) with "replay tutorial" |
+| `game/input/gamepad.ts` | Gamepad reader (sticks, buttons, one-shot presses) merged into player input |
+| `game/entities/TelegraphMarker.ts` | Attack warnings: "!" shape always, high-contrast option for colorblind players |
+| `app/credits`, `app/privacy` | Asset credits (Ninja Adventure, CC0) and privacy notice |
+| `docs/LAUNCH.md` | Manual launch checklist (itch.io, CrazyGames, domain, balance pass) |
 | `app/admin/analytics` | Dashboard (D1 retention, median floor/run length, ad completion, deaths by floor) for ADMIN_EMAILS |
 | `game/shared/meta.ts` | Souls formula and unlock catalog (heroes, wider drafts, augment pools, skins), shared with the API |
 | `lib/profiles.ts`, `lib/guest.ts`, `lib/runSchemas.ts` | Server helpers: profiles and souls, guest tokens, run request schemas |

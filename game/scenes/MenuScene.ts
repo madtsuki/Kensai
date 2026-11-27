@@ -4,6 +4,7 @@ import { HUD_SCORE_COLOR, HUD_FONT_FAMILY } from "../config/ui";
 import { EventBus } from "../EventBus";
 import { markTestHookReady } from "../testing/testHook";
 import { LeaderboardPanel } from "../ui/LeaderboardPanel";
+import { ControlsPanel } from "../ui/ControlsPanel";
 import { MetaState } from "../state/MetaState";
 import type { HeroSelectData } from "./HeroSelectScene";
 
@@ -16,6 +17,7 @@ interface MenuButton {
 export class MenuScene extends Phaser.Scene {
   private starting = false;
   private leaderboard: LeaderboardPanel | null = null;
+  private controls: ControlsPanel | null = null;
 
   constructor() {
     super({ key: "MenuScene" });
@@ -27,6 +29,8 @@ export class MenuScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.leaderboard?.destroy();
       this.leaderboard = null;
+      this.controls?.destroy();
+      this.controls = null;
     });
 
     getAudioManager(this)?.playMusic("menu");
@@ -45,6 +49,7 @@ export class MenuScene extends Phaser.Scene {
       { label: "Play", color: "#39ff14", onClick: () => this.openHeroSelect("standard") },
       { label: "Daily Run", color: "#ffd23f", onClick: () => this.openHeroSelect("daily") },
       { label: "Leaderboard", color: "#4aa3ff", onClick: () => this.openLeaderboard() },
+      { label: "Controls", color: "#b8b8d0", onClick: () => this.openControls() },
     ];
     buttons.forEach((button, index) => {
       const text = this.add
@@ -57,7 +62,7 @@ export class MenuScene extends Phaser.Scene {
       });
     });
     this.add
-      .text(centerX, centerY + 110, "Daily Run: one seed for everyone today. Same floors, same enemies.", {
+      .text(centerX, centerY + 170, "Daily Run: one seed for everyone today. Same floors, same enemies.", {
         fontSize: "11px",
         color: "#666",
         fontFamily: HUD_FONT_FAMILY,
@@ -69,10 +74,27 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private openHeroSelect(mode: HeroSelectData["mode"]): void {
-    if (this.starting || this.leaderboard !== null) return;
+    if (this.starting || this.leaderboard !== null || this.controls !== null) return;
     this.starting = true;
     const data: HeroSelectData = { mode };
     this.scene.start("HeroSelectScene", data);
+  }
+
+  private openControls(): void {
+    if (this.controls !== null || this.leaderboard !== null) return;
+    this.controls = new ControlsPanel(this, {
+      onClose: () => {
+        this.controls?.destroy();
+        this.controls = null;
+      },
+      onReplayTutorial: () => {
+        MetaState.get().setTutorialDone(false);
+        this.controls?.destroy();
+        this.controls = null;
+        this.openHeroSelect("standard");
+      },
+    });
+    this.controls.show();
   }
 
   private openLeaderboard(): void {

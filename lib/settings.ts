@@ -42,6 +42,8 @@ export const gameSettingsSchema = z.object({
   musicVolume: volumeSchema,
   sfxVolume: volumeSchema,
   screenShake: z.boolean(),
+  /** Colorblind-friendly telegraphs: pulsing white instead of orange (the "!" shape is always shown). */
+  highContrastTelegraphs: z.boolean().default(false),
 });
 
 export type GameSettings = z.infer<typeof gameSettingsSchema>;
@@ -67,6 +69,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   musicVolume: 0.7,
   sfxVolume: 0.7,
   screenShake: true,
+  highContrastTelegraphs: false,
 };
 
 /** Key names renamed between versions: old name -> new name. */
@@ -107,6 +110,8 @@ export function parseSettingsLenient(value: unknown): GameSettings {
     musicVolume: musicVolume.success ? musicVolume.data : DEFAULT_SETTINGS.musicVolume,
     sfxVolume: sfxVolume.success ? sfxVolume.data : DEFAULT_SETTINGS.sfxVolume,
     screenShake: typeof record["screenShake"] === "boolean" ? record["screenShake"] : DEFAULT_SETTINGS.screenShake,
+    highContrastTelegraphs:
+      typeof record["highContrastTelegraphs"] === "boolean" ? record["highContrastTelegraphs"] : DEFAULT_SETTINGS.highContrastTelegraphs,
   };
 }
 
