@@ -1,6 +1,7 @@
 import type { HookHandlers } from "../core/hooks";
 import type { StatId, StatModifier } from "../core/stats";
 import type { AugmentEffects } from "../builds/effects";
+import { BALANCE } from "./balance";
 
 export const RARITIES = ["common", "rare", "epic", "legendary"] as const;
 export type Rarity = (typeof RARITIES)[number];
@@ -174,18 +175,12 @@ export const RARITY_COLORS: Readonly<Record<Rarity, number>> = {
   legendary: 0xffd23f,
 };
 
-const BASE_PRICES: Readonly<Record<Rarity, number>> = {
-  common: 25,
-  rare: 45,
-  epic: 70,
-  legendary: 110,
-};
-
-/** Shop price for an augment on a floor (+25% per floor after the first). */
+/** Shop price for an augment on a floor. */
 export function augmentPrice(rarity: Rarity, floor: number): number {
-  return Math.round(BASE_PRICES[rarity] * (1 + 0.25 * Math.max(0, floor - 1)));
+  const { basePrices, pricePerFloor } = BALANCE.shop;
+  return Math.round(basePrices[rarity] * (1 + pricePerFloor * Math.max(0, floor - 1)));
 }
 
 export function rerollPrice(rerollsUsed: number): number {
-  return 10 + rerollsUsed * 5;
+  return BALANCE.shop.rerollBase + rerollsUsed * BALANCE.shop.rerollStep;
 }

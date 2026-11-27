@@ -1,4 +1,4 @@
-import type { Direction, RoomType } from "./types";
+import type { Direction, FloorTheme, RoomType } from "./types";
 
 /**
  * Room templates as data. Every room is ROOM_WIDTH x ROOM_HEIGHT tiles with a
@@ -30,6 +30,12 @@ export interface RoomTemplate {
   readonly spawns: readonly SpawnMarker[];
   /** Sides this template cannot have a door on (an obstacle sits in that lane). */
   readonly blockedSides?: readonly Direction[];
+  /** Floor themes this template appears on (all when omitted). */
+  readonly themes?: readonly FloorTheme[];
+}
+
+function block(x: number, y: number, width: number, height: number): TileRect {
+  return { x, y, width, height };
 }
 
 const EDGE_SPAWNS: readonly SpawnMarker[] = [
@@ -94,6 +100,59 @@ export const ROOM_TEMPLATES: readonly RoomTemplate[] = [
     types: ["combat"],
     obstacles: [{ x: 10, y: 5, width: 4, height: 1 }, { x: 10, y: 8, width: 4, height: 1 }],
     spawns: EDGE_SPAWNS,
+  },
+  {
+    id: "pillar-ring",
+    types: ["combat", "elite"],
+    themes: ["dungeon", "temple"],
+    obstacles: [block(7, 3, 1, 1), block(16, 3, 1, 1), block(4, 6, 1, 2), block(19, 6, 1, 2), block(7, 10, 1, 1), block(16, 10, 1, 1)],
+    spawns: EDGE_SPAWNS,
+  },
+  {
+    id: "rubble",
+    types: ["combat"],
+    themes: ["cavern"],
+    obstacles: [block(4, 3, 2, 1), block(17, 4, 2, 2), block(8, 9, 1, 2), block(15, 9, 2, 1), block(5, 9, 1, 1), block(19, 9, 1, 1)],
+    spawns: EDGE_SPAWNS,
+  },
+  {
+    id: "split-hall",
+    types: ["combat", "elite"],
+    themes: ["cavern", "temple"],
+    obstacles: [block(4, 6, 6, 2), block(14, 6, 6, 2)],
+    spawns: [{ x: 4, y: 3 }, { x: 19, y: 3 }, { x: 4, y: 10 }, { x: 19, y: 10 }, { x: 12, y: 3 }, { x: 12, y: 10 }],
+  },
+  {
+    id: "checker",
+    types: ["combat"],
+    themes: ["dungeon", "temple"],
+    obstacles: [block(5, 4, 1, 1), block(9, 4, 1, 1), block(14, 4, 1, 1), block(18, 4, 1, 1), block(5, 9, 1, 1), block(9, 9, 1, 1), block(14, 9, 1, 1), block(18, 9, 1, 1)],
+    spawns: EDGE_SPAWNS,
+  },
+  {
+    id: "cave-pockets",
+    types: ["combat", "elite", "treasure"],
+    themes: ["cavern"],
+    obstacles: [block(3, 2, 2, 3), block(19, 2, 2, 3), block(3, 9, 2, 3), block(19, 9, 2, 3)],
+    spawns: [{ x: 7, y: 4 }, { x: 16, y: 4 }, { x: 7, y: 9 }, { x: 16, y: 9 }, { x: 12, y: 3 }],
+  },
+  {
+    id: "vault",
+    types: ["treasure"],
+    obstacles: [block(9, 4, 1, 1), block(14, 4, 1, 1), block(9, 9, 1, 1), block(14, 9, 1, 1)],
+    spawns: EDGE_SPAWNS,
+  },
+  {
+    id: "market",
+    types: ["shop"],
+    obstacles: [block(3, 3, 2, 1), block(19, 3, 2, 1), block(3, 10, 2, 1), block(19, 10, 2, 1)],
+    spawns: EDGE_SPAWNS,
+  },
+  {
+    id: "arena-open",
+    types: ["boss"],
+    obstacles: [],
+    spawns: [{ x: 6, y: 4 }, { x: 17, y: 4 }, { x: 6, y: 9 }, { x: 17, y: 9 }],
   },
   {
     id: "arena",

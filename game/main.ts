@@ -3,6 +3,7 @@ import { registerPhaserExtensions } from "./phaserExtensions";
 import { BootScene } from "./scenes/BootScene";
 import { MenuScene } from "./scenes/MenuScene";
 import { DungeonScene } from "./scenes/DungeonScene";
+import { HeroSelectScene } from "./scenes/HeroSelectScene";
 import { UIScene } from "./scenes/UIScene";
 import { GameOverScene } from "./scenes/GameOverScene";
 import { getSettings, getAllKeyCodes } from "@/lib/settings";
@@ -33,7 +34,7 @@ export function startGame(containerId: string): Phaser.Game {
         capture: captureKeys,
       },
     },
-    scene: [BootScene, MenuScene, DungeonScene, UIScene, GameOverScene],
+    scene: [BootScene, MenuScene, HeroSelectScene, DungeonScene, UIScene, GameOverScene],
   };
 
   registerPhaserExtensions();

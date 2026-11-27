@@ -40,8 +40,25 @@ export const NINJA_TREE: TalentTree = {
   ],
 };
 
+export const HUNTER_TREE: TalentTree = {
+  id: "hunter",
+  name: "Way of the Hunt",
+  nodes: [
+    { id: "quick_draw", name: "Quick Draw", description: "Throw cooldown", tier: 1, requires: [], maxRanks: 3, values: [-0.1, -0.2, -0.3], stat: "rangedCooldown", kind: "percent" },
+    { id: "eagle_eye", name: "Eagle Eye", description: "Crit chance", tier: 1, requires: [], maxRanks: 3, values: [0.05, 0.1, 0.15], stat: "critChance", kind: "flat" },
+    { id: "trail_runner", name: "Trail Runner", description: "Run speed", tier: 1, requires: [], maxRanks: 3, values: [0.08, 0.16, 0.25], stat: "moveSpeed", kind: "percent" },
+    { id: "heavy_arrows", name: "Heavy Arrows", description: "Ranged damage", tier: 2, requires: ["eagle_eye"], maxRanks: 3, values: [0.15, 0.3, 0.5], stat: "rangedDamage", kind: "percent" },
+    { id: "split_shot", name: "Split Shot", description: "Chance to shoot 3", tier: 2, requires: ["quick_draw"], maxRanks: 3, values: [0.1, 0.22, 0.4], stat: "tripleShotChance", kind: "flat" },
+    { id: "hardy", name: "Hardy", description: "Max health", tier: 2, requires: ["trail_runner"], maxRanks: 2, values: [1, 2], stat: "maxHealth", kind: "flat" },
+    { id: "deadeye", name: "Deadeye", description: "Crit damage", tier: 3, requires: ["heavy_arrows"], maxRanks: 2, values: [0.5, 1], stat: "critMultiplier", kind: "flat" },
+    { id: "arrow_storm", name: "Arrow Storm", description: "Chance to shoot all around", tier: 3, requires: ["split_shot"], maxRanks: 2, values: [0.12, 0.25], stat: "burstShotChance", kind: "flat" },
+    { id: "nimble", name: "Nimble", description: "Dodge cooldown", tier: 3, requires: ["hardy"], maxRanks: 2, values: [-0.2, -0.35], stat: "dodgeCooldown", kind: "percent" },
+  ],
+};
+
 export const TALENT_TREES: Readonly<Record<string, TalentTree>> = {
   [NINJA_TREE.id]: NINJA_TREE,
+  [HUNTER_TREE.id]: HUNTER_TREE,
 };
 
 export const DEFAULT_TALENT_TREE_ID = NINJA_TREE.id;

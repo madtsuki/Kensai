@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getEnemyHp } from "./scaling";
+import { getBossHp, getEnemyDamage, getEnemyHp } from "./scaling";
 import { MAX_POINTS_PER_SECOND, POINTS_PER_KILL } from "../shared/scoring";
 import { makeEnemyProfile } from "../content/testProfiles";
 
@@ -15,9 +15,14 @@ describe("enemy scaling", () => {
     expect(getEnemyHp(3, profile)).toBeGreaterThan(getEnemyHp(2, profile));
   });
 
-  it("elites and bosses are tougher", () => {
+  it("elites are tougher", () => {
     expect(getEnemyHp(1, profile, "elite")).toBeGreaterThan(getEnemyHp(1, profile));
-    expect(getEnemyHp(1, profile, "boss")).toBeGreaterThan(getEnemyHp(1, profile, "elite"));
+  });
+
+  it("bosses and enemy damage scale per floor", () => {
+    expect(getBossHp(3, 100)).toBeGreaterThan(getBossHp(1, 100));
+    expect(getEnemyDamage(1, 1)).toBe(1);
+    expect(getEnemyDamage(3, 1)).toBe(2);
   });
 
   it("never gives an enemy less than 1 HP", () => {

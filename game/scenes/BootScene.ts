@@ -2,13 +2,16 @@ import * as Phaser from "phaser";
 import { CharacterLoader } from "../loaders/CharacterLoader";
 import {
   getHeroProfile,
-  PLAYER_CHARACTER_ID,
+  heroAnimationPrefix,
+  heroFacesetKey,
+  V1_HERO_IDS,
   HERO_PROFILES,
   DEFAULT_HERO_PROFILE,
 } from "../content/heroes";
 import { createEnemyAnimations, preloadEnemy } from "../loaders/EnemyLoader";
 import { createFxAnimations, preloadFx } from "../loaders/FxLoader";
 import { createDungeonAnimations, preloadDungeon } from "../loaders/DungeonLoader";
+import { createBossAnimations, preloadBosses } from "../loaders/BossLoader";
 import { PICKUP_TEXTURES } from "../entities/Pickup";
 import { AUGMENT_ICON_IDS, AUGMENT_ICONS, augmentIconKey } from "../content/augments";
 import { assetPath } from "../loaders/assetPath";
@@ -21,11 +24,13 @@ export class BootScene extends Phaser.Scene {
   }
 
   preload() {
-    // Load player character (change PLAYER_CHARACTER_ID in content/heroes.ts to switch)
-    const heroProfile =
-      getHeroProfile(PLAYER_CHARACTER_ID) ?? DEFAULT_HERO_PROFILE;
-    const characterLoader = new CharacterLoader(this, heroProfile);
-    characterLoader.preload("player");
+    // Playable heroes: one animation set per v1 hero, plus facesets for hero select.
+    for (const heroId of V1_HERO_IDS) {
+      const hero = getHeroProfile(heroId) ?? DEFAULT_HERO_PROFILE;
+      new CharacterLoader(this, hero).preload(heroAnimationPrefix(heroId));
+      this.load.image(heroFacesetKey(heroId), assetPath(`${hero.assetPath}/Faceset.png`));
+    }
+    preloadBosses(this);
 
     // Projectiles: load unique textures from hero profiles
     const projectileAssets = new Map<string, string>();
@@ -61,10 +66,11 @@ export class BootScene extends Phaser.Scene {
   }
 
   create() {
-    const heroProfile =
-      getHeroProfile(PLAYER_CHARACTER_ID) ?? DEFAULT_HERO_PROFILE;
-    const characterLoader = new CharacterLoader(this, heroProfile);
-    characterLoader.createAnimations("player");
+    for (const heroId of V1_HERO_IDS) {
+      const hero = getHeroProfile(heroId) ?? DEFAULT_HERO_PROFILE;
+      new CharacterLoader(this, hero).createAnimations(heroAnimationPrefix(heroId));
+    }
+    createBossAnimations(this);
     for (const profile of Object.values(ALL_ENEMY_PROFILES)) {
       createEnemyAnimations(this, profile);
     }

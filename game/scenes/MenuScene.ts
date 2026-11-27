@@ -1,5 +1,4 @@
 import * as Phaser from "phaser";
-import { startRun } from "./startRun";
 import { getAudioManager } from "../services/AudioManager";
 import { HUD_SCORE_COLOR, HUD_FONT_FAMILY } from "../config/ui";
 import { EventBus } from "../EventBus";
@@ -63,6 +62,6 @@ export class MenuScene extends Phaser.Scene {
   private onPlay(): void {
     if (this.starting) return;
     this.starting = true;
-    void startRun(this);
+    this.scene.start("HeroSelectScene");
   }
 }

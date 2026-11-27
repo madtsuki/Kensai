@@ -1,20 +1,15 @@
 import type { Rng } from "../../core/rng";
 import { MONSTER_PROFILES } from "../../content/enemies/monsters";
 import type { EncounterWave, FloorTheme, RoomType } from "./types";
+import { BALANCE } from "../../content/balance";
 
-/** Enemies that can appear on each floor theme. Bosses arrive in Phase 5. */
+/** Enemies that can appear on each floor theme. Bosses live in content/bosses.ts. */
 export const THEME_ENEMY_POOLS: Readonly<Record<FloorTheme, readonly string[]>> = {
   dungeon: ["skull_blue", "slime", "blue_bat", "spider_yellow"],
   cavern: ["slime", "bear", "mushroom", "cyclope", "blue_bat"],
   temple: ["cyclope", "bear", "spider_yellow", "mushroom", "skull_blue"],
 };
 
-/** Stand-in boss per theme until real bosses land (Phase 5): a scaled-up elite. */
-export const THEME_BOSS_STAND_IN: Readonly<Record<FloorTheme, string>> = {
-  dungeon: "bear",
-  cavern: "cyclope",
-  temple: "mushroom",
-};
 
 /** Budget points an enemy costs: its XP value, at least 1. */
 export function enemyCost(enemyId: string): number {
@@ -23,25 +18,16 @@ export function enemyCost(enemyId: string): number {
   return Math.max(1, profile.xp);
 }
 
-const ROOM_TYPE_BUDGET_MULTIPLIER: Readonly<Record<RoomType, number>> = {
-  start: 0,
-  combat: 1,
-  elite: 1.6,
-  treasure: 0,
-  shop: 0,
-  boss: 1.2,
-};
-
 /** Base budget for a combat room on a floor; grows each floor. */
 export function floorDifficulty(floor: number): number {
-  return 6 + (floor - 1) * 4;
+  return BALANCE.encounters.baseBudget + (floor - 1) * BALANCE.encounters.budgetPerFloor;
 }
 
 export function roomBudget(floor: number, type: RoomType): number {
-  return Math.round(floorDifficulty(floor) * ROOM_TYPE_BUDGET_MULTIPLIER[type]);
+  return Math.round(floorDifficulty(floor) * BALANCE.encounters.roomTypeMultiplier[type]);
 }
 
-export const MAX_ENEMIES_PER_WAVE = 6;
+export const MAX_ENEMIES_PER_WAVE = BALANCE.encounters.maxEnemiesPerWave;
 
 /**
  * Split a budget into waves of enemies from the theme pool. Deterministic for

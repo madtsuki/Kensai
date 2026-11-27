@@ -2,6 +2,9 @@ import * as Phaser from "phaser";
 import type { EnemyProfile } from "../content/types";
 import { StatusEffectSet } from "../combat/StatusEffects";
 
+export const ELITE_AFFIXES = ["fast", "shielded", "explosive"] as const;
+export type EliteAffix = (typeof ELITE_AFFIXES)[number];
+
 let nextEnemyId = 0;
 
 /**
@@ -17,6 +20,12 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
   summonerId: string | null = null;
   /** Encounter rank: elites and the floor boss are scaled up. */
   rank: "normal" | "elite" | "boss" = "normal";
+  /** Elite modifier (Phase 5). */
+  affix: EliteAffix | null = null;
+  /** Shielded elites block this many hits before taking damage. */
+  blockHits = 0;
+  /** Movement multiplier from affixes (fast elites). */
+  speedMultiplier = 1;
   protected knockbackUntil = 0;
   readonly statuses = new StatusEffectSet();
 
@@ -43,6 +52,13 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
 
   takeDamage(amount: number): void {
     this.currentHp = Math.max(0, this.currentHp - amount);
+  }
+
+  /** Shielded elites: consume a block instead of taking the hit. */
+  tryBlock(): boolean {
+    if (this.blockHits <= 0) return false;
+    this.blockHits -= 1;
+    return true;
   }
 
   /** Push the enemy; resistance reduces the push and shortens it. */

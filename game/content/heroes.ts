@@ -17,9 +17,11 @@ const HERO_PROFILE_ENTRIES = {
   NinjaDark: {
     id: "NinjaDark",
     displayName: "Shadow Ninja",
-    description: "Swift and deadly.",
+    description: "Blade master. Hits hard up close and dodges often.",
     assetPath: "Actor/Characters/NinjaDark",
     stats: { speed: 220, maxHealth: 3, projectileDamage: 1 },
+    baseStats: { meleeDamage: 1.4, dodgeCooldown: 700, rangedCooldown: 450 },
+    talentTreeId: "ninja",
     projectileTextureKey: "projectile-shuriken",
     projectileAssetPath: "Items/Projectile/Shuriken.png",
   },
@@ -42,8 +44,11 @@ const HERO_PROFILE_ENTRIES = {
   Cavegirl: {
     id: "Cavegirl",
     displayName: "Cavegirl",
+    description: "Archer. Fast, strong arrows; weak in melee.",
     assetPath: "Actor/Characters/Cavegirl",
-    stats: { speed: 200, maxHealth: 3, projectileDamage: 1 },
+    stats: { speed: 200, maxHealth: 3, projectileDamage: 1.6 },
+    baseStats: { meleeDamage: 0.7, rangedCooldown: 200, critChance: 0.08 },
+    talentTreeId: "hunter",
     projectileTextureKey: "projectile-arrow",
     projectileAssetPath: "Items/Projectile/Arrow.png",
   },
@@ -70,8 +75,27 @@ export const HERO_PROFILES: Readonly<Record<string, HeroProfile>> = HERO_PROFILE
 /** Fallback when a configured hero id is unknown. */
 export const DEFAULT_HERO_PROFILE: HeroProfile = HERO_PROFILE_ENTRIES.Boy;
 
-/** Character to use as the player. Change this to switch characters. */
-export const PLAYER_CHARACTER_ID = "NinjaDark";
+/** Heroes playable in v1. Other pack characters become cosmetics later. */
+export const V1_HERO_IDS = ["NinjaDark", "Cavegirl"] as const;
+export type V1HeroId = (typeof V1_HERO_IDS)[number];
+
+/** Hero used when nothing has been selected yet. */
+export const PLAYER_CHARACTER_ID: V1HeroId = "NinjaDark";
+
+/** Animation/texture prefix for a hero (BootScene loads one set per v1 hero). */
+export function heroAnimationPrefix(heroId: string): string {
+  return `hero-${heroId}`;
+}
+
+export function heroFacesetKey(heroId: string): string {
+  return `hero-${heroId}-faceset`;
+}
+
+/** Resolve a stored hero id to a playable v1 hero, falling back to the default. */
+export function resolveV1Hero(heroId: string | null | undefined): HeroProfile {
+  const id = V1_HERO_IDS.find((candidate) => candidate === heroId) ?? PLAYER_CHARACTER_ID;
+  return HERO_PROFILES[id] ?? DEFAULT_HERO_PROFILE;
+}
 
 export function getHeroProfile(id: string): HeroProfile | undefined {
   return HERO_PROFILES[id];

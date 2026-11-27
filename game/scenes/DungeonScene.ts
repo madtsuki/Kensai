@@ -7,15 +7,20 @@ import type { DungeonSceneData } from "./startRun";
 import type { GameOverData } from "./GameOverScene";
 import { COMBAT_TUNING, PLAYER_INVINCIBILITY_MS, PROJECTILE_SPEED } from "../config/gameplay";
 import {
-  BOSS_STAND_IN_SCALE,
   ELITE_SCALE,
+  getBossHp,
+  getEnemyDamage,
   FLOOR_CLEAR_POINTS,
   getEnemyHp,
   ROOM_CLEAR_POINTS,
   type EncounterRank,
 } from "../config/scaling";
 import { DUNGEON_CAMERA } from "../config/ui";
-import { getHeroProfile, PLAYER_CHARACTER_ID, DEFAULT_HERO_PROFILE } from "../content/heroes";
+import { DEFAULT_HERO_PROFILE, heroAnimationPrefix, resolveV1Hero } from "../content/heroes";
+import { getBoss, isBossId } from "../content/bosses";
+import { Boss } from "../entities/Boss";
+import { ELITE_AFFIXES, type EliteAffix } from "../entities/Enemy";
+import { BALANCE } from "../content/balance";
 import { ALL_ENEMY_PROFILES } from "../content/enemies";
 import type { EnemyProjectileConfig, HeroProfile } from "../content/types";
 import { Enemy } from "../entities/Enemy";
@@ -118,6 +123,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
   private floorOverlayVisible = false;
   private paused = false;
   private sessionId: string | null = null;
+  private heroId: string | undefined = undefined;
   private continueRun = false;
 
   constructor() {
@@ -127,6 +133,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
   init(data: Partial<DungeonSceneData>) {
     this.sessionId = data.sessionId ?? null;
     this.continueRun = data.continueRun ?? false;
+    this.heroId = data.heroId;
   }
 
   /** Phaser never calls a `shutdown()` method; cleanup is bound to the SHUTDOWN event in create(). */
@@ -162,7 +169,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     this.settings = getSettings();
     this.setupInput();
 
-    this.heroProfile = getHeroProfile(PLAYER_CHARACTER_ID) ?? DEFAULT_HERO_PROFILE;
+    this.heroProfile = this.continueRun ? RunState.get().hero : resolveV1Hero(this.heroId);
     if (!this.continueRun) {
       RunState.start({ hero: this.heroProfile, sessionId: this.sessionId });
     }
@@ -176,7 +183,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     const startRoom = plan.rooms.find((room) => room.id === plan.startRoomId);
     if (startRoom === undefined) throw new Error("Floor plan has no start room");
     const spawn = this.floor.roomCenter(startRoom);
-    this.player = new Player(this, spawn.x, spawn.y, "player");
+    this.player = new Player(this, spawn.x, spawn.y, heroAnimationPrefix(this.heroProfile.id));
 
     const camera = this.cameras.main;
     camera.setBackgroundColor(THEME_TILES[plan.theme].background);
@@ -354,7 +361,12 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
       const marker = markers[index % markers.length];
       if (marker === undefined) return;
       const point = this.floor.spawnPoint(room, marker);
-      const rank: EncounterRank = isBossWave ? "boss" : room.type === "elite" ? "elite" : "normal";
+      if (isBossWave && isBossId(enemyId)) {
+        const center = this.floor.roomCenter(room);
+        this.spawnBoss(enemyId, center.x, center.y - 60);
+        return;
+      }
+      const rank: EncounterRank = room.type === "elite" ? "elite" : "normal";
       this.spawnEnemy(enemyId, point.x, point.y, rank);
     });
   }
@@ -363,15 +375,49 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     const profile = ALL_ENEMY_PROFILES[enemyId];
     if (profile === undefined) return null;
     const enemy = this.add.enemy(x, y, profile, getEnemyHp(RunState.get().getFloor(), profile, rank));
-    if (rank !== "normal") {
-      enemy.setScale(enemy.scaleX * (rank === "boss" ? BOSS_STAND_IN_SCALE : ELITE_SCALE));
-      enemy.rank = rank;
+    if (rank === "elite") {
+      enemy.setScale(enemy.scaleX * ELITE_SCALE);
+      enemy.rank = "elite";
+      this.applyAffix(enemy, RunState.get().rng.stream("spawns").pick(ELITE_AFFIXES));
     }
     enemy.setAlpha(0);
     this.tweens.add({ targets: enemy, alpha: 1, duration: 300 });
     enemy.hunt(this.time.now);
     this.enemies.add(enemy);
     return enemy;
+  }
+
+  private spawnBoss(bossId: string, x: number, y: number): void {
+    const boss = getBoss(bossId);
+    if (boss === undefined) return;
+    const instance = new Boss(this, x, y, boss, getBossHp(RunState.get().getFloor(), boss.baseHp));
+    instance.setAlpha(0);
+    this.tweens.add({ targets: instance, alpha: 1, duration: 500 });
+    this.enemies.add(instance);
+    this.cameras.main.shake(300, 0.004);
+    EventBus.emit("boss-health", boss.id, instance.currentHp, instance.maxHp);
+  }
+
+  /** Elite modifiers: fast (speed), shielded (blocks the first hits), explosive (bursts on death). */
+  private applyAffix(enemy: Enemy, affix: EliteAffix): void {
+    enemy.affix = affix;
+    switch (affix) {
+      case "fast":
+        enemy.speedMultiplier = 1.5;
+        enemy.setTint(0xffe066);
+        return;
+      case "shielded":
+        enemy.blockHits = 3;
+        enemy.setTint(0x8ad4ff);
+        return;
+      case "explosive":
+        enemy.setTint(0xff8a3d);
+        return;
+      default: {
+        const exhaustiveCheck: never = affix;
+        throw new Error(`Unhandled affix: ${String(exhaustiveCheck)}`);
+      }
+    }
   }
 
   private aliveEnemies(): number {
@@ -636,6 +682,11 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     origin: { readonly x: number; readonly y: number }
   ): void {
     const runState = RunState.get();
+    if (source !== "effect" && enemy.tryBlock()) {
+      this.damageNumbers.show(enemy.x, enemy.y - enemy.displayHeight / 2, 0, "normal");
+      getAudioManager(this)?.playSfx("hit");
+      return;
+    }
     // Effects (DoTs, explosions) never crit, so they cannot chain into crit-triggered augments.
     const critStats = source === "effect" ? { critChance: 0, critMultiplier: 1 } : runState.getStats();
     const roll = rollDamage(baseDamage, critStats, runState.rng.stream("combat"));
@@ -665,6 +716,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
       y: enemy.y,
     });
 
+    if (enemy instanceof Boss) EventBus.emit("boss-health", enemy.definition.id, enemy.currentHp, enemy.maxHp);
     if (enemy.isDead()) this.killEnemy(enemy);
   }
 
@@ -685,10 +737,21 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
 
     const lootRng = runState.rng.stream("loot");
     this.dropPickups(enemy.x, enemy.y, "gold", lootRng.int(enemy.profile.goldDrop.min, enemy.profile.goldDrop.max));
-    const xp = enemy.profile.xp * (enemy.rank === "boss" ? 8 : enemy.rank === "elite" ? 2 : 1);
+    const isBoss = enemy instanceof Boss;
+    const xp = enemy.profile.xp * (enemy.rank === "elite" ? BALANCE.rewards.eliteXpMultiplier : 1);
     this.dropPickups(enemy.x, enemy.y, "xp", xp);
     if (lootRng.chance(HEART_DROP_CHANCE)) this.dropPickups(enemy.x, enemy.y, "heart", 1);
-    runState.addScore(enemy.getPoints() * (enemy.rank === "boss" ? 10 : enemy.rank === "elite" ? 2 : 1));
+    runState.addScore(enemy.getPoints() * (enemy.rank === "elite" ? BALANCE.rewards.eliteKillPointsMultiplier : 1));
+    if (isBoss) {
+      EventBus.emit("boss-defeated", enemy.profile.id);
+      this.enemyProjectiles.despawnAll();
+      this.cameras.main.flash(300, 255, 255, 255);
+    }
+    if (enemy.affix === "explosive") {
+      const { x, y } = enemy;
+      this.telegraphCircle(x, y, 60, 450);
+      this.time.delayedCall(450, () => this.damagePlayerInRadius(x, y, 60, 1, "explosive"));
+    }
     runState.incrementCounter("kills", 1);
     runState.incrementFloorKill();
     runState.hooks.emit("onKill", { targetId: enemy.enemyId, enemyId: enemy.profile.id, x: enemy.x, y: enemy.y });
@@ -742,7 +805,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
   private onEnemyContact(enemyBody: Parameters<Phaser.Types.Physics.Arcade.ArcadePhysicsCallback>[0]): void {
     const enemy = toGameObject(enemyBody);
     if (!(enemy instanceof Enemy) || !enemy.active || enemy.alpha < 0.9) return;
-    this.damagePlayer(enemy.getDamage(), enemy.profile.id, enemy);
+    this.damagePlayer(getEnemyDamage(RunState.get().getFloor(), enemy.getDamage()), enemy.profile.id, enemy);
   }
 
   private onEnemyProjectileHit(projectileBody: Parameters<Phaser.Types.Physics.Arcade.ArcadePhysicsCallback>[0]): void {
@@ -754,6 +817,33 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
   }
 
   // ---- CombatScene (used by Monster AI) --------------------------------------
+
+  telegraphCircle(x: number, y: number, radius: number, durationMs: number): void {
+    const circle = this.add.circle(x, y, radius, 0xff4466, 0.12).setStrokeStyle(2, 0xff4466, 0.9).setDepth(3);
+    this.tweens.add({ targets: circle, fillAlpha: 0.35, duration: durationMs, onComplete: () => circle.destroy() });
+  }
+
+  telegraphLine(x: number, y: number, angle: number, length: number, durationMs: number): void {
+    const line = this.add
+      .rectangle(x, y, length, 18, 0xff4466, 0.18)
+      .setOrigin(0, 0.5)
+      .setRotation(angle)
+      .setStrokeStyle(1, 0xff4466, 0.8)
+      .setDepth(3);
+    this.tweens.add({ targets: line, fillAlpha: 0.4, duration: durationMs, onComplete: () => line.destroy() });
+  }
+
+  damagePlayerInRadius(x: number, y: number, radius: number, damage: number, sourceId: string): void {
+    this.flashRingOnce(x, y, radius);
+    if (Phaser.Math.Distance.Between(x, y, this.player.x, this.player.y) <= radius) {
+      this.damagePlayer(damage, sourceId, { x, y });
+    }
+  }
+
+  private flashRingOnce(x: number, y: number, radius: number): void {
+    const ring = this.add.circle(x, y, radius, 0xff4466, 0.25).setDepth(11);
+    this.tweens.add({ targets: ring, alpha: 0, duration: 220, onComplete: () => ring.destroy() });
+  }
 
   fireEnemyProjectile(from: Enemy, angle: number, config: EnemyProjectileConfig): void {
     getAudioManager(this)?.playSfx("enemyShoot");

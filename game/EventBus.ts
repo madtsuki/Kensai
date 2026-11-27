@@ -12,6 +12,8 @@ export interface EventMap {
   "draft-picked": [augmentId: string | null];
   "talents-opened": [];
   "talents-closed": [];
+  "boss-health": [bossId: string, hp: number, maxHp: number];
+  "boss-defeated": [bossId: string];
   "pause-requested": [];
   "pause-resume": [];
   "pause-quit": [];

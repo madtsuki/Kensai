@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { generateFloor, MAX_ROOMS, MIN_ROOMS, roomAtGrid } from "./generateFloor";
 import { DIRECTION_OFFSETS, OPPOSITE_DIRECTION, type FloorPlan } from "./types";
-import { doorLane, getRoomTemplate, rectsOverlap } from "./templates";
+import { doorLane, getRoomTemplate, rectsOverlap, ROOM_TEMPLATES } from "./templates";
 import { enemyCost, wavesCost } from "./encounters";
 import { createRng } from "../../core/rng";
 import { planWaves } from "./encounters";
@@ -99,6 +99,25 @@ describe("generateFloor", () => {
           expect(wavesCost(room.waves)).toBeLessThanOrEqual(room.enemyBudget);
         }
       }
+    }
+  });
+
+  it("only uses templates allowed on the floor's theme", () => {
+    for (const plan of plans) {
+      for (const room of plan.rooms) {
+        const template = getRoomTemplate(room.templateId);
+        if (template.themes !== undefined) expect(template.themes).toContain(plan.theme);
+      }
+    }
+  });
+
+  it("offers about ten templates per theme", () => {
+    for (const theme of ["dungeon", "cavern", "temple"] as const) {
+      const available = ROOM_TEMPLATES.filter((template) => template.themes === undefined || template.themes.includes(theme));
+      expect(available.length).toBeGreaterThanOrEqual(9);
+      expect(available.filter((template) => template.types.includes("shop")).length).toBeGreaterThanOrEqual(2);
+      expect(available.filter((template) => template.types.includes("treasure")).length).toBeGreaterThanOrEqual(2);
+      expect(available.filter((template) => template.types.includes("boss")).length).toBeGreaterThanOrEqual(1);
     }
   });
 

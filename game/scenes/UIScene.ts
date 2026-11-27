@@ -6,6 +6,7 @@ import { TalentTreeOverlay } from "../ui/TalentTreeOverlay";
 import { DraftOverlay } from "../ui/DraftOverlay";
 import { Minimap } from "../ui/Minimap";
 import { PauseOverlay } from "../ui/PauseOverlay";
+import { BossHealthBar } from "../ui/BossHealthBar";
 import { MINIMAP_STYLE } from "../config/ui";
 
 type OpenOverlay = "none" | "pause" | "talentsBrowse" | "floorComplete" | "draft";
@@ -17,6 +18,7 @@ export class UIScene extends Phaser.Scene {
   private talentOverlay: TalentTreeOverlay | null = null;
   private draftOverlay: DraftOverlay | null = null;
   private pauseOverlay: PauseOverlay | null = null;
+  private bossBar: BossHealthBar | null = null;
   private open: OpenOverlay = "none";
 
   constructor() {
@@ -31,6 +33,7 @@ export class UIScene extends Phaser.Scene {
     this.hud = new HUD(this, RunState.get());
     this.hud.create({ width });
     this.minimap = new Minimap(this, width - 24, MINIMAP_STYLE.top);
+    this.bossBar = new BossHealthBar(this);
 
     this.talentOverlay = new TalentTreeOverlay(this, { onClose: () => this.closeTalents() });
     this.draftOverlay = new DraftOverlay(this, { onPick: (augmentId) => this.pickDraft(augmentId) });
@@ -116,6 +119,8 @@ export class UIScene extends Phaser.Scene {
     EventBus.removeListener("pause-requested", this.showPauseOverlay);
     this.hud?.destroy();
     this.minimap?.destroy();
+    this.bossBar?.destroy();
+    this.bossBar = null;
     this.talentOverlay?.destroy();
     this.draftOverlay?.destroy();
     this.pauseOverlay?.destroy();

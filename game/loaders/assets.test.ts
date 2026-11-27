@@ -6,6 +6,8 @@ import { HERO_PROFILES } from "../content/heroes";
 import { DUNGEON_TILESETS } from "../dungeon/tiles";
 import { SLASH_FX } from "./FxLoader";
 import { AUDIO_ASSETS } from "../config/audio";
+import { BOSSES } from "../content/bosses";
+import { V1_HERO_IDS } from "../content/heroes";
 
 /** Every runtime asset the game references must exist under public/assets (case-sensitive on Linux). */
 const PUBLIC_ASSETS = join(process.cwd(), "public", "assets");
@@ -46,6 +48,20 @@ describe("runtime assets", () => {
       "Items/Potion/Heart.png",
     ]) {
       expect(assetExists(path), path).toBe(true);
+    }
+  });
+
+  it("has every boss sheet and hero faceset", () => {
+    for (const boss of BOSSES) {
+      for (const file of [boss.idle.file, boss.walk?.file, boss.faceset]) {
+        if (file === undefined) continue;
+        expect(assetExists(`${boss.assetPath}/${file}`), file).toBe(true);
+      }
+    }
+    for (const heroId of V1_HERO_IDS) {
+      const hero = HERO_PROFILES[heroId];
+      expect(hero).toBeDefined();
+      if (hero !== undefined) expect(assetExists(`${hero.assetPath}/Faceset.png`)).toBe(true);
     }
   });
 

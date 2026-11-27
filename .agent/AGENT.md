@@ -43,6 +43,8 @@ When adding a rule, give it a `paths:` list matching its `globs:` (omit both and
 ```
 BootScene → MenuScene
               ↓ (Play)
+           HeroSelectScene
+              ↓ (pick hero)
            DungeonScene (+ UIScene overlay)
               ↓ (boss cleared → portal → restart with continueRun)
            DungeonScene (next floor)
@@ -81,7 +83,7 @@ API routes (e.g. /api/health, /api/sessions, /api/scores)
 | `game/main.ts` | Phaser config (size, physics, scenes) |
 | `game/EventBus.ts` | Event emitter for cross-framework communication |
 | `game/phaserExtensions.ts` | Registers `this.add.enemy()` factory extension |
-| `game/scenes/` | BootScene, MenuScene, DungeonScene, UIScene, GameOverScene |
+| `game/scenes/` | BootScene, MenuScene, HeroSelectScene, DungeonScene, UIScene, GameOverScene |
 | `game/config/` | Config/constants |
 | `game/config/ui.ts` | HUD styling (colors, font sizes, positions) |
 | `game/config/gameplay.ts` | PLAYER_SPEED, PROJECTILE_SPEED, ENEMY_SPEED, etc. |
@@ -100,7 +102,12 @@ API routes (e.g. /api/health, /api/sessions, /api/scores)
 | `game/ui/` | HUD (HP, level/XP, shield, gold), Minimap, TalentTreeOverlay (also the floor-complete screen), DraftOverlay, PauseOverlay, DamageNumbers, OverlayKit |
 | `game/builds/` | Augment drafting (`draft.ts`), `AugmentRuntime` (subscribes augment hooks), `AugmentEffects` interface the scene implements |
 | `game/content/augments.ts` | ~27 augments: rarity, tags, stacks, stat bonuses and/or hook behaviors; shop prices |
-| `game/content/talents.ts` | Per-hero talent trees (3 tiers, prerequisites) and the XP curve |
+| `game/content/talents.ts` | Per-hero talent trees (ninja, hunter; 3 tiers, prerequisites) and the XP curve |
+| `game/content/bosses.ts` | Giant Slime, Red Samurai, Demon Cyclop: sheets, HP, phases and attack patterns; boss per floor theme |
+| `game/content/balance.ts` | Balance table: enemy/boss scaling, encounter budgets, rewards, shop prices |
+| `game/combat/BossBrain.ts` | Phaser-free boss AI: HP-threshold phases cycling slam/dash/fan/spiral/summon patterns |
+| `game/entities/Boss.ts` | Boss entity executing BossBrain patterns; elites get affixes (fast, shielded, explosive) via `Enemy.affix` |
+| `game/ui/BossHealthBar.ts` | Boss name, faceset and HP bar |
 | `game/combat/StatusEffects.ts` | Burn, poison, bleed, slow (Phaser-free) |
 | `game/entities/Pickup.ts` | Gold, XP gems, hearts, potions with magnet pull |
 | `game/shared/dungeon/` | Phaser-free floor generator (`generateFloor`), room templates, encounter budgets, `FloorPlan` types |

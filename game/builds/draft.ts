@@ -6,6 +6,7 @@ import {
   type AugmentDefinition,
   type Rarity,
 } from "../content/augments";
+import { BALANCE } from "../content/balance";
 
 export const DRAFT_SOURCES = ["roomClear", "treasure", "elite", "boss", "shop"] as const;
 export type DraftSource = (typeof DRAFT_SOURCES)[number];
@@ -20,7 +21,7 @@ export const SOURCE_MIN_RARITY: Readonly<Record<DraftSource, Rarity>> = {
 };
 
 /** Chance that clearing a normal combat room offers a draft. */
-export const ROOM_CLEAR_DRAFT_CHANCE = 0.35;
+export const ROOM_CLEAR_DRAFT_CHANCE = BALANCE.rewards.roomClearDraftChance;
 
 /** Each owned augment sharing a tag adds this much to a candidate's weight multiplier (capped). */
 export const TAG_SYNERGY_BONUS = 0.5;

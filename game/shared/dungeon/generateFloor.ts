@@ -1,5 +1,6 @@
 import { createRng, type Rng } from "../../core/rng";
-import { planWaves, roomBudget, THEME_BOSS_STAND_IN } from "./encounters";
+import { planWaves, roomBudget } from "./encounters";
+import { THEME_BOSSES } from "../../content/bosses";
 import { doorLane, rectsOverlap, ROOM_TEMPLATES } from "./templates";
 import {
   DIRECTIONS,
@@ -122,9 +123,10 @@ function assignTypes(cells: Map<string, Cell>, distances: Map<string, number>, r
   return types;
 }
 
-function pickTemplate(type: RoomType, doors: readonly Direction[], rng: Rng): string {
+function pickTemplate(type: RoomType, theme: FloorTheme, doors: readonly Direction[], rng: Rng): string {
   const fits = ROOM_TEMPLATES.filter((template) => {
     if (!template.types.includes(type)) return false;
+    if (template.themes !== undefined && !template.themes.includes(theme)) return false;
     if (doors.some((side) => template.blockedSides?.includes(side) ?? false)) return false;
     // Obstacles must never cover a door lane on this room's door sides.
     return doors.every((side) => template.obstacles.every((obstacle) => !rectsOverlap(obstacle, doorLane(side))));
@@ -156,8 +158,8 @@ export function generateFloor(seed: string, floor: number): FloorPlan {
       const budget = roomBudget(floor, type);
       let waves = planWaves(budget, theme, encounterRng);
       if (type === "boss") {
-        // Stand-in boss leads the first wave; Phase 5 replaces it with a real boss.
-        waves = [[THEME_BOSS_STAND_IN[theme]], ...waves];
+        // The floor's boss is the first wave; adds come after.
+        waves = [[THEME_BOSSES[theme]], ...waves];
       }
       return {
         id: roomIdAt(cell.x, cell.y),
@@ -165,7 +167,7 @@ export function generateFloor(seed: string, floor: number): FloorPlan {
         gridY: cell.y,
         type,
         doors,
-        templateId: pickTemplate(type, doors, layoutRng),
+        templateId: pickTemplate(type, theme, doors, layoutRng),
         distance: distances.get(cellKey) ?? 0,
         enemyBudget: budget,
         waves,
