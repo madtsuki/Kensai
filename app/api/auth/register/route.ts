@@ -1,11 +1,12 @@
-import { db } from "@/lib/db";
+import { getDb } from "@/lib/db";
 import { users } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
+import { handleRoute } from "@/lib/api";
 
 const registerSchema = z.object({
-  email: z.string().min(1, "Email is required").email("Invalid email"),
+  email: z.email("Invalid email"),
   password: z
     .string()
     .min(8, "Password must be at least 8 characters")
@@ -13,7 +14,7 @@ const registerSchema = z.object({
   name: z.string().min(1, "Name is required").max(100, "Name too long"),
 });
 
-export async function POST(request: Request) {
+async function register(request: Request): Promise<Response> {
   let body: unknown;
   try {
     body = await request.json();
@@ -30,7 +31,7 @@ export async function POST(request: Request) {
 
   const { email, password, name } = parsed.data;
 
-  const [existing] = await db
+  const [existing] = await getDb()
     .select({ id: users.id })
     .from(users)
     .where(eq(users.email, email))
@@ -42,11 +43,15 @@ export async function POST(request: Request) {
 
   const passwordHash = await bcrypt.hash(password, 12);
 
-  await db.insert(users).values({
+  await getDb().insert(users).values({
     email,
     name,
     passwordHash,
   });
 
   return Response.json({ ok: true }, { status: 201 });
+}
+
+export async function POST(request: Request) {
+  return handleRoute(() => register(request));
 }

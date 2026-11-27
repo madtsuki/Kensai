@@ -12,16 +12,32 @@ const eslintConfig = defineConfig([
         "error",
         { assertionStyle: "never" },
       ],
-      "@typescript-eslint/no-unused-vars": [
-        "warn",
-        { argsIgnorePattern: "^_" },
-      ],
+      "@typescript-eslint/no-unused-vars": "error",
+      "import/no-default-export": "error",
+    },
+  },
+  {
+    // Next.js, NextAuth and tool configs require default exports.
+    files: [
+      "app/**/page.tsx",
+      "app/**/layout.tsx",
+      "app/**/not-found.tsx",
+      "app/**/error.tsx",
+      "app/**/loading.tsx",
+      "middleware.ts",
+      "*.config.{ts,mjs,js}",
+    ],
+    rules: {
+      "import/no-default-export": "off",
     },
   },
   globalIgnores([
     ".next/**",
     "out/**",
     "build/**",
+    "coverage/**",
+    "playwright-report/**",
+    "test-results/**",
     "next-env.d.ts",
     "node_modules/**",
     "assets/tilesets/*.tsx",

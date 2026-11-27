@@ -1,4 +1,4 @@
-import Phaser from "phaser";
+import * as Phaser from "phaser";
 import { GameState } from "../state/GameState";
 import { getAudioManager } from "../services/AudioManager";
 import {

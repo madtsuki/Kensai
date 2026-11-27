@@ -37,34 +37,36 @@ export class GameState {
     return GameState.instance;
   }
 
-  static reset(heroProfile?: HeroProfile): void {
-    if (GameState.instance !== null) {
-      const instance = GameState.instance;
-      if (heroProfile !== undefined) {
-        instance.baseMaxHealth = heroProfile.stats.maxHealth;
-        instance.projectileDamage = heroProfile.stats.projectileDamage;
-        instance.projectileTextureKey = heroProfile.projectileTextureKey;
-      } else {
-        instance.baseMaxHealth = PLAYER_MAX_HEALTH;
-        instance.projectileDamage = 1;
-        instance.projectileTextureKey = "projectile-shuriken";
-      }
-      const { sessionId, startedAt } = instance.state;
-      instance.state = {
-        sessionId,
-        score: 0,
-        startedAt,
-        stats: createInitialStats(),
-        inventory: [],
-        health: instance.baseMaxHealth,
-        round: 1,
-        roundKills: 0,
-        roundStartedAt: Date.now(),
-        talents: createInitialTalents(),
-        talentPoints: 0,
-      };
-      instance.state.health = instance.getMaxHealth();
-    }
+  /**
+   * Start a fresh run for the given hero. Creates the singleton if needed, so it is
+   * safe to call before anything else has touched GameState.
+   */
+  static reset(heroProfile: HeroProfile, sessionId: string | null): void {
+    const instance = GameState.get();
+    instance.baseMaxHealth = heroProfile.stats.maxHealth;
+    instance.projectileDamage = heroProfile.stats.projectileDamage;
+    instance.projectileTextureKey = heroProfile.projectileTextureKey;
+    const now = Date.now();
+    instance.state = {
+      sessionId,
+      score: 0,
+      startedAt: now,
+      stats: createInitialStats(),
+      inventory: [],
+      health: instance.baseMaxHealth,
+      round: 1,
+      roundKills: 0,
+      roundStartedAt: now,
+      talents: createInitialTalents(),
+      talentPoints: 0,
+    };
+    instance.state.health = instance.getMaxHealth();
+    EventBus.emit("game-state-changed");
+  }
+
+  /** Test-only: drop the singleton so each test starts clean. */
+  static clearForTests(): void {
+    GameState.instance = null;
   }
 
   getProjectileDamage(): number {
@@ -146,12 +148,6 @@ export class GameState {
   incrementStat(key: StatKey, delta = 1): void {
     this.state.stats[key] += delta;
     EventBus.emit("game-state-changed");
-  }
-
-  setSession(sessionId: string): void {
-    this.state.sessionId = sessionId;
-    this.state.startedAt = Date.now();
-    this.state.roundStartedAt = Date.now();
   }
 
   getSessionId(): string | null {

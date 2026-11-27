@@ -1,18 +1,19 @@
-import Phaser from "phaser";
+import * as Phaser from "phaser";
 import type {} from "../phaserExtensions";
 import { EventBus } from "../EventBus";
 import { GameState } from "../state/GameState";
 import { ApiService } from "../services/ApiService";
+import type { MainSceneData } from "./startRun";
 import {
   PROJECTILE_SPEED,
   PLAYER_INVINCIBILITY_MS,
 } from "../config/gameplay";
-import { ENEMY_SPAWN_INTERVAL as SPAWN_INTERVAL } from "../config/spawn";
+import { ENEMY_SPAWN_INTERVAL_MS } from "../config/scoring";
 import { getEnemyHpForRound, getSpawnCountForRound } from "../config/rounds";
 import {
   getHeroProfile,
   PLAYER_CHARACTER_ID,
-  HERO_PROFILES,
+  DEFAULT_HERO_PROFILE,
 } from "../config/profiles/heroes";
 import { pickWeightedMonster } from "../config/profiles/enemies/spawn";
 import { Enemy } from "../entities/Enemy";
@@ -43,20 +44,27 @@ export class MainScene extends Phaser.Scene {
   private invincibleUntil = 0;
   private roundOverlayVisible = false;
   private paused = false;
+  private sessionId: string | null = null;
 
   constructor() {
     super({ key: "MainScene" });
   }
 
-  shutdown() {
+  init(data: Partial<MainSceneData>) {
+    this.sessionId = data.sessionId ?? null;
+  }
+
+  /** Phaser never calls a `shutdown()` method; cleanup is bound to the SHUTDOWN event in create(). */
+  private cleanup(): void {
     this.scene.stop("UIScene");
     EventBus.removeListener("round-continue", this.onRoundContinue);
     EventBus.removeListener("pause-resume", this.onPauseResume);
     EventBus.removeListener("pause-quit", this.onPauseQuit);
   }
 
-  async create() {
+  create() {
     this.cameras.main.setBackgroundColor("#0a0a0f");
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanup());
 
     // Reset scene state (persists across retry when Phaser reuses the scene instance)
     this.gameOverTriggered = false;
@@ -64,18 +72,10 @@ export class MainScene extends Phaser.Scene {
     this.roundOverlayVisible = false;
     this.paused = false;
 
-    // Set up input immediately so update() can use keys before any async work completes
     this.setupInput();
 
-    this.heroProfile =
-      getHeroProfile(PLAYER_CHARACTER_ID) ?? HERO_PROFILES["Boy"];
-    GameState.reset(this.heroProfile);
-    if (GameState.get().getSessionId() === null) {
-      const session = await ApiService.createSession();
-      if (session !== null) {
-        GameState.get().setSession(session.sessionId);
-      }
-    }
+    this.heroProfile = getHeroProfile(PLAYER_CHARACTER_ID) ?? DEFAULT_HERO_PROFILE;
+    GameState.reset(this.heroProfile, this.sessionId);
 
     // Load tilemap
     this.map = this.make.tilemap({ key: "map" });
@@ -130,9 +130,9 @@ export class MainScene extends Phaser.Scene {
 
     // Collisions: enemies damage player on touch
     this.physics.add.overlap(
-      this.player,
       this.enemies,
-      (obj1, obj2) => this.playerHitByEnemy(obj1, obj2),
+      this.player,
+      (enemyBody) => this.playerHitByEnemy(enemyBody),
       undefined,
       this
     );
@@ -294,7 +294,7 @@ export class MainScene extends Phaser.Scene {
     }
 
     const round = GameState.get().getRound();
-    const profile = pickWeightedMonster(round);
+    const profile = pickWeightedMonster();
     const hp = getEnemyHpForRound(round, profile);
     const enemy = this.add.enemy(x, y, profile, hp);
     this.enemies.add(enemy);
@@ -302,7 +302,7 @@ export class MainScene extends Phaser.Scene {
 
   private startEnemySpawn() {
     this.time.addEvent({
-      delay: SPAWN_INTERVAL,
+      delay: ENEMY_SPAWN_INTERVAL_MS,
       callback: () => {
         if (this.roundOverlayVisible) return;
         const round = GameState.get().getRound();
@@ -326,14 +326,17 @@ export class MainScene extends Phaser.Scene {
     let rank: number | null = null;
 
     if (sessionId !== null) {
-      const payload = gameState.toApiPayload();
-      const result = await ApiService.submitScore({
-        sessionId: payload.sessionId,
-        score: payload.score,
-        stats: payload.stats,
-      });
-      if (result !== null) {
-        rank = result.rank;
+      try {
+        const payload = gameState.toApiPayload();
+        const result = await ApiService.submitScore({
+          sessionId: payload.sessionId,
+          score: payload.score,
+          stats: payload.stats,
+        });
+        rank = result?.rank ?? null;
+      } catch (error) {
+        // Never block the transition on a failed submission.
+        console.warn("Score submission failed", error);
       }
     }
 
@@ -342,11 +345,6 @@ export class MainScene extends Phaser.Scene {
   }
 
   private playerHitByEnemy(
-    _playerObj:
-      | Phaser.Types.Physics.Arcade.GameObjectWithBody
-      | Phaser.Physics.Arcade.Body
-      | Phaser.Physics.Arcade.StaticBody
-      | Phaser.Tilemaps.Tile,
     enemyObj:
       | Phaser.Types.Physics.Arcade.GameObjectWithBody
       | Phaser.Physics.Arcade.Body
@@ -365,7 +363,7 @@ export class MainScene extends Phaser.Scene {
 
     if (GameState.get().getHealth() <= 0) {
       GameState.get().incrementStat("deaths", 1);
-      this.handleGameOver();
+      void this.handleGameOver();
     }
   }
 
@@ -416,20 +414,21 @@ export class MainScene extends Phaser.Scene {
   };
 
   private onPauseQuit = (): void => {
-    this.handleGameOver();
+    void this.handleGameOver();
   };
 
-  private onRoundContinue = async () => {
+  private onRoundContinue = (): void => {
     const gameState = GameState.get();
     const sessionId = gameState.getSessionId();
     if (sessionId !== null) {
-      await ApiService.submitRound({
+      // Fire-and-forget: round telemetry must never stall the game.
+      ApiService.submitRound({
         sessionId,
         roundNumber: gameState.getRound(),
         kills: gameState.getRoundKills(),
         durationMs: gameState.getRoundDurationMs(),
         scoreAtEnd: gameState.getScore(),
-      });
+      }).catch((error: unknown) => console.warn("Round submission failed", error));
     }
     gameState.advanceRound();
 

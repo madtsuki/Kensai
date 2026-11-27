@@ -1,4 +1,4 @@
-import Phaser from "phaser";
+import * as Phaser from "phaser";
 import { EventBus } from "../EventBus";
 import { getAudioManager } from "../services/AudioManager";
 import {
@@ -17,7 +17,6 @@ export class PauseOverlay {
   private scene: Phaser.Scene;
   private callbacks: PauseOverlayCallbacks;
   private objects: Phaser.GameObjects.GameObject[] = [];
-  private showingSettings = false;
 
   constructor(scene: Phaser.Scene, callbacks: PauseOverlayCallbacks) {
     this.scene = scene;
@@ -26,7 +25,6 @@ export class PauseOverlay {
 
   show(): void {
     this.hide();
-    this.showingSettings = false;
     this.renderPauseMenu();
   }
 
@@ -126,7 +124,6 @@ export class PauseOverlay {
     settingsBtn.on("pointerdown", () => {
       getAudioManager(this.scene)?.playSfx("menuAccept");
       this.hide();
-      this.showingSettings = true;
       this.renderSettingsOverlay();
     });
     settingsBtn.on("pointerover", () => settingsBtn.setFillStyle(0x3a3a4e, 1));
@@ -338,7 +335,6 @@ export class PauseOverlay {
     backBtn.on("pointerdown", () => {
       getAudioManager(this.scene)?.playSfx("menuCancel");
       this.hide();
-      this.showingSettings = false;
       this.renderPauseMenu();
     });
     backBtn.on("pointerover", () => backBtn.setFillStyle(0x3a3a4e, 1));

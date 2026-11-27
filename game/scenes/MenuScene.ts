@@ -1,17 +1,19 @@
-import Phaser from "phaser";
-import { GameState } from "../state/GameState";
-import { ApiService } from "../services/ApiService";
+import * as Phaser from "phaser";
+import { startRun } from "./startRun";
 import { getAudioManager } from "../services/AudioManager";
 import { HUD_SCORE_COLOR, HUD_FONT_FAMILY } from "../config/ui";
+import { EventBus } from "../EventBus";
+import { markTestHookReady } from "../testing/testHook";
 
 export class MenuScene extends Phaser.Scene {
-  private leaderboardPanel: Phaser.GameObjects.Container | null = null;
+  private starting = false;
 
   constructor() {
     super({ key: "MenuScene" });
   }
 
   create() {
+    this.starting = false;
     this.cameras.main.setBackgroundColor("#0a0a0f");
 
     const audio = getAudioManager(this);
@@ -22,7 +24,7 @@ export class MenuScene extends Phaser.Scene {
 
     // Title
     this.add
-      .text(centerX, 120, "Rando", {
+      .text(centerX, 120, "Kensai", {
         fontSize: "48px",
         color: HUD_SCORE_COLOR,
         fontFamily: HUD_FONT_FAMILY,
@@ -45,27 +47,6 @@ export class MenuScene extends Phaser.Scene {
       this.onPlay();
     });
 
-    // Settings placeholder (commented out for now)
-    // this.add
-    //   .text(centerX, centerY + 20, "Settings (coming soon)", {
-    //     fontSize: "16px",
-    //     color: "#666",
-    //     fontFamily: HUD_FONT_FAMILY,
-    //   })
-    //   .setOrigin(0.5, 0.5);
-
-    // Leaderboard button (commented out for now)
-    // const leaderboardText = this.add
-    //   .text(centerX, centerY + 60, "Leaderboard", {
-    //     fontSize: "24px",
-    //     color: "#ffaa00",
-    //     fontFamily: HUD_FONT_FAMILY,
-    //   })
-    //   .setOrigin(0.5, 0.5)
-    //   .setInteractive({ useHandCursor: true });
-
-    // leaderboardText.on("pointerdown", () => this.onLeaderboard());
-
     // Sign in hint (shown when not authenticated - we detect this when Play fails to create session)
     this.add
       .text(centerX, this.scale.height - 40, "Sign in to save scores", {
@@ -74,69 +55,14 @@ export class MenuScene extends Phaser.Scene {
         fontFamily: HUD_FONT_FAMILY,
       })
       .setOrigin(0.5, 0.5);
+
+    EventBus.emit("current-scene-ready", this);
+    markTestHookReady();
   }
 
-  private async onPlay() {
-    const session = await ApiService.createSession();
-    if (session !== null) {
-      GameState.get().setSession(session.sessionId);
-    }
-    GameState.reset();
-    this.scene.start("MainScene");
-  }
-
-  private async onLeaderboard() {
-    if (this.leaderboardPanel !== null) {
-      this.leaderboardPanel.destroy();
-      this.leaderboardPanel = null;
-      return;
-    }
-
-    const entries = await ApiService.getLeaderboard();
-    const panel = this.add.container(this.scale.width / 2, 200);
-
-    if (entries === null || entries.length === 0) {
-      const noData = this.add
-        .text(0, 0, entries === null ? "Sign in to view leaderboard" : "No scores yet", {
-          fontSize: "16px",
-          color: "#888",
-          fontFamily: HUD_FONT_FAMILY,
-        })
-        .setOrigin(0.5, 0);
-      panel.add(noData);
-    } else {
-      const title = this.add
-        .text(0, 0, "Top Scores", {
-          fontSize: "20px",
-          color: HUD_SCORE_COLOR,
-          fontFamily: HUD_FONT_FAMILY,
-          fontStyle: "bold",
-        })
-        .setOrigin(0.5, 0);
-      panel.add(title);
-
-      entries.forEach((entry, i) => {
-        const line = this.add
-          .text(0, 30 + i * 24, `${entry.rank}. ${entry.username}: ${entry.score}`, {
-            fontSize: "14px",
-            color: "#ccc",
-            fontFamily: HUD_FONT_FAMILY,
-          })
-          .setOrigin(0.5, 0);
-        panel.add(line);
-      });
-
-      const closeHint = this.add
-        .text(0, 30 + entries.length * 24 + 20, "Click Leaderboard again to close", {
-          fontSize: "11px",
-          color: "#555",
-          fontFamily: HUD_FONT_FAMILY,
-        })
-        .setOrigin(0.5, 0);
-      panel.add(closeHint);
-    }
-
-    panel.setScrollFactor(0);
-    this.leaderboardPanel = panel;
+  private onPlay(): void {
+    if (this.starting) return;
+    this.starting = true;
+    void startRun(this);
   }
 }

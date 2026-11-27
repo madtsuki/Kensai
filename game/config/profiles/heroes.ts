@@ -4,7 +4,7 @@ import type { HeroProfile } from "./types";
  * Registry of hero profiles. Migrated from CHARACTER_REGISTRY.
  * Assets live under public/assets/Actor/Characters/{Name}/SeparateAnim/
  */
-export const HERO_PROFILES: Record<string, HeroProfile> = {
+const HERO_PROFILE_ENTRIES = {
   Boy: {
     id: "Boy",
     displayName: "Boy",
@@ -63,7 +63,12 @@ export const HERO_PROFILES: Record<string, HeroProfile> = {
     projectileTextureKey: "projectile-kunai",
     projectileAssetPath: "Items/Projectile/Kunai.png",
   },
-};
+} satisfies Record<string, HeroProfile>;
+
+export const HERO_PROFILES: Readonly<Record<string, HeroProfile>> = HERO_PROFILE_ENTRIES;
+
+/** Fallback when a configured hero id is unknown. */
+export const DEFAULT_HERO_PROFILE: HeroProfile = HERO_PROFILE_ENTRIES.Boy;
 
 /** Character to use as the player. Change this to switch characters. */
 export const PLAYER_CHARACTER_ID = "NinjaDark";

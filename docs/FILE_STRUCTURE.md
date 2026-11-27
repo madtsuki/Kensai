@@ -1,7 +1,7 @@
 # File Structure
 
 ```
-rando-game/
+kensai/
 ├── app/
 │   ├── api/
 │   │   └── health/

@@ -1,4 +1,4 @@
-import Phaser from "phaser";
+import * as Phaser from "phaser";
 import { NINJA_ADVENTURE_FRAME_LAYOUT } from "./config/CharacterConfig";
 import { assetPath } from "./config/profiles/assetPath";
 /**

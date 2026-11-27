@@ -1,17 +1,17 @@
-import { db } from "@/lib/db";
+import { getDb, isDatabaseConfigured } from "@/lib/db";
 import { sql } from "drizzle-orm";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  if (!isDatabaseConfigured()) {
+    return Response.json({ ok: false, db: "not-configured" }, { status: 503 });
+  }
   try {
-    await db.execute(sql`SELECT 1`);
+    await getDb().execute(sql`SELECT 1`);
     return Response.json({ ok: true, db: "connected" }, { status: 200 });
   } catch (error) {
     console.error("Health check failed:", error);
-    return Response.json(
-      { ok: false, db: "error", error: String(error) },
-      { status: 500 }
-    );
+    return Response.json({ ok: false, db: "error" }, { status: 500 });
   }
 }

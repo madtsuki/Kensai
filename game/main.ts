@@ -1,4 +1,4 @@
-import Phaser from "phaser";
+import * as Phaser from "phaser";
 import { registerPhaserExtensions } from "./phaserExtensions";
 import { BootScene } from "./scenes/BootScene";
 import { MenuScene } from "./scenes/MenuScene";
@@ -6,8 +6,9 @@ import { MainScene } from "./scenes/MainScene";
 import { UIScene } from "./scenes/UIScene";
 import { GameOverScene } from "./scenes/GameOverScene";
 import { getSettings, getAllKeyCodes } from "@/lib/settings";
+import { installTestHook } from "./testing/testHook";
 
-export default function StartGame(containerId: string): Phaser.Game {
+export function startGame(containerId: string): Phaser.Game {
   const settings = getSettings();
   const captureKeys = getAllKeyCodes(settings);
 
@@ -36,5 +37,7 @@ export default function StartGame(containerId: string): Phaser.Game {
   };
 
   registerPhaserExtensions();
-  return new Phaser.Game(config);
+  const game = new Phaser.Game(config);
+  installTestHook(game);
+  return game;
 }

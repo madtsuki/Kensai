@@ -8,6 +8,7 @@ import {
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
+import type { GameSettings } from "../settings";
 
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -57,12 +58,7 @@ export const userSettings = pgTable("user_settings", {
     .primaryKey()
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
-  settings: jsonb("settings").$type<{
-    aimMode: string;
-    keybindings: Record<string, number>;
-    musicVolume: number;
-    sfxVolume: number;
-  }>().notNull(),
+  settings: jsonb("settings").$type<GameSettings>().notNull(),
   updatedAt: timestamp("updated_at", {
     withTimezone: true,
   })

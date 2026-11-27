@@ -1,7 +1,7 @@
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
-import { db } from "@/lib/db";
+import { getDb } from "@/lib/db";
 import { users } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
 import authConfig from "./auth.config";
@@ -22,7 +22,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const email = String(credentials.email);
         const password = String(credentials.password);
 
-        const [user] = await db
+        const [user] = await getDb()
           .select()
           .from(users)
           .where(eq(users.email, email))
@@ -40,7 +40,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         return {
           id: user.id,
           email: user.email,
-          name: user.name ?? undefined,
+          name: user.name,
         };
       },
     }),
@@ -50,8 +50,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     jwt({ token, user }) {
       if (user) {
         token.id = user.id;
-        token.email = user.email;
-        token.name = user.name;
+        token.email = user.email ?? null;
+        token.name = user.name ?? null;
       }
       return token;
     },

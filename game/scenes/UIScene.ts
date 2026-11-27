@@ -1,4 +1,4 @@
-import Phaser from "phaser";
+import * as Phaser from "phaser";
 import { EventBus } from "../EventBus";
 import { GameState } from "../state/GameState";
 import { HUD } from "../ui/HUD";
@@ -22,10 +22,14 @@ export class UIScene extends Phaser.Scene {
   }
 
   create() {
-    const w = this.scale.width;
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanup());
+    this.roundOverlayVisible = false;
+    this.pauseOverlayVisible = false;
+
+    const width = this.scale.width;
 
     this.hud = new HUD(this, GameState.get());
-    this.hud.create({ width: w });
+    this.hud.create({ width });
 
     this.roundOverlay = new RoundCompleteOverlay(this, {
       onContinue: () => this.handleRoundContinue(),
@@ -71,9 +75,8 @@ export class UIScene extends Phaser.Scene {
   }
 
   private onResize(): void {
-    const w = this.scale.width;
     if (this.hud) {
-      this.hud.rebuild({ width: w });
+      this.hud.rebuild({ width: this.scale.width });
     }
   }
 
@@ -81,7 +84,8 @@ export class UIScene extends Phaser.Scene {
     this.hud?.update();
   }
 
-  shutdown() {
+  /** Bound to Phaser's SHUTDOWN event in create(); Phaser never calls a `shutdown()` method. */
+  private cleanup(): void {
     this.scale.off("resize", this.onResize, this);
     EventBus.removeListener("round-complete", this.showRoundOverlay);
     EventBus.removeListener("pause-requested", this.showPauseOverlay);

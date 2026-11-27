@@ -1,9 +1,10 @@
-import Phaser from "phaser";
+import * as Phaser from "phaser";
 import { CharacterLoader } from "../CharacterLoader";
 import {
   getHeroProfile,
   PLAYER_CHARACTER_ID,
   HERO_PROFILES,
+  DEFAULT_HERO_PROFILE,
 } from "../config/profiles/heroes";
 import { preloadEnemy } from "../loaders/EnemyLoader";
 import { ALL_ENEMY_PROFILES } from "../config/profiles/enemies";
@@ -17,7 +18,7 @@ export class BootScene extends Phaser.Scene {
   preload() {
     // Load player character (change PLAYER_CHARACTER_ID in config/profiles/heroes.ts to switch)
     const heroProfile =
-      getHeroProfile(PLAYER_CHARACTER_ID) ?? HERO_PROFILES["Boy"];
+      getHeroProfile(PLAYER_CHARACTER_ID) ?? DEFAULT_HERO_PROFILE;
     const characterLoader = new CharacterLoader(this, heroProfile);
     characterLoader.preload("player");
 
@@ -50,7 +51,7 @@ export class BootScene extends Phaser.Scene {
 
   create() {
     const heroProfile =
-      getHeroProfile(PLAYER_CHARACTER_ID) ?? HERO_PROFILES["Boy"];
+      getHeroProfile(PLAYER_CHARACTER_ID) ?? DEFAULT_HERO_PROFILE;
     const characterLoader = new CharacterLoader(this, heroProfile);
     characterLoader.createAnimations("player");
 

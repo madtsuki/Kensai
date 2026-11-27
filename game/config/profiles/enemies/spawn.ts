@@ -1,25 +1,28 @@
 import { MONSTER_PROFILES } from "./monsters";
 import type { EnemyProfile } from "../types";
 
-function getTotalSpawnWeight(profiles: Record<string, EnemyProfile>): number {
-  let total = 0;
-  for (const profile of Object.values(profiles)) {
-    total += profile.spawnWeight ?? 1;
+export function pickWeighted(
+  profiles: readonly EnemyProfile[],
+  unitRoll: number
+): EnemyProfile {
+  const first = profiles[0];
+  if (first === undefined) {
+    throw new Error("pickWeighted: no profiles to pick from");
   }
-  return total;
+  const totalWeight = profiles.reduce((sum, profile) => sum + (profile.spawnWeight ?? 1), 0);
+  let remaining = unitRoll * totalWeight;
+  for (const profile of profiles) {
+    const weight = profile.spawnWeight ?? 1;
+    if (remaining < weight) return profile;
+    remaining -= weight;
+  }
+  return first;
 }
-
-const MONSTER_TOTAL_WEIGHT = getTotalSpawnWeight(MONSTER_PROFILES);
 
 /**
  * Picks a monster profile based on spawn weights.
+ * @param unitRoll a number in [0, 1); defaults to Math.random()
  */
-export function pickWeightedMonster(_round?: number): EnemyProfile {
-  let roll = Math.random() * MONSTER_TOTAL_WEIGHT;
-  for (const profile of Object.values(MONSTER_PROFILES)) {
-    const weight = profile.spawnWeight ?? 1;
-    if (roll < weight) return profile;
-    roll -= weight;
-  }
-  return Object.values(MONSTER_PROFILES)[0]!;
+export function pickWeightedMonster(unitRoll: number = Math.random()): EnemyProfile {
+  return pickWeighted(Object.values(MONSTER_PROFILES), unitRoll);
 }

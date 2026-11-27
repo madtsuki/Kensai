@@ -62,7 +62,7 @@ User visits /game
 
 API routes (e.g. /api/health, /api/sessions, /api/scores)
     → Next.js Route Handler
-    → lib/db.ts (Neon serverless)
+    → lib/db (Drizzle + postgres-js, lazy getDb())
     → PostgreSQL
 ```
 
@@ -92,7 +92,16 @@ API routes (e.g. /api/health, /api/sessions, /api/scores)
 | `game/talents/TalentEffects.ts` | Talent logic |
 | `game/services/ApiService.ts` | All API calls go through here |
 | `game/ui/` | HUD, RoundCompleteOverlay, PauseOverlay |
-| `lib/db.ts` | Neon `sql` client (null if no DATABASE_URL) |
+| `lib/db/index.ts` | Lazy Drizzle client: `getDb()` throws `DatabaseNotConfiguredError` when `DATABASE_URL` is missing |
+| `lib/db/schema.ts` | Drizzle schema; migrations in `lib/db/migrations/` |
+| `lib/api.ts` | Route helpers: `handleRoute` (503 on missing DB), `jsonError`, `readJson` |
+| `lib/settings.ts` | Settings zod schema (`gameSettingsSchema`), shared by client storage and `/api/settings` |
+| `game/scenes/startRun.ts` | Creates the server session, then starts MainScene with `{ sessionId }` |
+| `game/testing/testHook.ts` | `window.__TEST__` seam for Playwright (dev or `NEXT_PUBLIC_E2E=1`) |
+| `e2e/` | Playwright smoke tests (`playwright.config.ts`) |
+| `**/*.test.ts` | Vitest unit tests (`vitest.config.ts`) |
+| `.github/workflows/ci.yml` | CI: lint, typecheck, unit tests, build, e2e |
+| `docs/ROADMAP.md` | v1 phases, stacked PR branches, glossary |
 
 **Important:** If you change the file structure (new folders, moved files, renamed modules), update this section to reflect the new structure.
 
@@ -272,6 +281,10 @@ pnpm install
 pnpm dev          # http://localhost:3000
 pnpm build        # Uses webpack (Turbopack build has known issues with /game)
 pnpm start        # Production server
+pnpm lint         # ESLint (no default exports outside Next.js files)
+pnpm typecheck    # tsc --noEmit with the strict flags in section 3
+pnpm test         # Vitest unit tests
+pnpm test:e2e     # Playwright smoke tests (run pnpm build first)
 ```
 
 Add `.env.local` with `DATABASE_URL` for the health API. See `docs/API_AND_DATABASE.md`.

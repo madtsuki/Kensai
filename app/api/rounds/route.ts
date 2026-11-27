@@ -1,104 +1,56 @@
-import { db } from "@/lib/db";
+import { getDb } from "@/lib/db";
 import { rounds, sessions } from "@/lib/db/schema";
 import { auth } from "@/auth";
 import { and, eq } from "drizzle-orm";
+import { z } from "zod";
+import { handleRoute, jsonError, readJson } from "@/lib/api";
 
-interface RoundSubmission {
-  sessionId: string;
-  roundNumber: number;
-  kills: number;
-  durationMs: number;
-  scoreAtEnd: number;
-}
+const nonNegativeInteger = z.number().int().min(0);
 
-function getProp(obj: object, key: string): unknown {
-  const desc = Object.getOwnPropertyDescriptor(obj, key);
-  return desc?.value;
-}
-
-function isRoundSubmission(body: unknown): body is RoundSubmission {
-  if (typeof body !== "object" || body === null) return false;
-  return (
-    typeof getProp(body, "sessionId") === "string" &&
-    typeof getProp(body, "roundNumber") === "number" &&
-    typeof getProp(body, "kills") === "number" &&
-    typeof getProp(body, "durationMs") === "number" &&
-    typeof getProp(body, "scoreAtEnd") === "number"
-  );
-}
+const roundSubmissionSchema = z.object({
+  sessionId: z.uuid(),
+  roundNumber: z.number().int().min(1),
+  kills: nonNegativeInteger,
+  durationMs: nonNegativeInteger,
+  scoreAtEnd: nonNegativeInteger,
+});
 
 export async function POST(request: Request) {
-  const session = await auth();
-  const userId = session?.user?.id;
+  return handleRoute(async () => {
+    const session = await auth();
+    const userId = session?.user?.id;
+    if (!userId) return jsonError(401, "Unauthorized");
 
-  if (!userId) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+    const json = await readJson(request);
+    if (!json.ok) return jsonError(400, "Invalid JSON");
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return Response.json({ error: "Invalid JSON" }, { status: 400 });
-  }
+    const parsed = roundSubmissionSchema.safeParse(json.body);
+    if (!parsed.success) {
+      return jsonError(
+        400,
+        "Invalid round data: sessionId (uuid), roundNumber (>=1), kills, durationMs, scoreAtEnd (non-negative integers)"
+      );
+    }
+    const { sessionId, roundNumber, kills, durationMs, scoreAtEnd } = parsed.data;
 
-  if (!isRoundSubmission(body)) {
-    return Response.json(
-      {
-        error:
-          "Missing required fields: sessionId (string), roundNumber (number), kills (number), durationMs (number), scoreAtEnd (number)",
-      },
-      { status: 400 }
-    );
-  }
-
-  const { sessionId, roundNumber, kills, durationMs, scoreAtEnd } = body;
-
-  if (
-    !Number.isInteger(roundNumber) ||
-    roundNumber < 1 ||
-    !Number.isInteger(kills) ||
-    kills < 0 ||
-    !Number.isInteger(durationMs) ||
-    durationMs < 0 ||
-    !Number.isInteger(scoreAtEnd) ||
-    scoreAtEnd < 0
-  ) {
-    return Response.json(
-      { error: "Invalid round data: values must be non-negative integers" },
-      { status: 400 }
-    );
-  }
-
-  const [gameSession] = await db
-    .select()
-    .from(sessions)
-    .where(
-      and(
-        eq(sessions.id, sessionId),
-        eq(sessions.userId, userId),
-        eq(sessions.used, false)
+    const db = getDb();
+    const [gameSession] = await db
+      .select({ id: sessions.id })
+      .from(sessions)
+      .where(
+        and(
+          eq(sessions.id, sessionId),
+          eq(sessions.userId, userId),
+          eq(sessions.used, false)
+        )
       )
-    )
-    .limit(1);
+      .limit(1);
 
-  if (!gameSession) {
-    return Response.json(
-      {
-        error:
-          "Session not found, already used, or does not belong to you",
-      },
-      { status: 403 }
-    );
-  }
+    if (!gameSession) {
+      return jsonError(403, "Session not found, already used, or does not belong to you");
+    }
 
-  await db.insert(rounds).values({
-    sessionId,
-    roundNumber,
-    kills,
-    durationMs,
-    scoreAtEnd,
+    await db.insert(rounds).values({ sessionId, roundNumber, kills, durationMs, scoreAtEnd });
+    return Response.json({ ok: true }, { status: 201 });
   });
-
-  return Response.json({ ok: true }, { status: 201 });
 }

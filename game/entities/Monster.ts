@@ -1,4 +1,4 @@
-import Phaser from "phaser";
+import * as Phaser from "phaser";
 import { Enemy } from "./Enemy";
 import type { EnemyProfile } from "../config/profiles/types";
 

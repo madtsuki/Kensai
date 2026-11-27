@@ -1,17 +1,22 @@
-export interface LeaderboardEntry {
-  rank: number;
-  score: number;
-  username: string;
-  createdAt: string;
-}
+import { z } from "zod";
 
-export interface CreateSessionResponse {
-  sessionId: string;
-}
+const leaderboardEntrySchema = z.object({
+  rank: z.number(),
+  score: z.number(),
+  username: z.string(),
+  createdAt: z.string(),
+});
 
-export interface SubmitScoreResponse {
-  rank: number;
-}
+const createSessionResponseSchema = z.object({ sessionId: z.string() });
+const submitScoreResponseSchema = z.object({ rank: z.number() });
+const okResponseSchema = z.object({ ok: z.boolean() });
+const leaderboardResponseSchema = z.object({
+  leaderboard: z.array(leaderboardEntrySchema),
+});
+
+export type LeaderboardEntry = z.infer<typeof leaderboardEntrySchema>;
+export type CreateSessionResponse = z.infer<typeof createSessionResponseSchema>;
+export type SubmitScoreResponse = z.infer<typeof submitScoreResponseSchema>;
 
 export interface SubmitScorePayload {
   sessionId: string;
@@ -27,8 +32,23 @@ export interface SubmitRoundPayload {
   scoreAtEnd: number;
 }
 
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+/**
+ * Returns null when the user is not signed in (401). Throws ApiError for any other
+ * non-2xx response and when the body does not match the expected schema.
+ */
 async function fetchApi<T>(
   url: string,
+  schema: z.ZodType<T>,
   options: RequestInit = {}
 ): Promise<T | null> {
   const response = await fetch(url, {
@@ -40,23 +60,25 @@ async function fetchApi<T>(
     },
   });
 
-  // 401 = unauthorized; 404 = NextAuth middleware redirects unauthenticated API requests
-  if (response.status === 401 || response.status === 404) {
+  if (response.status === 401) {
     return null;
   }
 
   if (!response.ok) {
-    throw new Error(`API error: ${response.status} ${response.statusText}`);
+    throw new ApiError(response.status, `API error: ${response.status} ${response.statusText}`);
   }
 
-  // JSON.parse returns unknown; API responses are trusted per endpoint contract
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
-  return response.json() as Promise<T>;
+  const body: unknown = await response.json();
+  const parsed = schema.safeParse(body);
+  if (!parsed.success) {
+    throw new ApiError(response.status, `Unexpected response shape from ${url}`);
+  }
+  return parsed.data;
 }
 
 export class ApiService {
   static async createSession(): Promise<CreateSessionResponse | null> {
-    return fetchApi<CreateSessionResponse>("/api/sessions", {
+    return fetchApi("/api/sessions", createSessionResponseSchema, {
       method: "POST",
     });
   }
@@ -64,7 +86,7 @@ export class ApiService {
   static async submitScore(
     payload: SubmitScorePayload
   ): Promise<SubmitScoreResponse | null> {
-    return fetchApi<SubmitScoreResponse>("/api/scores", {
+    return fetchApi("/api/scores", submitScoreResponseSchema, {
       method: "POST",
       body: JSON.stringify(payload),
     });
@@ -73,7 +95,7 @@ export class ApiService {
   static async submitRound(
     payload: SubmitRoundPayload
   ): Promise<{ ok: boolean } | null> {
-    return fetchApi<{ ok: boolean }>("/api/rounds", {
+    return fetchApi("/api/rounds", okResponseSchema, {
       method: "POST",
       body: JSON.stringify(payload),
     });
@@ -82,8 +104,8 @@ export class ApiService {
   static async getLeaderboard(
     limit?: number
   ): Promise<LeaderboardEntry[] | null> {
-    const url = limit != null ? `/api/leaderboard?limit=${limit}` : "/api/leaderboard";
-    const response = await fetchApi<{ leaderboard: LeaderboardEntry[] }>(url);
+    const url = limit !== undefined ? `/api/leaderboard?limit=${limit}` : "/api/leaderboard";
+    const response = await fetchApi(url, leaderboardResponseSchema);
     if (response === null) return null;
     return response.leaderboard;
   }

@@ -1,4 +1,4 @@
-import Phaser from "phaser";
+import * as Phaser from "phaser";
 import { Monster } from "./entities/Monster";
 import type { EnemyProfile } from "./config/profiles/types";
 import { isSceneWithPlayer } from "./entities/Monster";

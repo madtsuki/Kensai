@@ -1,8 +1,9 @@
 "use client";
 
 import { forwardRef, useEffect, useLayoutEffect, useRef } from "react";
-import StartGame from "@/game/main";
+import { startGame } from "@/game/main";
 import { EventBus } from "@/game/EventBus";
+import { removeTestHook } from "@/game/testing/testHook";
 
 export interface IRefPhaserGame {
   game: Phaser.Game | null;
@@ -21,7 +22,7 @@ export const PhaserGame = forwardRef<IRefPhaserGame, PhaserGameProps>(
       const container = document.getElementById("game-container");
       if (!container || gameRef.current) return;
 
-      const game = StartGame("game-container");
+      const game = startGame("game-container");
       gameRef.current = game;
 
       if (typeof ref === "function") {
@@ -33,6 +34,7 @@ export const PhaserGame = forwardRef<IRefPhaserGame, PhaserGameProps>(
       return () => {
         if (gameRef.current) {
           gameRef.current.destroy(true);
+          removeTestHook();
           gameRef.current = null;
         }
         if (typeof ref === "function") {
@@ -54,7 +56,7 @@ export const PhaserGame = forwardRef<IRefPhaserGame, PhaserGameProps>(
       };
       EventBus.on("current-scene-ready", handler);
       return () => {
-        EventBus.removeListener("current-scene-ready");
+        EventBus.removeListener("current-scene-ready", handler);
       };
     }, [currentActiveScene, ref]);
 

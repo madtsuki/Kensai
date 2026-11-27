@@ -1,6 +1,6 @@
-import Phaser from "phaser";
+import * as Phaser from "phaser";
 import { GameState } from "../state/GameState";
-import { ApiService } from "../services/ApiService";
+import { startRun } from "./startRun";
 import { getAudioManager } from "../services/AudioManager";
 import {
   HUD_SCORE_COLOR,
@@ -14,11 +14,14 @@ interface GameOverData {
 }
 
 export class GameOverScene extends Phaser.Scene {
+  private starting = false;
+
   constructor() {
     super({ key: "GameOverScene" });
   }
 
   create(data: GameOverData) {
+    this.starting = false;
     this.cameras.main.setBackgroundColor("#0a0a0f");
 
     getAudioManager(this)?.stopMusic();
@@ -102,13 +105,10 @@ export class GameOverScene extends Phaser.Scene {
     });
   }
 
-  private async onRetry() {
-    const session = await ApiService.createSession();
-    if (session !== null) {
-      GameState.get().setSession(session.sessionId);
-    }
-    GameState.reset();
-    this.scene.start("MainScene");
+  private onRetry(): void {
+    if (this.starting) return;
+    this.starting = true;
+    void startRun(this);
   }
 
   private onMenu() {
