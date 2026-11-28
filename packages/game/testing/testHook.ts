@@ -47,6 +47,9 @@ export interface KensaiTestHook {
   isTouchControlsActive: () => boolean;
   /** Page coordinates of a touch button (attack, secondary, dodge, interact, talents, pause). */
   getTouchButtonPosition: (id: TouchButton) => { readonly x: number; readonly y: number } | null;
+  /** Mute or unmute all game audio without touching saved settings. `?mute=1` mutes from boot. */
+  setMuted: (muted: boolean) => void;
+  isMuted: () => boolean;
   /** Same commands as the F9 debug overlay. */
   debug: {
     setGodMode: (enabled: boolean) => void;
@@ -74,6 +77,7 @@ export function isTestHookEnabled(): boolean {
 
 export function installTestHook(game: Phaser.Game): void {
   if (typeof window === "undefined" || !isTestHookEnabled()) return;
+  if (new URLSearchParams(window.location.search).get("mute") === "1") game.sound.mute = true;
   window.__TEST__ = {
     ready: false,
     getActiveSceneKeys: () =>
@@ -108,6 +112,10 @@ export function installTestHook(game: Phaser.Game): void {
       scene.scene.start("DungeonScene", data);
     },
     getSeed: () => RunState.get().seed,
+    setMuted: (muted) => {
+      game.sound.mute = muted;
+    },
+    isMuted: () => game.sound.mute,
     getPlayerPosition: () => dungeonScene(game)?.debugPlayerPosition() ?? null,
     isTouchControlsActive: () => touchInput.active,
     getTouchButtonPosition: (id) => {
