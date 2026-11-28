@@ -179,6 +179,7 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `packages/game/testing/testHook.ts` | `window.__TEST__` seam for Playwright and debugging (dev or `NEXT_PUBLIC_E2E=1`); see section 8.1 |
 | `packages/game/debug/` | Dev-only debug overlay (`DebugOverlayScene`, F9) and `DEBUG_TOOLS_ENABLED` |
 | `apps/website/e2e/` | Playwright smoke tests (`apps/website/playwright.config.ts`) |
+| `.agent/skills/qa/` | QA skill: start the dev server and play-test with audio muted (`?mute=1`, `__TEST__.setMuted`) |
 | `**/*.test.ts` | Vitest unit tests (one `vitest.config.ts` per package) |
 | `turbo.json`, `pnpm-workspace.yaml` | Turborepo tasks and workspace packages |
 | `.github/workflows/ci.yml` | CI: `turbo run lint typecheck test build`, standalone build, e2e (turbo cache in `.turbo/cache`). Manual only for now (`workflow_dispatch`) |
@@ -422,8 +423,9 @@ Available in `pnpm dev` and e2e builds (`NEXT_PUBLIC_E2E=1`) only. Production bu
 | `debug.spawn(id)`, `debug.grantGold(n)`, `debug.grantXp(n)`, `debug.grantTalentPoints(n)`, `debug.grantAugment(id)`, `debug.jumpToFloor(n)`, `debug.killPlayer()` | Same as the overlay |
 | `getSceneTexts(sceneKey)`, `debugState()` | Inspect a scene's text, stuck-state flags |
 | `flushAnalytics()`, `throwSceneError()` | Analytics consent and error-monitoring checks |
+| `setMuted(on)`, `isMuted()` | Mute all game audio without changing saved settings; `?mute=1` on the page URL mutes from boot |
 
-`apps/website/e2e/smoke.spec.ts` uses it for the fixed-seed smoke test (boot, start run, die, game-over summary). Keep audio muted (settings volume 0) when driving the game in a visible browser.
+`apps/website/e2e/smoke.spec.ts` uses it for the fixed-seed smoke test (boot, start run, die, game-over summary). Always QA with audio muted: open `/kensai/game?mute=1` and follow the `qa` skill (`.agent/skills/qa/SKILL.md`).
 
 ---
 
