@@ -2,7 +2,8 @@
 
 > **Project:** Kensai — A hack-and-slash web game built with Phaser 3 and Next.js 16.  
 > **Tile size:** 16 × 16  
-> **Tech stack:** TypeScript, Phaser 3 (Arcade physics), Next.js 16, NextAuth.js, Neon (PostgreSQL), Drizzle ORM.
+> **Tech stack:** TypeScript, Phaser 3 (Arcade physics), Next.js 16, NextAuth.js, Neon (PostgreSQL), Drizzle ORM.  
+> **Repo:** Turborepo + pnpm workspace (`apps/*`, `packages/*`).
 
 ---
 
@@ -33,9 +34,9 @@ When adding a rule, give it a `paths:` list matching its `globs:` (omit both and
 
 ## 1. Architecture Overview
 
-- **Phaser runs entirely on the client.** It is loaded via `next/dynamic` with `ssr: false` in `components/PhaserGame.tsx`.
+- **Phaser runs entirely on the client.** It is loaded via `next/dynamic` with `ssr: false` in `apps/web/components/PhaserGame.tsx`.
 - **Next.js** handles routing, API routes, and server-side rendering for non-game pages.
-- **React ↔ Phaser bridge:** `game/EventBus.ts` provides typed pub/sub.
+- **React ↔ Phaser bridge:** `packages/game/EventBus.ts` provides typed pub/sub.
 - **Physics:** Arcade physics only (not Matter.js).
 
 ### Scene Flow
@@ -66,7 +67,7 @@ User visits /game
 
 API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
     → Next.js Route Handler
-    → lib/db (Drizzle + postgres-js, lazy getDb())
+    → packages/db (Drizzle + postgres-js, lazy getDb())
     → PostgreSQL
 ```
 
@@ -74,85 +75,106 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 
 ## 2. File Structure
 
+### Workspace
+
+| Package | Path | Purpose |
+|---------|------|---------|
+| `@kensai/web` | `apps/web/` | Next.js app: pages, API routes, auth, React components, server helpers (`lib/`), runtime assets (`public/`), Playwright e2e |
+| `@kensai/game-standalone` | `apps/game-standalone/` | Vite static build of the game for itch.io and portals |
+| `@kensai/game` | `packages/game/` | Phaser game, plus the Phaser-free code the API shares (`shared/`, `core/`, `content/`) |
+| `@kensai/db` | `packages/db/` | Drizzle schema, lazy client, migrations, migrator, `drizzle.config.ts` |
+| `@kensai/settings` | `packages/settings/` | Settings and consent zod schemas, shared by the game, the web app and the DB schema |
+| `@kensai/config` | `packages/config/` | Shared ESLint base (`eslint.mjs`) and strict `tsconfig.base.json` |
+
+- Dependency direction: `web` → `game`, `db`, `settings`; `db` → `game` (run log type), `settings`; `game` → `settings`. Packages never import from `apps/`.
+- Packages ship TypeScript source, no build step. Import by file path: `@kensai/game/shared/meta`, `@kensai/db/schema`, `@kensai/settings/consent`. Next compiles them (`transpilePackages` in `apps/web/next.config.ts`).
+- Inside a package use relative imports. The `@/` alias exists only in `apps/web` (its own files).
+- Each package has its own `package.json` scripts (`lint`, `typecheck`, `test`, `build`), `tsconfig.json` (extends `@kensai/config/tsconfig.base.json`), `eslint.config.mjs` (extends `baseConfig`) and `vitest.config.ts` where it has tests.
+- `turbo.json` defines the tasks (`apps/web/turbo.json`: build waits for typecheck, since `next build` rewrites the `.next/types` that `tsc` reads). A `transit` task makes `typecheck`, `test` and `build` cache keys include the source of dependency packages. Env vars that change build output are listed in `build.env`; secrets only in `passThroughEnv`. Add a new env var there or turbo hides it from the task.
+- Runtime assets stay in `apps/web/public/assets/`. `packages/game/loaders/assets.test.ts` and the standalone build read them from there (declared as turbo inputs in each package's `turbo.json`).
+
+### Files
+
 | Path | Purpose |
 |------|---------|
-| `app/page.tsx` | Landing page with "Play Game" link |
-| `app/game/page.tsx` | Game page; loads PhaserGame dynamically with `ssr: false` |
-| `app/api/health/route.ts` | Health check API; pings DB, reports environment and commit |
-| `instrumentation.ts`, `instrumentation-client.ts`, `next.config.ts`, `lib/monitoring/` | Sentry error monitoring (server, edge, browser), PII scrubbing, release and source maps; see `docs/MONITORING.md` |
-| `game/services/errorReporting.ts` | Phaser-free seam: game context (scene, seed, floor, room) for error events and `reportError()` |
-| `app/api/debug/error/route.ts` | Deliberate API errors to check monitoring (404 in production unless `ENABLE_DEBUG_ERRORS=1`) |
-| `scripts/migrate.mjs`, `vercel.json` | Migrate-on-deploy (Drizzle migrator) and Vercel build config |
-| `components/PhaserGame.tsx` | Mounts Phaser in a div, manages lifecycle |
-| `game/main.ts` | Phaser config (size, physics, scenes) |
-| `game/EventBus.ts` | Event emitter for cross-framework communication |
-| `game/phaserExtensions.ts` | Registers `this.add.enemy()` factory extension |
-| `game/scenes/` | BootScene, MenuScene, HeroSelectScene, DungeonScene, UIScene, GameOverScene |
-| `game/config/` | Config/constants |
-| `game/config/ui.ts` | HUD styling (colors, font sizes, positions) |
-| `game/config/gameplay.ts` | PLAYER_SPEED, PROJECTILE_SPEED, ENEMY_SPEED, etc. |
-| `game/entities/` | Player (movement, dodge, combo, cooldowns), Enemy, Monster (AI via EnemyBrain), Projectile + ProjectilePool |
-| `game/combat/` | Phaser-free combat logic (`Damage`, `Hitbox`, `MeleeCombo`, `EnemyBrain` state machine) plus `Feedback` (hit-stop, shake, flash) and the `CombatScene` interface |
-| `game/loaders/FxLoader.ts` | Slash FX and enemy projectile sheets |
-| `game/loaders/EnemyLoader.ts` | Enemy asset loading |
-| `game/loaders/CharacterLoader.ts` | Character asset loading |
-| `game/core/` | Phaser-free building blocks: `rng.ts` (seeded streams), `stats.ts` (stat pipeline), `hooks.ts` (gameplay hooks), `time.ts` (cooldowns) |
-| `game/shared/` | Phaser-free code shared with `app/api/` (scoring) |
-| `game/content/` | Data-only content: heroes, enemies, talents, types |
-| `game/state/RunState.ts` | Per-run state: health, score, gold, talents, stats, seed, RNG, hooks |
-| `game/state/MetaState.ts` | Persistent progression mirror: souls, unlocks (from the server profile), selected hero and skins |
-| `game/shared/runLog.ts`, `game/shared/validation/` | Run log schema and server-side run validation against the seed |
-| `lib/boards.ts` | UTC days, ISO weeks, HMAC daily seeds |
-| `game/ui/LeaderboardPanel.ts` | In-game leaderboard (daily run, week, all time) |
-| `game/platform/` | PlatformAdapter + web/itch/crazygames implementations, rewarded/interstitial ads, interstitial pacing |
-| `game/standalone/`, `vite.game.config.ts` | Standalone static build (`pnpm build:game` → `dist-game/`), copies only manifest assets |
-| `game/loaders/assetManifest.ts` | Every runtime asset the game can load; size budget (15 MB) checked in tests and the standalone build |
-| `game/ui/RevivePrompt.ts` | Rewarded-ad revive prompt |
-| `game/ui/TutorialGuide.ts`, `game/content/tutorial.ts` | First-run tutorial checklist in the start room (MetaState.tutorialDone) |
-| `game/ui/ControlsPanel.ts` | Controls screen (keys, mouse, gamepad) with "replay tutorial" |
-| `game/input/actions.ts` | Device-independent `ActionFrame` (move, aim, attack, secondary, dodge, interact, talents, pause) and `mergeActionFrames`; scenes never read raw keys for gameplay |
-| `game/input/gamepad.ts` | Gamepad reader (sticks, buttons, one-shot presses) producing an `ActionFrame` |
-| `game/input/touch.ts`, `game/ui/TouchControls.ts` | Touch: joystick math, button state, auto-aim (Phaser-free); on-screen joystick and buttons in UIScene on touch devices, fullscreen and landscape lock |
-| `e2e/mobile.spec.ts` | Phone-emulation e2e: touch joystick, buttons, rotate prompt |
-| `game/entities/TelegraphMarker.ts` | Attack warnings: "!" shape always, high-contrast option for colorblind players |
-| `app/credits`, `app/privacy`, `app/terms` | Asset credits (Ninja Adventure, CC0), privacy policy, terms of service |
-| `lib/consent.ts`, `components/ConsentBanner.tsx`, `components/LegalLinks.tsx` | Consent (analytics, ads; off until chosen, GPC honored), banner, footer and legal links; see `docs/CONSENT.md` |
-| `lib/legal.ts`, `lib/retention.ts` | Minimum age; data retention (analytics events pruned after 13 months) |
+| `apps/web/app/page.tsx` | Landing page with "Play Game" link |
+| `apps/web/app/game/page.tsx` | Game page; loads PhaserGame dynamically with `ssr: false` |
+| `apps/web/app/api/health/route.ts` | Health check API; pings DB, reports environment and commit |
+| `apps/web/instrumentation.ts`, `apps/web/instrumentation-client.ts`, `apps/web/next.config.ts`, `apps/web/lib/monitoring/` | Sentry error monitoring (server, edge, browser), PII scrubbing, release and source maps; see `docs/MONITORING.md` |
+| `packages/game/services/errorReporting.ts` | Phaser-free seam: game context (scene, seed, floor, room) for error events and `reportError()` |
+| `apps/web/app/api/debug/error/route.ts` | Deliberate API errors to check monitoring (404 in production unless `ENABLE_DEBUG_ERRORS=1`) |
+| `packages/db/migrate.mjs`, `apps/web/vercel.json` | Migrate-on-deploy (Drizzle migrator) and Vercel build config |
+| `apps/web/components/PhaserGame.tsx` | Mounts Phaser in a div, manages lifecycle |
+| `packages/game/main.ts` | Phaser config (size, physics, scenes) |
+| `packages/game/EventBus.ts` | Event emitter for cross-framework communication |
+| `packages/game/phaserExtensions.ts` | Registers `this.add.enemy()` factory extension |
+| `packages/game/scenes/` | BootScene, MenuScene, HeroSelectScene, DungeonScene, UIScene, GameOverScene |
+| `packages/game/config/` | Config/constants |
+| `packages/game/config/ui.ts` | HUD styling (colors, font sizes, positions) |
+| `packages/game/config/gameplay.ts` | PLAYER_SPEED, PROJECTILE_SPEED, ENEMY_SPEED, etc. |
+| `packages/game/entities/` | Player (movement, dodge, combo, cooldowns), Enemy, Monster (AI via EnemyBrain), Projectile + ProjectilePool |
+| `packages/game/combat/` | Phaser-free combat logic (`Damage`, `Hitbox`, `MeleeCombo`, `EnemyBrain` state machine) plus `Feedback` (hit-stop, shake, flash) and the `CombatScene` interface |
+| `packages/game/loaders/FxLoader.ts` | Slash FX and enemy projectile sheets |
+| `packages/game/loaders/EnemyLoader.ts` | Enemy asset loading |
+| `packages/game/loaders/CharacterLoader.ts` | Character asset loading |
+| `packages/game/core/` | Phaser-free building blocks: `rng.ts` (seeded streams), `stats.ts` (stat pipeline), `hooks.ts` (gameplay hooks), `time.ts` (cooldowns) |
+| `packages/game/shared/` | Phaser-free code shared with `apps/web/app/api/` (scoring) |
+| `packages/game/content/` | Data-only content: heroes, enemies, talents, types |
+| `packages/game/state/RunState.ts` | Per-run state: health, score, gold, talents, stats, seed, RNG, hooks |
+| `packages/game/state/MetaState.ts` | Persistent progression mirror: souls, unlocks (from the server profile), selected hero and skins |
+| `packages/game/shared/runLog.ts`, `packages/game/shared/validation/` | Run log schema and server-side run validation against the seed |
+| `apps/web/lib/boards.ts` | UTC days, ISO weeks, HMAC daily seeds |
+| `packages/game/ui/LeaderboardPanel.ts` | In-game leaderboard (daily run, week, all time) |
+| `packages/game/platform/` | PlatformAdapter + web/itch/crazygames implementations, rewarded/interstitial ads, interstitial pacing |
+| `apps/game-standalone/`, `apps/game-standalone/vite.config.ts` | Standalone static build (`pnpm build:game` → `apps/game-standalone/dist/`), copies only manifest assets |
+| `packages/game/loaders/assetManifest.ts` | Every runtime asset the game can load; size budget (15 MB) checked in tests and the standalone build |
+| `packages/game/ui/RevivePrompt.ts` | Rewarded-ad revive prompt |
+| `packages/game/ui/TutorialGuide.ts`, `packages/game/content/tutorial.ts` | First-run tutorial checklist in the start room (MetaState.tutorialDone) |
+| `packages/game/ui/ControlsPanel.ts` | Controls screen (keys, mouse, gamepad) with "replay tutorial" |
+| `packages/game/input/actions.ts` | Device-independent `ActionFrame` (move, aim, attack, secondary, dodge, interact, talents, pause) and `mergeActionFrames`; scenes never read raw keys for gameplay |
+| `packages/game/input/gamepad.ts` | Gamepad reader (sticks, buttons, one-shot presses) producing an `ActionFrame` |
+| `packages/game/input/touch.ts`, `packages/game/ui/TouchControls.ts` | Touch: joystick math, button state, auto-aim (Phaser-free); on-screen joystick and buttons in UIScene on touch devices, fullscreen and landscape lock |
+| `apps/web/e2e/mobile.spec.ts` | Phone-emulation e2e: touch joystick, buttons, rotate prompt |
+| `packages/game/entities/TelegraphMarker.ts` | Attack warnings: "!" shape always, high-contrast option for colorblind players |
+| `apps/web/app/credits`, `apps/web/app/privacy`, `apps/web/app/terms` | Asset credits (Ninja Adventure, CC0), privacy policy, terms of service |
+| `packages/settings/consent.ts`, `apps/web/components/ConsentBanner.tsx`, `apps/web/components/LegalLinks.tsx` | Consent (analytics, ads; off until chosen, GPC honored), banner, footer and legal links; see `docs/CONSENT.md` |
+| `apps/web/lib/legal.ts`, `apps/web/lib/retention.ts` | Minimum age; data retention (analytics events pruned after 13 months) |
 | `docs/LAUNCH.md` | Manual launch checklist (itch.io, CrazyGames, domain, balance pass) |
-| `app/admin/analytics` | Dashboard (D1 retention, median floor/run length, ad completion, deaths by floor) for ADMIN_EMAILS |
-| `game/shared/meta.ts` | Souls formula and unlock catalog (heroes, wider drafts, augment pools, skins), shared with the API |
-| `lib/profiles.ts`, `lib/guest.ts`, `lib/runSchemas.ts` | Server helpers: profiles and souls, guest tokens, run request schemas |
-| `lib/displayName.ts`, `lib/authTokens.ts`, `lib/email.ts`, `lib/accountEmails.ts`, `lib/oauth.ts` | Account basics: display-name rules and profanity filter, single-use email tokens, email sending (Resend or console fallback), OAuth user linking |
-| `app/forgot-password`, `app/reset-password`, `app/verify-email`, `components/AccountCard.tsx`, `components/OAuthButtons.tsx` | Account pages: password reset, email verification, profile account card (rename, export, delete), OAuth buttons |
-| `components/GuestSession.tsx` | Guest sign-in, settings and profile sync for /kensai pages |
-| `game/state/types.ts` | Run counters, initial talent ranks |
-| `game/services/ApiService.ts` | All API calls go through here |
-| `game/ui/` | HUD (HP, level/XP, shield, gold), Minimap, TalentTreeOverlay (also the floor-complete screen), DraftOverlay, PauseOverlay, DamageNumbers, OverlayKit |
-| `game/builds/` | Augment drafting (`draft.ts`), `AugmentRuntime` (subscribes augment hooks), `AugmentEffects` interface the scene implements |
-| `game/content/augments.ts` | ~27 augments: rarity, tags, stacks, stat bonuses and/or hook behaviors; shop prices |
-| `game/content/talents.ts` | Per-hero talent trees (ninja, hunter; 3 tiers, prerequisites) and the XP curve |
-| `game/content/bosses.ts` | Giant Slime, Red Samurai, Demon Cyclop: sheets, HP, phases and attack patterns; boss per floor theme |
-| `game/content/balance.ts` | Balance table: enemy/boss scaling, encounter budgets, rewards, shop prices |
-| `game/combat/BossBrain.ts` | Phaser-free boss AI: HP-threshold phases cycling slam/dash/fan/spiral/summon patterns |
-| `game/entities/Boss.ts` | Boss entity executing BossBrain patterns; elites get affixes (fast, shielded, explosive) via `Enemy.affix` |
-| `game/ui/BossHealthBar.ts` | Boss name, faceset and HP bar |
-| `game/combat/StatusEffects.ts` | Burn, poison, bleed, slow (Phaser-free) |
-| `game/entities/Pickup.ts` | Gold, XP gems, hearts, potions with magnet pull |
-| `game/shared/dungeon/` | Phaser-free floor generator (`generateFloor`), room templates, encounter budgets, `FloorPlan` types |
-| `game/dungeon/` | Runtime: `FloorBuilder` paints a FloorPlan into one tilemap (walls, doors, obstacles); `tiles.ts` theme tile ids |
-| `game/config/scaling.ts` | Enemy HP per floor and rank, room/floor clear points |
-| `game/loaders/DungeonLoader.ts` | Dungeon tilesets, chest, portal, shop heart |
-| `game/loaders/assets.test.ts` | Fails CI if a referenced asset is missing from `public/assets` |
-| `lib/db/index.ts` | Lazy Drizzle client: `getDb()` throws `DatabaseNotConfiguredError` when `DATABASE_URL` is missing |
-| `lib/db/schema.ts` | Drizzle schema; migrations in `lib/db/migrations/` |
-| `lib/api.ts` | Route helpers: `handleRoute` (503 on missing DB), `jsonError`, `readJson` |
-| `lib/settings.ts` | Settings zod schema (`gameSettingsSchema`), shared by client storage and `/api/settings` |
-| `game/scenes/startRun.ts` | Creates the server session, then starts DungeonScene with `{ sessionId }` |
-| `game/testing/testHook.ts` | `window.__TEST__` seam for Playwright and debugging (dev or `NEXT_PUBLIC_E2E=1`); see section 8.1 |
-| `game/debug/` | Dev-only debug overlay (`DebugOverlayScene`, F9) and `DEBUG_TOOLS_ENABLED` |
-| `e2e/` | Playwright smoke tests (`playwright.config.ts`) |
-| `**/*.test.ts` | Vitest unit tests (`vitest.config.ts`) |
-| `.github/workflows/ci.yml` | CI: lint, typecheck, unit tests, build, e2e |
+| `apps/web/app/admin/analytics` | Dashboard (D1 retention, median floor/run length, ad completion, deaths by floor) for ADMIN_EMAILS |
+| `packages/game/shared/meta.ts` | Souls formula and unlock catalog (heroes, wider drafts, augment pools, skins), shared with the API |
+| `apps/web/lib/profiles.ts`, `apps/web/lib/guest.ts`, `apps/web/lib/runSchemas.ts` | Server helpers: profiles and souls, guest tokens, run request schemas |
+| `apps/web/lib/displayName.ts`, `apps/web/lib/authTokens.ts`, `apps/web/lib/email.ts`, `apps/web/lib/accountEmails.ts`, `apps/web/lib/oauth.ts` | Account basics: display-name rules and profanity filter, single-use email tokens, email sending (Resend or console fallback), OAuth user linking |
+| `apps/web/app/forgot-password`, `apps/web/app/reset-password`, `apps/web/app/verify-email`, `apps/web/components/AccountCard.tsx`, `apps/web/components/OAuthButtons.tsx` | Account pages: password reset, email verification, profile account card (rename, export, delete), OAuth buttons |
+| `apps/web/components/GuestSession.tsx` | Guest sign-in, settings and profile sync for /kensai pages |
+| `packages/game/state/types.ts` | Run counters, initial talent ranks |
+| `packages/game/services/ApiService.ts` | All API calls go through here |
+| `packages/game/ui/` | HUD (HP, level/XP, shield, gold), Minimap, TalentTreeOverlay (also the floor-complete screen), DraftOverlay, PauseOverlay, DamageNumbers, OverlayKit |
+| `packages/game/builds/` | Augment drafting (`draft.ts`), `AugmentRuntime` (subscribes augment hooks), `AugmentEffects` interface the scene implements |
+| `packages/game/content/augments.ts` | ~27 augments: rarity, tags, stacks, stat bonuses and/or hook behaviors; shop prices |
+| `packages/game/content/talents.ts` | Per-hero talent trees (ninja, hunter; 3 tiers, prerequisites) and the XP curve |
+| `packages/game/content/bosses.ts` | Giant Slime, Red Samurai, Demon Cyclop: sheets, HP, phases and attack patterns; boss per floor theme |
+| `packages/game/content/balance.ts` | Balance table: enemy/boss scaling, encounter budgets, rewards, shop prices |
+| `packages/game/combat/BossBrain.ts` | Phaser-free boss AI: HP-threshold phases cycling slam/dash/fan/spiral/summon patterns |
+| `packages/game/entities/Boss.ts` | Boss entity executing BossBrain patterns; elites get affixes (fast, shielded, explosive) via `Enemy.affix` |
+| `packages/game/ui/BossHealthBar.ts` | Boss name, faceset and HP bar |
+| `packages/game/combat/StatusEffects.ts` | Burn, poison, bleed, slow (Phaser-free) |
+| `packages/game/entities/Pickup.ts` | Gold, XP gems, hearts, potions with magnet pull |
+| `packages/game/shared/dungeon/` | Phaser-free floor generator (`generateFloor`), room templates, encounter budgets, `FloorPlan` types |
+| `packages/game/dungeon/` | Runtime: `FloorBuilder` paints a FloorPlan into one tilemap (walls, doors, obstacles); `tiles.ts` theme tile ids |
+| `packages/game/config/scaling.ts` | Enemy HP per floor and rank, room/floor clear points |
+| `packages/game/loaders/DungeonLoader.ts` | Dungeon tilesets, chest, portal, shop heart |
+| `packages/game/loaders/assets.test.ts` | Fails CI if a referenced asset is missing from `apps/web/public/assets` |
+| `packages/db/index.ts` | Lazy Drizzle client: `getDb()` throws `DatabaseNotConfiguredError` when `DATABASE_URL` is missing |
+| `packages/db/schema.ts` | Drizzle schema; migrations in `packages/db/migrations/` |
+| `apps/web/lib/api.ts` | Route helpers: `handleRoute` (503 on missing DB), `jsonError`, `readJson` |
+| `packages/settings/settings.ts` | Settings zod schema (`gameSettingsSchema`), shared by client storage and `/api/settings` |
+| `packages/game/scenes/startRun.ts` | Creates the server session, then starts DungeonScene with `{ sessionId }` |
+| `packages/game/testing/testHook.ts` | `window.__TEST__` seam for Playwright and debugging (dev or `NEXT_PUBLIC_E2E=1`); see section 8.1 |
+| `packages/game/debug/` | Dev-only debug overlay (`DebugOverlayScene`, F9) and `DEBUG_TOOLS_ENABLED` |
+| `apps/web/e2e/` | Playwright smoke tests (`apps/web/playwright.config.ts`) |
+| `**/*.test.ts` | Vitest unit tests (one `vitest.config.ts` per package) |
+| `turbo.json`, `pnpm-workspace.yaml` | Turborepo tasks and workspace packages |
+| `.github/workflows/ci.yml` | CI: `turbo run lint typecheck test build`, standalone build, e2e (turbo cache in `.turbo/cache`) |
 | `docs/ROADMAP.md` | v1 phases, stacked PR branches, glossary |
 
 **Important:** If you change the file structure (new folders, moved files, renamed modules), update this section to reflect the new structure.
@@ -275,7 +297,7 @@ The project uses:
 
 - Use `RunState.get()` for the current run (score, health, stats, RNG, hooks) and `MetaState.get()` for persistent progression.
 - Read combat numbers through the stat pipeline (`runState.getStat(...)`); talents and augments add `StatModifier`s.
-- Draw randomness from `runState.rng.stream(name)`. `Math.random()` is banned in `game/` by ESLint.
+- Draw randomness from `runState.rng.stream(name)`. `Math.random()` is banned in `packages/game/` by ESLint.
 - Emit EventBus `"game-state-changed"` when state changes.
 - Do not store score/stats in scene properties (e.g. `this.score`).
 
@@ -284,27 +306,27 @@ The project uses:
 ## 5. Phaser UI Rules
 
 - HUD and overlays use `setScrollFactor(0)` for fixed screen elements.
-- Use `game/config/ui.ts` for styling (colors, font sizes, positions).
+- Use `packages/game/config/ui.ts` for styling (colors, font sizes, positions).
 - Keep UI constants in config, not hardcoded in components.
 
 ---
 
 ## 6. API Call Rules
 
-- Scenes and UI talk to the **platform adapter** (`getPlatform()` from `game/platform`), never to ApiService directly. Adapters: `WebPlatform` (our site + API, optional ad provider), `ItchPlatform` (offline, no ads), `CrazyGamesPlatform` (portal SDK for ads/gameplay events, our API for runs).
-- All HTTP calls go through `game/services/ApiService.ts` (used by the adapters).
-- Analytics: `Analytics.track(name, props)` (`game/services/Analytics.ts`) batches events to `POST /api/events`, only with analytics consent (`lib/consent.ts`). Ads on web only with ad consent; anything new that collects data or loads third-party scripts must check `consentAllows(...)`.
+- Scenes and UI talk to the **platform adapter** (`getPlatform()` from `packages/game/platform`), never to ApiService directly. Adapters: `WebPlatform` (our site + API, optional ad provider), `ItchPlatform` (offline, no ads), `CrazyGamesPlatform` (portal SDK for ads/gameplay events, our API for runs).
+- All HTTP calls go through `packages/game/services/ApiService.ts` (used by the adapters).
+- Analytics: `Analytics.track(name, props)` (`packages/game/services/Analytics.ts`) batches events to `POST /api/events`, only with analytics consent (`packages/settings/consent.ts`). Ads on web only with ad consent; anything new that collects data or loads third-party scripts must check `consentAllows(...)`.
 - No raw `fetch` in scenes or other game code.
-- Report caught errors with `reportError()` (`game/services/errorReporting.ts`); never import Sentry in game code.
+- Report caught errors with `reportError()` (`packages/game/services/errorReporting.ts`); never import Sentry in game code.
 - Use `ApiService.startRun()`, `completeRun()`, `getProfile()`, `purchaseUnlock()`, `getLeaderboard()`.
-- Every visitor has a session: `components/GuestSession.tsx` signs in as a guest (NextAuth "guest" credentials provider) and restores the same guest from a signed token in localStorage. Sign-up upgrades the guest row in place.
+- Every visitor has a session: `apps/web/components/GuestSession.tsx` signs in as a guest (NextAuth "guest" credentials provider) and restores the same guest from a signed token in localStorage. Sign-up upgrades the guest row in place.
 
 ### When to Call APIs
 
 | Event | API Call |
 |-------|----------|
 | Hero picked in HeroSelectScene | `POST /api/runs` `{ heroId, mode }` → `{ runId, seed, boardDate }`; standard = random seed, daily = the UTC day's seed |
-| Run ends (death, quit, victory) | `POST /api/runs/:id/complete` with `RunState.toRunLog()`; the server regenerates floors, validates (`game/shared/validation/validateRun.ts`) and computes the score → rank, score, souls |
+| Run ends (death, quit, victory) | `POST /api/runs/:id/complete` with `RunState.toRunLog()`; the server regenerates floors, validates (`packages/game/shared/validation/validateRun.ts`) and computes the score → rank, score, souls |
 | Page load (/kensai) | `GET /api/profile` → souls and unlocks into `MetaState` |
 | Unlock bought (hero select or profile page) | `POST /api/profile/unlock` |
 | Account (profile page) | `POST /api/auth/forgot-password`, `/reset-password`, `/verify-email`, `/resend-verification`; `PATCH /api/account` (rename), `DELETE /api/account` (`{ confirm: "DELETE" }`), `GET /api/account/export`; `POST /api/auth/link-guest` before OAuth so the guest is upgraded |
@@ -320,9 +342,9 @@ The project uses:
 | `runs` | One row per run: seed, mode, hero, status (active → submitted/rejected), result, score, souls |
 | `player_profiles` | Souls, unlocks, stat totals per user |
 | `user_settings` | Game settings JSON |
-| `rate_limits` | Token buckets (`lib/rateLimit.ts`) for run start/complete, register, sign-in, password reset, verification emails, guest creation, unlocks, account changes and export |
+| `rate_limits` | Token buckets (`apps/web/lib/rateLimit.ts`) for run start/complete, register, sign-in, password reset, verification emails, guest creation, unlocks, account changes and export |
 
-The client never sends a score: `game/shared/scoring.ts` (`computeScore`) is the single score formula, used for the HUD and recomputed by the server from the validated run log.
+The client never sends a score: `packages/game/shared/scoring.ts` (`computeScore`) is the single score formula, used for the HUD and recomputed by the server from the validated run log.
 
 ---
 
@@ -333,43 +355,48 @@ Assets are split into two folders:
 | Folder | Purpose |
 |--------|---------|
 | `assets/` | **Source assets** – raw files from packs, Tiled maps, tilesets. Not served to users. |
-| `public/assets/` | **Runtime assets** – only what the game loads. Served by Next.js and downloaded by the browser. |
+| `apps/web/public/assets/` | **Runtime assets** – only what the game loads. Served by Next.js and downloaded by the browser. |
 
 ### Workflow
 
 1. **Edit** assets in `assets/` (Tiled maps, tilesets, character sprites, etc.).
-2. **Copy** only what the game needs into `public/assets/` before running or deploying.
-3. The game loads from `/assets/...` (files in `public/` are served at the root).
+2. **Copy** only what the game needs into `apps/web/public/assets/` before running or deploying.
+3. The game loads from `/assets/...` (files in `apps/web/public/` are served at the root).
 
 ### Examples
 
-- **Maps**: Edit in Tiled → export JSON to `assets/maps/` → copy to `public/assets/maps/`.
-- **Characters**: Run `pnpm copy-character <characterId> [assetPrefix]` (e.g. `pnpm copy-character Boy boy`) to copy from `assets/Actor/Characters/` to `public/assets/game/`.
-- **Tilesets**: Copy tileset images used by your maps to `public/assets/tilesets/`.
+- **Maps**: Edit in Tiled → export JSON to `assets/maps/` → copy to `apps/web/public/assets/maps/`.
+- **Characters**: Run `pnpm copy-character <characterId> [assetPrefix]` (e.g. `pnpm copy-character Boy boy`) to copy from `assets/Actor/Characters/` to `apps/web/public/assets/game/`.
+- **Tilesets**: Copy tileset images used by your maps to `apps/web/public/assets/tilesets/`.
 
 ---
 
 ## 8. Build & Development
 
+Run everything from the repo root. Root scripts call `turbo run <task>` (cached in `.turbo/`) or `pnpm --filter <package>`.
+
 ```bash
 pnpm install
-pnpm dev          # http://localhost:3000
-pnpm build        # Uses webpack (Turbopack build has known issues with /game)
+pnpm dev          # Web app, http://localhost:3000
+pnpm build        # Web app; uses webpack (Turbopack build has known issues with /game)
 pnpm start        # Production server
-pnpm lint         # ESLint (no default exports outside Next.js files)
-pnpm typecheck    # tsc --noEmit with the strict flags in section 3
-pnpm test         # Vitest unit tests
-pnpm test:e2e     # Playwright smoke tests (run pnpm build first)
-pnpm build:game   # Standalone game for itch.io/portals → dist-game/ (KENSAI_PLATFORM=itch|crazygames|web)
+pnpm lint         # ESLint in every package (no default exports outside Next.js files)
+pnpm typecheck    # tsc --noEmit in every package, strict flags in section 3
+pnpm test         # Vitest unit tests in every package
+pnpm test:e2e     # Playwright smoke tests (builds the web app first)
+pnpm build:game   # Standalone game for itch.io/portals → apps/game-standalone/dist/ (KENSAI_PLATFORM=itch|crazygames|web)
+pnpm db:migrate   # Also db:create (generate a migration), db:studio, db:reset
 ```
 
-Add `.env.local` with `DATABASE_URL` and `AUTH_SECRET`, then `pnpm db:migrate`.
+One package only: `pnpm turbo run test --filter=@kensai/game`. Add a dependency: `pnpm --filter @kensai/web add <name>`.
 
-**Deploys:** Vercel runs `pnpm vercel-build` (`vercel.json`), which applies migrations (`scripts/migrate.mjs`) before `next build`. PRs get preview deploys on their own Neon branch; `main` deploys production. `/api/health` reports DB status, `VERCEL_ENV` and commit. Setup steps: `docs/API_AND_DATABASE.md`.
+Add `apps/web/.env.local` with `DATABASE_URL` and `AUTH_SECRET` (Next reads it from the app folder). `pnpm db:migrate` reads `DATABASE_URL` from the shell environment.
+
+**Deploys:** the Vercel project's Root Directory is `apps/web`. Vercel runs `pnpm vercel-build` (`apps/web/vercel.json`), which applies migrations (`packages/db/migrate.mjs`) before `next build`. PRs get preview deploys on their own Neon branch; `main` deploys production. `/api/health` reports DB status, `VERCEL_ENV` and commit. Setup steps: `docs/API_AND_DATABASE.md`.
 
 ### 8.1 Debug tools
 
-Available in `pnpm dev` and e2e builds (`NEXT_PUBLIC_E2E=1`) only. Production bundles fold the check in `game/main.ts` to false and leave the overlay out (`next.config.ts` always defines `NEXT_PUBLIC_E2E` so this works). Any debug command marks the run as a debug run: it is never submitted to the server.
+Available in `pnpm dev` and e2e builds (`NEXT_PUBLIC_E2E=1`) only. Production bundles fold the check in `packages/game/main.ts` to false and leave the overlay out (`apps/web/next.config.ts` always defines `NEXT_PUBLIC_E2E` so this works). Any debug command marks the run as a debug run: it is never submitted to the server.
 
 **Overlay (F9 during a run):** FPS, entity and enemy counts, seed, floor, room, HP, gold, level. Buttons: god mode, one-hit kills, hitboxes (Arcade physics debug), kill all enemies, +100 gold, +1 level of XP, +1 talent point, grant any augment, spawn any enemy or boss (other floors' bosses load on demand), next floor, restart with a seed (offline run), kill player.
 
@@ -386,7 +413,7 @@ Available in `pnpm dev` and e2e builds (`NEXT_PUBLIC_E2E=1`) only. Production bu
 | `getSceneTexts(sceneKey)`, `debugState()` | Inspect a scene's text, stuck-state flags |
 | `flushAnalytics()`, `throwSceneError()` | Analytics consent and error-monitoring checks |
 
-`e2e/smoke.spec.ts` uses it for the fixed-seed smoke test (boot, start run, die, game-over summary). Keep audio muted (settings volume 0) when driving the game in a visible browser.
+`apps/web/e2e/smoke.spec.ts` uses it for the fixed-seed smoke test (boot, start run, die, game-over summary). Keep audio muted (settings volume 0) when driving the game in a visible browser.
 
 ---
 

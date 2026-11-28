@@ -1,0 +1,57 @@
+import { copyFileSync, mkdirSync, statSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { defineConfig, type Plugin } from "vite";
+import { ASSET_BUDGET_BYTES, collectRuntimeAssets } from "@kensai/game/loaders/assetManifest";
+
+const root = fileURLToPath(new URL(".", import.meta.url));
+const outDir = join(root, "dist");
+/** Runtime assets live in the web app; the standalone build copies only the ones it needs. */
+const publicAssets = join(root, "..", "web", "public", "assets");
+const platform = process.env.KENSAI_PLATFORM ?? "itch";
+
+/** Copy only the assets the game references (see assetManifest.ts) and enforce the size budget. */
+function copyRuntimeAssets(): Plugin {
+  return {
+    name: "kensai-runtime-assets",
+    apply: "build",
+    closeBundle() {
+      let totalBytes = 0;
+      for (const relativePath of collectRuntimeAssets()) {
+        const source = join(publicAssets, relativePath);
+        const target = join(outDir, "assets", relativePath);
+        mkdirSync(dirname(target), { recursive: true });
+        copyFileSync(source, target);
+        totalBytes += statSync(source).size;
+      }
+      const megabytes = (totalBytes / 1024 / 1024).toFixed(1);
+      if (totalBytes > ASSET_BUDGET_BYTES) {
+        throw new Error(`Runtime assets are ${megabytes} MB, over the ${ASSET_BUDGET_BYTES / 1024 / 1024} MB budget`);
+      }
+      console.log(`kensai: copied runtime assets (${megabytes} MB) for platform "${platform}"`);
+    },
+  };
+}
+
+/**
+ * Standalone build of the game (no Next.js): `pnpm build:game` writes a static
+ * site to apps/game-standalone/dist/ for itch.io or portals. Choose the platform with
+ * KENSAI_PLATFORM=itch|crazygames|web.
+ */
+export default defineConfig({
+  root,
+  base: "./",
+  publicDir: false,
+  define: {
+    "process.env.NEXT_PUBLIC_PLATFORM": JSON.stringify(platform),
+    "process.env.NEXT_PUBLIC_DEMO_ADS": JSON.stringify(""),
+    "process.env.NEXT_PUBLIC_E2E": JSON.stringify(""),
+    "process.env.NODE_ENV": JSON.stringify("production"),
+  },
+  build: {
+    outDir,
+    emptyOutDir: true,
+    chunkSizeWarningLimit: 2000,
+  },
+  plugins: [copyRuntimeAssets()],
+});

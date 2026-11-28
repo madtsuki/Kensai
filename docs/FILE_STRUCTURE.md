@@ -1,43 +1,40 @@
 # File Structure
 
+Kensai is a Turborepo + pnpm workspace. The full file map lives in `.agent/AGENT.md` section 2.
+
 ```
 kensai/
-├── app/
-│   ├── api/
-│   │   └── health/
-│   │       └── route.ts       # GET /api/health – DB connectivity check
-│   ├── game/
-│   │   └── page.tsx           # /game – game page (client)
-│   ├── layout.tsx             # Root layout, metadata
-│   ├── page.tsx               # Landing page
-│   └── globals.css            # Global styles
-├── components/
-│   └── PhaserGame.tsx         # React wrapper that mounts Phaser
-├── game/
-│   ├── main.ts                # Phaser config, scene list
-│   ├── EventBus.ts            # Pub/sub for React ↔ Phaser
-│   └── scenes/
-│       ├── BootScene.ts       # Generates textures (player, projectile, enemy)
-│       └── MainScene.ts       # Gameplay logic
-├── lib/
-│   └── db.ts                  # Neon serverless client
+├── apps/
+│   ├── web/                   # @kensai/web: Next.js app
+│   │   ├── app/               # Pages and API route handlers (app/api/)
+│   │   ├── components/        # React components (PhaserGame mounts the game)
+│   │   ├── lib/               # Server helpers: auth tokens, profiles, rate limits, monitoring
+│   │   ├── public/assets/     # Runtime assets served at /assets
+│   │   ├── e2e/               # Playwright smoke tests
+│   │   ├── scripts/           # Asset helper scripts (copy-character)
+│   │   ├── auth.ts, middleware.ts, instrumentation*.ts, next.config.ts
+│   │   └── vercel.json        # Vercel build (project Root Directory: apps/web)
+│   └── game-standalone/       # @kensai/game-standalone: Vite build for itch.io/portals → dist/
+├── packages/
+│   ├── game/                  # @kensai/game: Phaser game; shared/, core/, content/ are Phaser-free
+│   ├── db/                    # @kensai/db: Drizzle schema, client, migrations, migrator
+│   ├── settings/              # @kensai/settings: settings and consent schemas
+│   └── config/                # @kensai/config: shared ESLint and tsconfig base
 ├── docs/                      # Documentation
-├── .env.example               # DATABASE_URL template
-├── next.config.ts
-├── package.json
-└── tsconfig.json
+├── turbo.json                 # Turborepo tasks
+├── pnpm-workspace.yaml
+├── docker-compose.yml         # Local Postgres
+└── package.json               # Root scripts (turbo run …)
 ```
 
-## Responsibilities
+## Dependency direction
 
-| Path | Purpose |
-|------|---------|
-| `app/page.tsx` | Landing page with "Play Game" link |
-| `app/game/page.tsx` | Game page; loads PhaserGame dynamically with `ssr: false` |
-| `app/api/health/route.ts` | Health check API; pings DB if configured |
-| `components/PhaserGame.tsx` | Mounts Phaser in a div, manages lifecycle |
-| `game/main.ts` | Phaser config (size, physics, scenes) |
-| `game/EventBus.ts` | Event emitter for cross-framework communication |
-| `game/scenes/BootScene.ts` | Creates procedural textures, starts MainScene |
-| `game/scenes/MainScene.ts` | Player, projectiles, enemies, input, collisions |
-| `lib/db.ts` | Exports Neon `sql` client (null if no DATABASE_URL) |
+| Package | Depends on |
+|---------|------------|
+| `@kensai/web` | `@kensai/game`, `@kensai/db`, `@kensai/settings` |
+| `@kensai/game-standalone` | `@kensai/game` |
+| `@kensai/db` | `@kensai/game` (run log type), `@kensai/settings` |
+| `@kensai/game` | `@kensai/settings` |
+| `@kensai/settings` | none |
+
+Packages never import from `apps/`. They ship TypeScript source and are imported by file path, e.g. `@kensai/game/shared/meta`.

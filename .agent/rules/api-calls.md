@@ -1,14 +1,14 @@
 ---
 description: API calls must go through ApiService
-globs: "game/**/*.ts"
+globs: "packages/game/**/*.ts"
 alwaysApply: false
 paths:
-  - "game/**/*.ts"
+  - "packages/game/**/*.ts"
 ---
 
 # API Calls
 
-- Scenes use `getPlatform()` (game/platform); adapters use `game/services/ApiService.ts` for HTTP
+- Scenes use `getPlatform()` (packages/game/platform); adapters use `packages/game/services/ApiService.ts` for HTTP
 - No raw `fetch` in scenes or other game code
 - Use `ApiService.startRun()`, `completeRun()`, `getProfile()`, `purchaseUnlock()`, `getLeaderboard()`
 - The server owns seeds, souls and unlocks; the client mirrors them in `MetaState`

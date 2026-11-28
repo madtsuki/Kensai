@@ -1,0 +1,25 @@
+{
+  "name": "@kensai/game",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": true,
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@kensai/settings": "workspace:*",
+    "phaser": "^3.90.0",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@kensai/config": "workspace:*",
+    "@types/node": "^20",
+    "eslint": "^9.39.3",
+    "typescript": "^5",
+    "vitest": "^3"
+  }
+}
