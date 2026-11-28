@@ -1,5 +1,5 @@
 // Apply pending Drizzle migrations (migrations/). Runs in the Vercel build
-// (`pnpm vercel-build` in apps/web) so every deploy migrates its own database, and can be run
+// (`pnpm vercel-build` in apps/website) so every deploy migrates its own database, and can be run
 // locally with `pnpm db:migrate`. Without DATABASE_URL it skips (CI builds).
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";

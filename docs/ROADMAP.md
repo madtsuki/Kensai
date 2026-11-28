@@ -38,6 +38,6 @@ Cross-cutting issues (#14 to #20) get their own stacked PRs after the phases.
 
 - Content is data-driven; every new definition gets a typed schema and a Vitest invariant test.
 - No `Math.random()` in game logic; use the run's RNG streams.
-- Phaser-free shared code lives in `packages/game/shared/` and is the only game code `apps/web/app/api/` imports.
+- Phaser-free shared code lives in `packages/game/shared/` and is the only game code `apps/website/app/api/` imports.
 - Update `.agent/AGENT.md` and `docs/` at the end of each phase.
 - Each phase is its own branch and PR, CI green, deployable.

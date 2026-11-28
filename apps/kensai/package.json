@@ -1,5 +1,5 @@
 {
-  "name": "@kensai/game-standalone",
+  "name": "@kensai/kensai",
   "version": "0.0.0",
   "private": true,
   "type": "module",

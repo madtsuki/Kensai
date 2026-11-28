@@ -3,7 +3,7 @@
   "extends": ["//"],
   "tasks": {
     "build": {
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/web/public/assets/**"]
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/website/public/assets/**"]
     }
   }
 }

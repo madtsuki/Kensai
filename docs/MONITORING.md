@@ -6,14 +6,14 @@ Kensai reports errors to [Sentry](https://sentry.io) from the browser, API route
 
 | Piece | File |
 |-------|------|
-| Browser init, game context on events | `apps/web/instrumentation-client.ts` |
-| Server and edge init, uncaught request errors (`onRequestError`) | `apps/web/instrumentation.ts` |
-| Shared options (errors only, no tracing or replay, `sendDefaultPii: false`) | `apps/web/lib/monitoring/options.ts` |
-| PII scrubbing (emails, tokens, cookies, request bodies, IPs) | `apps/web/lib/monitoring/scrub.ts` |
-| Caught 5xx in API routes (`handleRoute`) | `apps/web/lib/api.ts` → `apps/web/lib/monitoring/server.ts` |
+| Browser init, game context on events | `apps/website/instrumentation-client.ts` |
+| Server and edge init, uncaught request errors (`onRequestError`) | `apps/website/instrumentation.ts` |
+| Shared options (errors only, no tracing or replay, `sendDefaultPii: false`) | `apps/website/lib/monitoring/options.ts` |
+| PII scrubbing (emails, tokens, cookies, request bodies, IPs) | `apps/website/lib/monitoring/scrub.ts` |
+| Caught 5xx in API routes (`handleRoute`) | `apps/website/lib/api.ts` → `apps/website/lib/monitoring/server.ts` |
 | Game context seam (Phaser-free) | `packages/game/services/errorReporting.ts` |
-| Build: source map upload, release per commit | `apps/web/next.config.ts` |
-| Root layout errors | `apps/web/app/global-error.tsx` |
+| Build: source map upload, release per commit | `apps/website/next.config.ts` |
+| Root layout errors | `apps/website/app/global-error.tsx` |
 
 Uncaught errors and unhandled promise rejections inside Phaser scenes are caught by Sentry's global handlers. `packages/game/main.ts` registers a context provider, so every browser event carries the tags `scene`, `seed`, `floor`, `room` and `runId` (and a `game` context). Game code never imports Sentry: caught errors go through `reportError()` from `packages/game/services/errorReporting.ts`. The standalone build (`pnpm build:game`) registers no sink yet, so it logs to the console.
 
@@ -21,7 +21,7 @@ Events keep only the opaque user id (when set). Emails, `token=`/`password=` que
 
 ## Releases and source maps
 
-`apps/web/next.config.ts` sets the release to `VERCEL_GIT_COMMIT_SHA`. With `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT` set at build time, the build uploads source maps for that release and deletes them from the deploy output, so stack traces are readable in Sentry but maps are not public.
+`apps/website/next.config.ts` sets the release to `VERCEL_GIT_COMMIT_SHA`. With `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT` set at build time, the build uploads source maps for that release and deletes them from the deploy output, so stack traces are readable in Sentry but maps are not public.
 
 ## One-time setup (project owner)
 

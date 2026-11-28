@@ -14,7 +14,7 @@ These are created with `this.add.graphics()` → `fillCircle()` → `generateTex
 
 ## Step 1: Add Asset Directory
 
-Create `apps/web/public/assets/` and place your sprite files:
+Create `apps/website/public/assets/` and place your sprite files:
 
 ```
 public/
@@ -100,7 +100,7 @@ this.player.setAngle(angle * (180 / Math.PI));  // If sprite faces right by defa
 
 ## Checklist
 
-- [ ] Create `apps/web/public/assets/` and add sprite files
+- [ ] Create `apps/website/public/assets/` and add sprite files
 - [ ] Add `preload()` to BootScene with `load.image()` or `load.spritesheet()`
 - [ ] Remove procedural texture generation from BootScene `create()`
 - [ ] Update MainScene if switching to `sprite` instead of `image`

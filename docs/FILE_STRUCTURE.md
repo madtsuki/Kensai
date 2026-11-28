@@ -5,7 +5,7 @@ Kensai is a Turborepo + pnpm workspace. The full file map lives in `.agent/AGENT
 ```
 kensai/
 ├── apps/
-│   ├── web/                   # @kensai/web: Next.js app
+│   ├── web/                   # @kensai/website: Next.js app
 │   │   ├── app/               # Pages and API route handlers (app/api/)
 │   │   ├── components/        # React components (PhaserGame mounts the game)
 │   │   ├── lib/               # Server helpers: auth tokens, profiles, rate limits, monitoring
@@ -13,8 +13,8 @@ kensai/
 │   │   ├── e2e/               # Playwright smoke tests
 │   │   ├── scripts/           # Asset helper scripts (copy-character)
 │   │   ├── auth.ts, middleware.ts, instrumentation*.ts, next.config.ts
-│   │   └── vercel.json        # Vercel build (project Root Directory: apps/web)
-│   └── game-standalone/       # @kensai/game-standalone: Vite build for itch.io/portals → dist/
+│   │   └── vercel.json        # Vercel build (project Root Directory: apps/website)
+│   └── kensai/       # @kensai/kensai: Vite build for itch.io/portals → dist/
 ├── packages/
 │   ├── game/                  # @kensai/game: Phaser game; shared/, core/, content/ are Phaser-free
 │   ├── db/                    # @kensai/db: Drizzle schema, client, migrations, migrator
@@ -31,8 +31,8 @@ kensai/
 
 | Package | Depends on |
 |---------|------------|
-| `@kensai/web` | `@kensai/game`, `@kensai/db`, `@kensai/settings` |
-| `@kensai/game-standalone` | `@kensai/game` |
+| `@kensai/website` | `@kensai/game`, `@kensai/db`, `@kensai/settings` |
+| `@kensai/kensai` | `@kensai/game` |
 | `@kensai/db` | `@kensai/game` (run log type), `@kensai/settings` |
 | `@kensai/game` | `@kensai/settings` |
 | `@kensai/settings` | none |

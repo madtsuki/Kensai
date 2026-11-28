@@ -154,7 +154,7 @@ blob-report/
 playwright/.cache/
 
 # Standalone game build
-apps/game-standalone/dist/
+apps/kensai/dist/
 
 # Turborepo
 .turbo

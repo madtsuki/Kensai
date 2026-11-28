@@ -3,8 +3,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ASSET_BUDGET_BYTES, collectRuntimeAssets } from "./assetManifest";
 
-/** Every runtime asset the game references must exist under apps/web/public/assets (case-sensitive on Linux). */
-const PUBLIC_ASSETS = join(import.meta.dirname, "..", "..", "..", "apps", "web", "public", "assets");
+/** Every runtime asset the game references must exist under apps/website/public/assets (case-sensitive on Linux). */
+const PUBLIC_ASSETS = join(import.meta.dirname, "..", "..", "..", "apps", "website", "public", "assets");
 
 describe("runtime asset manifest", () => {
   const assets = collectRuntimeAssets();
