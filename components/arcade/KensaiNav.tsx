@@ -27,7 +27,7 @@ export function KensaiNav({ variant }: { readonly variant: "bar" | "sidebar" }) 
             aria-current={isActive ? "page" : undefined}
             className={cn(
               "flex items-center gap-2 font-display uppercase transition-colors",
-              variant === "bar" ? "shrink-0 px-2 py-1.5 text-[8px]" : "px-3 py-3 text-[10px]",
+              variant === "bar" ? "shrink-0 px-2 py-1 text-[8px]" : "px-3 py-3 text-[10px]",
               isActive
                 ? "bg-primary text-primary-foreground shadow-[3px_3px_0_0_#000]"
                 : "text-muted-foreground hover:bg-accent hover:text-neon-cyan"
