@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { LegalLinks } from "@/components/LegalLinks";
 import { useSession } from "next-auth/react";
 import { Button } from "@/components/ui/button";
 import { UserMenu } from "@/components/UserMenu";
@@ -42,21 +43,34 @@ export default function Home() {
           Kensai
         </h1>
         <p className="text-muted-foreground text-lg mb-8 text-center max-w-md">
-          Hack-and-slash action. Compete on the leaderboard. Master the arena.
+          Roguelite dungeon crawler. Slash through three floors, build your hero, climb the leaderboard.
         </p>
-        {isSignedIn ? (
-          <Button size="lg" asChild>
-            <Link href="/kensai">Play Kensai</Link>
-          </Button>
-        ) : (
-          <Button size="lg" asChild>
-            <Link href="/sign-up">Get started</Link>
-          </Button>
+        <Button size="lg" asChild>
+          <Link href="/kensai/game">Play now</Link>
+        </Button>
+        {!isSignedIn && (
+          <p className="mt-3 text-sm text-muted-foreground">
+            No account needed. <Link href="/sign-up" className="underline">Sign up</Link> any time to keep your progress.
+          </p>
         )}
       </main>
 
-      <footer className="border-t border-border px-6 py-4 text-center text-sm text-muted-foreground">
-        Kensai — Phaser.js + Next.js
+      <section className="px-6 pb-12 grid gap-4 sm:grid-cols-3 max-w-4xl mx-auto w-full">
+        {[
+          ["Three floors", "Procedural dungeons, elites with affixes and three bosses with phase patterns."],
+          ["Build your hero", "Talent trees, 27 augments with synergies, two heroes and unlocks."],
+          ["Daily run", "One seed for everyone each day. Server-verified leaderboards."],
+        ].map(([title, text]) => (
+          <div key={title} className="rounded-lg border border-border p-4">
+            <h2 className="font-semibold mb-1">{title}</h2>
+            <p className="text-sm text-muted-foreground">{text}</p>
+          </div>
+        ))}
+      </section>
+
+      <footer className="border-t border-border px-6 py-4 text-center text-sm text-muted-foreground space-x-3">
+        <span>Kensai</span>
+        <LegalLinks className="inline-flex flex-wrap justify-center gap-x-3" />
       </footer>
     </div>
   );

@@ -1,0 +1,68 @@
+import type {
+  CompleteRunResponse,
+  LeaderboardBoard,
+  LeaderboardEntry,
+  Profile,
+  RunMode,
+  StartRunResponse,
+} from "../services/ApiService";
+import type { RunLog } from "../shared/runLog";
+
+export const AD_PLACEMENTS = ["revive", "rerollDraft", "doubleSouls"] as const;
+export type AdPlacement = (typeof AD_PLACEMENTS)[number];
+
+export type AdResult = "completed" | "skipped" | "unavailable";
+
+export interface AnalyticsEvent {
+  readonly name: string;
+  readonly props: Readonly<Record<string, string | number | boolean>>;
+}
+
+/**
+ * Everything the game needs from the place it runs (our website, itch.io, a
+ * game portal). Scenes talk to the platform, never to ApiService directly.
+ */
+export interface PlatformAdapter {
+  readonly id: "web" | "itch" | "crazygames";
+  /** Called once at boot; loads SDKs. Never throws. */
+  init(): Promise<void>;
+  /** Display name to show, if the platform knows the player. */
+  playerName(): Promise<string | null>;
+  /** Gameplay started/stopped (portals use this for ad pacing and analytics). */
+  gameplayStart(): void;
+  gameplayStop(): void;
+
+  canShowRewarded(placement: AdPlacement): boolean;
+  showRewardedAd(placement: AdPlacement): Promise<AdResult>;
+  /** Between runs only; implementations cap the frequency. */
+  showInterstitial(): Promise<void>;
+
+  startRun(heroId: string, mode: RunMode): Promise<StartRunResponse | null>;
+  submitRun(runId: string, log: RunLog): Promise<CompleteRunResponse | null>;
+  claimDoubleSouls(runId: string): Promise<{ readonly souls: number } | null>;
+  getLeaderboard(board: LeaderboardBoard, mode: RunMode, limit: number): Promise<LeaderboardEntry[] | null>;
+  purchaseUnlock(unlockId: string): Promise<Profile | null>;
+  track(events: readonly AnalyticsEvent[]): Promise<void>;
+}
+
+/** Minimum gap between interstitials, and never before this many finished runs. */
+export const INTERSTITIAL_MIN_GAP_MS = 3 * 60 * 1000;
+export const INTERSTITIAL_AFTER_RUNS = 2;
+
+/** Frequency cap shared by platforms that show interstitials. */
+export class InterstitialPacer {
+  private lastShownAt = Number.NEGATIVE_INFINITY;
+  private runsFinished = 0;
+
+  recordRunFinished(): void {
+    this.runsFinished += 1;
+  }
+
+  shouldShow(now: number): boolean {
+    return this.runsFinished >= INTERSTITIAL_AFTER_RUNS && now - this.lastShownAt >= INTERSTITIAL_MIN_GAP_MS;
+  }
+
+  markShown(now: number): void {
+    this.lastShownAt = now;
+  }
+}

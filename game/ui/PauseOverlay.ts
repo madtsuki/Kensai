@@ -1,4 +1,4 @@
-import Phaser from "phaser";
+import * as Phaser from "phaser";
 import { EventBus } from "../EventBus";
 import { getAudioManager } from "../services/AudioManager";
 import {
@@ -17,7 +17,6 @@ export class PauseOverlay {
   private scene: Phaser.Scene;
   private callbacks: PauseOverlayCallbacks;
   private objects: Phaser.GameObjects.GameObject[] = [];
-  private showingSettings = false;
 
   constructor(scene: Phaser.Scene, callbacks: PauseOverlayCallbacks) {
     this.scene = scene;
@@ -26,7 +25,6 @@ export class PauseOverlay {
 
   show(): void {
     this.hide();
-    this.showingSettings = false;
     this.renderPauseMenu();
   }
 
@@ -36,8 +34,8 @@ export class PauseOverlay {
     const w = this.scene.scale.width;
     const h = this.scene.scale.height;
 
-    const overlayWidth = 360;
-    const overlayHeight = 320;
+    const overlayWidth = 380;
+    const overlayHeight = 420;
     const halfH = overlayHeight / 2;
 
     const add = <T extends Phaser.GameObjects.GameObject>(obj: T): T => {
@@ -126,7 +124,6 @@ export class PauseOverlay {
     settingsBtn.on("pointerdown", () => {
       getAudioManager(this.scene)?.playSfx("menuAccept");
       this.hide();
-      this.showingSettings = true;
       this.renderSettingsOverlay();
     });
     settingsBtn.on("pointerover", () => settingsBtn.setFillStyle(0x3a3a4e, 1));
@@ -163,8 +160,8 @@ export class PauseOverlay {
     const w = this.scene.scale.width;
     const h = this.scene.scale.height;
 
-    const overlayWidth = 360;
-    const overlayHeight = 320;
+    const overlayWidth = 380;
+    const overlayHeight = 420;
     const halfH = overlayHeight / 2;
 
     const add = <T extends Phaser.GameObjects.GameObject>(obj: T): T => {
@@ -214,7 +211,7 @@ export class PauseOverlay {
     };
 
     // Music Volume
-    const musicY = cy - 40;
+    const musicY = cy - 100;
     add(
       this.scene.add
         .text(cx - overlayWidth / 2 + 24, musicY, "Music", {
@@ -267,7 +264,36 @@ export class PauseOverlay {
     });
 
     // SFX Volume
-    const sfxY = cy + 10;
+    const sfxY = cy - 50;
+
+    // Accessibility toggles (take effect from the next room/run for telegraphs).
+    const toggles: Array<{ readonly label: string; readonly y: number; readonly get: () => boolean; readonly set: (value: boolean) => void }> = [
+      { label: "Screen shake", y: cy + 10, get: () => settings.screenShake, set: (value) => updateAndSave({ ...settings, screenShake: value }) },
+      {
+        label: "High-contrast warnings",
+        y: cy + 55,
+        get: () => settings.highContrastTelegraphs,
+        set: (value) => updateAndSave({ ...settings, highContrastTelegraphs: value }),
+      },
+    ];
+    for (const toggle of toggles) {
+      add(
+        this.scene.add
+          .text(cx - overlayWidth / 2 + 24, toggle.y, toggle.label, { fontSize: "13px", color: HUD_LABEL_COLOR, fontFamily: HUD_FONT_FAMILY })
+          .setOrigin(0, 0.5)
+      );
+      const valueText = add(
+        this.scene.add
+          .text(cx + overlayWidth / 2 - 24, toggle.y, toggle.get() ? "ON" : "OFF", { fontSize: "13px", color: HUD_ACCENT_COLOR, fontFamily: HUD_FONT_FAMILY })
+          .setOrigin(1, 0.5)
+          .setInteractive({ useHandCursor: true })
+      );
+      valueText.on("pointerdown", () => {
+        toggle.set(!toggle.get());
+        valueText.setText(toggle.get() ? "ON" : "OFF");
+        getAudioManager(this.scene)?.playSfx("menuAccept");
+      });
+    }
     add(
       this.scene.add
         .text(cx - overlayWidth / 2 + 24, sfxY, "SFX", {
@@ -338,7 +364,6 @@ export class PauseOverlay {
     backBtn.on("pointerdown", () => {
       getAudioManager(this.scene)?.playSfx("menuCancel");
       this.hide();
-      this.showingSettings = false;
       this.renderPauseMenu();
     });
     backBtn.on("pointerover", () => backBtn.setFillStyle(0x3a3a4e, 1));

@@ -35,3 +35,73 @@ export const HUD_ROUND_Y = 30;
 export const HUD_KILLS_Y = 55;
 export const HUD_TIMER_Y = 80;
 export const HUD_SCORE_FONT_SIZE = "32px";
+
+/** Floating damage numbers (world space). */
+export const DAMAGE_NUMBER_STYLE = {
+  fontFamily: HUD_FONT_FAMILY,
+  fontSize: "12px",
+  color: "#ffffff",
+  critColor: "#ffd23f",
+  playerColor: "#ff4466",
+  stroke: "#000000",
+} as const;
+
+/** Tint used while an enemy telegraphs an attack. */
+export const TELEGRAPH_TINT = 0xff8a3d;
+
+/** Minimap (UIScene, top-right under the HUD bar). */
+export const MINIMAP_STYLE = {
+  top: 64,
+  cellWidth: 24,
+  cellHeight: 15,
+  gap: 4,
+  padding: 8,
+  panelColor: 0x080810,
+  panelAlpha: 0.75,
+  visitedColor: 0x3a3a5a,
+  currentColor: 0x00d4aa,
+  outlineColor: 0x6b6b8a,
+  bossColor: 0xff4466,
+  treasureColor: 0xffd23f,
+  shopColor: 0x4aa3ff,
+  eliteColor: 0xff8a3d,
+  dangerColor: 0xff4466,
+} as const;
+
+/** Camera framing for dungeon rooms. */
+export const DUNGEON_CAMERA = {
+  zoom: 1.6,
+  /** Screen pixels reserved for the HUD bar above the play area. */
+  topInset: 52,
+} as const;
+
+/** Dev-only debug overlay (F9). */
+export const DEBUG_OVERLAY_STYLE = {
+  toggleKey: "F9",
+  x: 1272,
+  y: 64,
+  width: 300,
+  background: 0x05050a,
+  backgroundAlpha: 0.85,
+  fontSize: "12px",
+  lineHeight: 18,
+  textColor: "#e8e8ff",
+  buttonColor: "#00d4aa",
+  buttonActiveColor: "#ffcc44",
+  depth: 10_000,
+} as const;
+
+/** On-screen touch controls (phones and tablets). Sizes in CSS pixels. */
+export const TOUCH_CONTROLS_STYLE = {
+  buttonRadiusCss: 34,
+  joystickRadiusCss: 56,
+  /** Left fraction of the screen where a thumb starts the joystick. */
+  joystickZoneWidth: 0.45,
+  /** Keep the joystick zone clear of the HUD bar. */
+  topReservedCss: 48,
+  fill: 0x0a0a12,
+  fillAlpha: 0.35,
+  stroke: 0xe8e8ff,
+  labelColor: "#e8e8ff",
+  depth: 150,
+} as const;

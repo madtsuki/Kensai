@@ -13,7 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { LogOut, User } from "lucide-react";
+import { LogOut, Save, User } from "lucide-react";
 
 export function UserMenu() {
   const { data: session } = useSession();
@@ -57,6 +57,14 @@ export function UserMenu() {
             Profile
           </Link>
         </DropdownMenuItem>
+        {session.user.isGuest && (
+          <DropdownMenuItem asChild>
+            <Link href="/sign-up" className="flex items-center gap-2">
+              <Save className="size-4" />
+              Create account (keep progress)
+            </Link>
+          </DropdownMenuItem>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuItem
           variant="destructive"

@@ -1,5 +1,5 @@
 {
-  "name": "rando-game",
+  "name": "kensai",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -7,14 +7,21 @@
     "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
     "copy-character": "node scripts/copy-character.js",
     "db:reset": "docker compose down -v && docker compose up -d && sleep 5 && pnpm run db:migrate",
     "db:create": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate",
-    "db:studio": "drizzle-kit studio"
+    "db:migrate": "node scripts/migrate.mjs",
+    "db:studio": "drizzle-kit studio",
+    "build:game": "vite build --config vite.game.config.ts",
+    "preview:game": "vite preview --config vite.game.config.ts",
+    "vercel-build": "node scripts/migrate.mjs && next build --webpack"
   },
   "dependencies": {
-    "@neondatabase/serverless": "^1.0.2",
+    "@sentry/nextjs": "^10.78.0",
     "@tailwindcss/postcss": "^4.2.1",
     "bcryptjs": "^3.0.3",
     "class-variance-authority": "^0.7.1",
@@ -36,6 +43,7 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
@@ -45,7 +53,9 @@
     "eslint": "^9.39.3",
     "eslint-config-next": "^16.1.6",
     "typescript": "^5",
-    "typescript-eslint": "^8.56.1"
+    "typescript-eslint": "^8.56.1",
+    "vite": "^6",
+    "vitest": "^3"
   },
   "packageManager": "pnpm@9.14.2"
 }

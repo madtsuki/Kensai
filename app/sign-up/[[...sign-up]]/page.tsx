@@ -15,6 +15,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Icons } from "@/components/ui/icons";
+import { OAuthButtons } from "@/components/OAuthButtons";
+import { MINIMUM_AGE } from "@/lib/legal";
 
 export default function SignUpPage() {
   const [isLoading, setIsLoading] = useState(false);
@@ -27,9 +29,15 @@ export default function SignUpPage() {
     const email = String(formData.get("email") ?? "").trim();
     const password = String(formData.get("password") ?? "");
     const name = String(formData.get("name") ?? "").trim();
+    const acceptTerms = formData.get("acceptTerms") === "on";
 
     if (!email || !password || !name) {
       setError("All fields are required");
+      return;
+    }
+
+    if (!acceptTerms) {
+      setError(`Please confirm you are ${MINIMUM_AGE} or older and accept the terms`);
       return;
     }
 
@@ -43,7 +51,7 @@ export default function SignUpPage() {
       const res = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password, name }),
+        body: JSON.stringify({ email, password, name, acceptTerms }),
       });
 
       const data: { error?: string } = await res.json().catch(() => ({}));
@@ -87,6 +95,7 @@ export default function SignUpPage() {
         </CardHeader>
         <form onSubmit={handleSubmit}>
           <CardContent className="grid gap-y-4">
+            <OAuthButtons callbackUrl="/kensai" />
             {error && <p className="text-sm text-destructive">{error}</p>}
             <div className="space-y-2">
               <Label htmlFor="email">Email address</Label>
@@ -107,8 +116,13 @@ export default function SignUpPage() {
                 type="text"
                 required
                 autoComplete="username"
+                minLength={3}
+                maxLength={20}
                 disabled={isLoading}
               />
+              <p className="text-xs text-muted-foreground">
+                3-20 letters, numbers, spaces, _ or -. Shown on leaderboards once you verify your email.
+              </p>
             </div>
             <div className="space-y-2">
               <Label htmlFor="password">Password</Label>
@@ -125,6 +139,20 @@ export default function SignUpPage() {
                 At least 8 characters
               </p>
             </div>
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" name="acceptTerms" required className="mt-1" disabled={isLoading} />
+              <span>
+                I am {MINIMUM_AGE} or older and accept the{" "}
+                <Link href="/terms" className="underline">
+                  terms
+                </Link>{" "}
+                and{" "}
+                <Link href="/privacy" className="underline">
+                  privacy policy
+                </Link>
+                .
+              </span>
+            </label>
           </CardContent>
           <CardFooter>
             <div className="grid w-full gap-y-4">

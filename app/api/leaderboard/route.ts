@@ -1,44 +1,77 @@
-import { db } from "@/lib/db";
-import { scores, users } from "@/lib/db/schema";
-import { desc, inArray } from "drizzle-orm";
+import { sql } from "drizzle-orm";
+import { z } from "zod";
+import { getDb } from "@/lib/db";
+import { RUN_MODES } from "@/lib/db/schema";
+import { handleRoute, jsonError } from "@/lib/api";
+import { BOARDS, isValidDay, utcDate, weekRange } from "@/lib/boards";
 
-const TOP_N = 10;
+const querySchema = z.object({
+  board: z.enum(BOARDS).default("alltime"),
+  mode: z.enum(RUN_MODES).default("standard"),
+  date: z.string().refine(isValidDay).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(10),
+});
 
-export async function GET() {
-  const topScores = await db
-    .select({
-      id: scores.id,
-      userId: scores.userId,
-      score: scores.score,
-      createdAt: scores.createdAt,
-    })
-    .from(scores)
-    .orderBy(desc(scores.score))
-    .limit(TOP_N);
+const rowSchema = z.object({
+  score: z.coerce.number(),
+  hero_id: z.string(),
+  display_name: z.string(),
+  ended_at: z.union([z.string(), z.date()]).nullable(),
+  revived: z.boolean().nullable(),
+});
 
-  if (topScores.length === 0) {
-    return Response.json({ leaderboard: [] });
-  }
+/**
+ * Best score per player on a board: daily (one UTC day), weekly (Mon-Sun) or
+ * all-time, per mode. Display names only, never emails. An account's chosen
+ * name shows once its email is verified (masked until then, matching
+ * maskedDisplayName in lib/displayName.ts); guest names are generated.
+ */
+export async function GET(request: Request) {
+  return handleRoute(async () => {
+    const params = Object.fromEntries(new URL(request.url).searchParams);
+    const parsed = querySchema.safeParse(params);
+    if (!parsed.success) return jsonError(400, "Invalid query: board, mode, date (YYYY-MM-DD), limit");
+    const { board, mode, limit } = parsed.data;
+    const day = parsed.data.date ?? utcDate();
 
-  const uniqueUserIds = [...new Set(topScores.map((s) => s.userId))];
-  const userRows = await db
-    .select({ id: users.id, name: users.name, email: users.email })
-    .from(users)
-    .where(inArray(users.id, uniqueUserIds));
+    const dateFilter =
+      board === "daily"
+        ? sql`AND r.board_date = ${day}`
+        : board === "weekly"
+          ? sql`AND r.board_date BETWEEN ${weekRange(day).start} AND ${weekRange(day).end}`
+          : sql``;
 
-  const usernameById = new Map(
-    userRows.map((u) => [
-      u.id,
-      u.name ?? u.email ?? "Unknown",
-    ])
-  );
+    const result = await getDb().execute(sql`
+      SELECT best.score, best.hero_id, best.display_name, best.ended_at, best.revived
+      FROM (
+        SELECT DISTINCT ON (r.user_id) r.user_id, r.score, r.hero_id, r.ended_at,
+          CASE WHEN u.is_guest OR u.email_verified_at IS NOT NULL THEN u.display_name
+            ELSE 'Player-' || upper(substr(u.id::text, 1, 4)) END AS display_name,
+          COALESCE((r.result->>'revives')::int, 0) > 0 AS revived
+        FROM runs r
+        JOIN users u ON u.id = r.user_id
+        WHERE r.status = 'submitted' AND r.mode = ${mode} ${dateFilter}
+        ORDER BY r.user_id, r.score DESC, r.ended_at ASC
+      ) best
+      ORDER BY best.score DESC, best.ended_at ASC
+      LIMIT ${limit}
+    `);
 
-  const leaderboard = topScores.map((entry, index) => ({
-    rank: index + 1,
-    score: entry.score,
-    username: usernameById.get(entry.userId) ?? "Unknown",
-    createdAt: entry.createdAt,
-  }));
-
-  return Response.json({ leaderboard });
+    const leaderboard = [...result].flatMap((row, index) => {
+      const entry = rowSchema.safeParse(row);
+      if (!entry.success) return [];
+      const endedAt = entry.data.ended_at;
+      return [
+        {
+          rank: index + 1,
+          score: entry.data.score,
+          username: entry.data.display_name,
+          heroId: entry.data.hero_id,
+          createdAt: endedAt === null ? "" : new Date(endedAt).toISOString(),
+          revived: entry.data.revived === true,
+        },
+      ];
+    });
+    return Response.json({ board, mode, date: board === "alltime" ? null : day, leaderboard });
+  });
 }

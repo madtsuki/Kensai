@@ -1,95 +1,187 @@
-import Phaser from "phaser";
+import * as Phaser from "phaser";
 import { EventBus } from "../EventBus";
-import { GameState } from "../state/GameState";
+import { RunState } from "../state/RunState";
 import { HUD } from "../ui/HUD";
-import { RoundCompleteOverlay } from "../ui/RoundCompleteOverlay";
+import { TalentTreeOverlay } from "../ui/TalentTreeOverlay";
+import { DraftOverlay } from "../ui/DraftOverlay";
+import { Minimap } from "../ui/Minimap";
 import { PauseOverlay } from "../ui/PauseOverlay";
+import { BossHealthBar } from "../ui/BossHealthBar";
+import { RevivePrompt } from "../ui/RevivePrompt";
+import { TutorialGuide } from "../ui/TutorialGuide";
+import { MINIMAP_STYLE } from "../config/ui";
+import { TouchControls } from "../ui/TouchControls";
+import { isTouchDevice } from "../input/touch";
 
+type OpenOverlay = "none" | "pause" | "talentsBrowse" | "floorComplete" | "draft" | "revive";
+
+/** Screen-space UI on top of DungeonScene: HUD, minimap and modal overlays. */
 export class UIScene extends Phaser.Scene {
   private hud: HUD | null = null;
-  private roundOverlay: RoundCompleteOverlay | null = null;
+  private minimap: Minimap | null = null;
+  private talentOverlay: TalentTreeOverlay | null = null;
+  private draftOverlay: DraftOverlay | null = null;
   private pauseOverlay: PauseOverlay | null = null;
-  private roundOverlayVisible = false;
-  private pauseOverlayVisible = false;
-  private onRoundContinue: (() => void) | null = null;
+  private bossBar: BossHealthBar | null = null;
+  private revivePrompt: RevivePrompt | null = null;
+  private tutorial: TutorialGuide | null = null;
+  private open: OpenOverlay = "none";
+  private touchControls: TouchControls | null = null;
 
   constructor() {
     super({ key: "UIScene" });
   }
 
-  init(data: { onRoundContinue?: () => void }) {
-    this.onRoundContinue = data.onRoundContinue ?? null;
-  }
-
   create() {
-    const w = this.scale.width;
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanup());
+    this.open = "none";
+    const width = this.scale.width;
 
-    this.hud = new HUD(this, GameState.get());
-    this.hud.create({ width: w });
+    this.hud = new HUD(this, RunState.get());
+    this.hud.create({ width });
+    this.minimap = new Minimap(this, width - 24, MINIMAP_STYLE.top);
+    this.bossBar = new BossHealthBar(this);
+    this.tutorial = new TutorialGuide(this);
 
-    this.roundOverlay = new RoundCompleteOverlay(this, {
-      onContinue: () => this.handleRoundContinue(),
+    this.talentOverlay = new TalentTreeOverlay(this, { onClose: () => this.closeTalents() });
+    this.draftOverlay = new DraftOverlay(this, {
+      onPick: (augmentId) => this.pickDraft(augmentId),
+      onReroll: () => EventBus.emit("draft-reroll-requested"),
     });
-
+    this.revivePrompt = new RevivePrompt(this, {
+      onAccept: () => EventBus.emit("revive-chosen", true),
+      onDecline: () => {
+        this.open = "none";
+        EventBus.emit("revive-chosen", false);
+      },
+    });
     this.pauseOverlay = new PauseOverlay(this, {
       onResume: () => this.handlePauseResume(),
       onQuit: () => {
-        this.pauseOverlayVisible = false;
+        this.open = "none";
       },
     });
 
-    EventBus.on("round-complete", this.showRoundOverlay, this);
+    EventBus.on("floor-complete", this.showFloorComplete, this);
+    EventBus.on("talents-opened", this.showTalents, this);
+    EventBus.on("draft-offered", this.showDraft, this);
+    EventBus.on("revive-offered", this.showRevive, this);
+    EventBus.on("revive-ad-playing", this.showReviveWaiting, this);
+    EventBus.on("revive-resolved", this.hideRevive, this);
     EventBus.on("pause-requested", this.showPauseOverlay, this);
     this.scale.on("resize", this.onResize, this);
+    if (isTouchDevice()) this.touchControls = new TouchControls(this);
   }
 
   private showPauseOverlay(): void {
-    if (this.pauseOverlayVisible || !this.pauseOverlay) return;
-    this.pauseOverlayVisible = true;
+    if (this.open !== "none" || !this.pauseOverlay) return;
+    this.open = "pause";
     this.pauseOverlay.show();
   }
 
   private handlePauseResume(): void {
-    if (!this.pauseOverlayVisible || !this.pauseOverlay) return;
+    if (this.open !== "pause" || !this.pauseOverlay) return;
     this.pauseOverlay.hide();
-    this.pauseOverlayVisible = false;
+    this.open = "none";
     EventBus.emit("pause-resume");
   }
 
-  private showRoundOverlay(): void {
-    if (this.roundOverlayVisible || !this.roundOverlay) return;
-    this.roundOverlayVisible = true;
-    this.roundOverlay.show();
+  private showFloorComplete(): void {
+    if (!this.talentOverlay) return;
+    this.open = "floorComplete";
+    this.talentOverlay.show({ kind: "floorComplete", floor: RunState.get().getFloor() });
   }
 
-  private handleRoundContinue(): void {
-    if (!this.roundOverlayVisible || !this.roundOverlay) return;
-    this.roundOverlay.hide();
-    this.roundOverlayVisible = false;
-    EventBus.emit("round-continue");
-    this.onRoundContinue?.();
+  private showTalents(): void {
+    if (this.open !== "none" || !this.talentOverlay) {
+      // Already showing something modal: tell the game nothing opened.
+      EventBus.emit("talents-closed");
+      return;
+    }
+    this.open = "talentsBrowse";
+    this.talentOverlay.show({ kind: "browse" });
+  }
+
+  private closeTalents(): void {
+    if (!this.talentOverlay) return;
+    const wasFloorComplete = this.open === "floorComplete";
+    this.talentOverlay.hide();
+    this.open = "none";
+    EventBus.emit(wasFloorComplete ? "floor-continue" : "talents-closed");
+  }
+
+  private showDraft(augmentIds: readonly string[], title: string, canReroll: boolean): void {
+    if (!this.draftOverlay) return;
+    this.open = "draft";
+    this.draftOverlay.show(augmentIds, title, canReroll);
+  }
+
+  private showRevive(): void {
+    this.open = "revive";
+    this.revivePrompt?.show();
+  }
+
+  /** While the ad plays; closed by revive-resolved. */
+  private showReviveWaiting(): void {
+    this.revivePrompt?.showWaiting();
+  }
+
+  private hideRevive(): void {
+    this.revivePrompt?.hide();
+    if (this.open === "revive") this.open = "none";
+  }
+
+  private pickDraft(augmentId: string | null): void {
+    if (this.open !== "draft" || !this.draftOverlay) return;
+    this.draftOverlay.hide();
+    this.open = "none";
+    EventBus.emit("draft-picked", augmentId);
   }
 
   private onResize(): void {
-    const w = this.scale.width;
-    if (this.hud) {
-      this.hud.rebuild({ width: w });
-    }
+    this.hud?.rebuild({ width: this.scale.width });
+    this.minimap?.setRight(this.scale.width - 24);
+    this.touchControls?.layout();
+  }
+
+  /** For tests: where a touch button is on the page, or null without touch controls. */
+  touchButtonPagePosition(id: Parameters<TouchControls["buttonPagePosition"]>[0]): { readonly x: number; readonly y: number } | null {
+    return this.touchControls?.buttonPagePosition(id) ?? null;
   }
 
   update() {
     this.hud?.update();
+    // Overlays (talents, drafts, pause, revive) take taps themselves.
+    this.touchControls?.setVisible(this.open === "none");
   }
 
-  shutdown() {
+  /** Bound to Phaser's SHUTDOWN event in create(); Phaser never calls a `shutdown()` method. */
+  private cleanup(): void {
     this.scale.off("resize", this.onResize, this);
-    EventBus.removeListener("round-complete", this.showRoundOverlay);
+    this.touchControls?.destroy();
+    this.touchControls = null;
+    EventBus.removeListener("floor-complete", this.showFloorComplete);
+    EventBus.removeListener("talents-opened", this.showTalents);
+    EventBus.removeListener("draft-offered", this.showDraft);
+    EventBus.removeListener("revive-offered", this.showRevive);
+    EventBus.removeListener("revive-ad-playing", this.showReviveWaiting);
+    EventBus.removeListener("revive-resolved", this.hideRevive);
+    this.revivePrompt?.destroy();
+    this.revivePrompt = null;
     EventBus.removeListener("pause-requested", this.showPauseOverlay);
     this.hud?.destroy();
-    this.roundOverlay?.destroy();
+    this.minimap?.destroy();
+    this.bossBar?.destroy();
+    this.bossBar = null;
+    this.tutorial?.destroy();
+    this.tutorial = null;
+    this.talentOverlay?.destroy();
+    this.draftOverlay?.destroy();
     this.pauseOverlay?.destroy();
     this.hud = null;
-    this.roundOverlay = null;
+    this.minimap = null;
+    this.talentOverlay = null;
+    this.draftOverlay = null;
     this.pauseOverlay = null;
   }
 }

@@ -1,13 +1,18 @@
-import Phaser from "phaser";
+import * as Phaser from "phaser";
 import { registerPhaserExtensions } from "./phaserExtensions";
 import { BootScene } from "./scenes/BootScene";
 import { MenuScene } from "./scenes/MenuScene";
-import { MainScene } from "./scenes/MainScene";
+import { DungeonScene } from "./scenes/DungeonScene";
+import { HeroSelectScene } from "./scenes/HeroSelectScene";
 import { UIScene } from "./scenes/UIScene";
 import { GameOverScene } from "./scenes/GameOverScene";
 import { getSettings, getAllKeyCodes } from "@/lib/settings";
+import { installTestHook } from "./testing/testHook";
+import { getPlatform } from "./platform";
+import { RunState } from "./state/RunState";
+import { setGameErrorContextProvider } from "./services/errorReporting";
 
-export default function StartGame(containerId: string): Phaser.Game {
+export function startGame(containerId: string): Phaser.Game {
   const settings = getSettings();
   const captureKeys = getAllKeyCodes(settings);
 
@@ -31,10 +36,33 @@ export default function StartGame(containerId: string): Phaser.Game {
       keyboard: {
         capture: captureKeys,
       },
+      gamepad: true,
     },
-    scene: [BootScene, MenuScene, MainScene, UIScene, GameOverScene],
+    scene: [BootScene, MenuScene, HeroSelectScene, DungeonScene, UIScene, GameOverScene],
   };
 
   registerPhaserExtensions();
-  return new Phaser.Game(config);
+  // Portal SDKs load in the background; the game never waits for them.
+  void getPlatform().init();
+  const game = new Phaser.Game(config);
+  installTestHook(game);
+  // Dev and e2e builds only. The condition is inlined (not DEBUG_TOOLS_ENABLED) so
+  // bundlers fold it to false in production and leave the overlay out entirely.
+  if (process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_E2E === "1") {
+    void import("./debug/DebugOverlayScene").then(({ DebugOverlayScene, DEBUG_OVERLAY_KEY }) => {
+      game.scene.add(DEBUG_OVERLAY_KEY, DebugOverlayScene, true);
+    });
+  }
+  // Errors from players carry the scene and run they happened in.
+  setGameErrorContextProvider(() => {
+    const run = RunState.peek();
+    return {
+      scenes: game.scene.getScenes(true).map((scene) => scene.scene.key).join(",") || "none",
+      runId: run?.runId ?? null,
+      seed: run?.seed ?? null,
+      floor: run?.getFloor() ?? null,
+      room: run?.getCurrentRoomId() ?? null,
+    };
+  });
+  return game;
 }

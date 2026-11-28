@@ -1,0 +1,13 @@
+import * as Sentry from "@sentry/nextjs";
+import { baseSentryOptions } from "@/lib/monitoring/options";
+
+/** Server and edge error monitoring (API routes, server components, middleware). */
+export function register(): void {
+  const options = baseSentryOptions(process.env.SENTRY_DSN ?? process.env.NEXT_PUBLIC_SENTRY_DSN, process.env.VERCEL_ENV);
+  if (process.env.NEXT_RUNTIME === "nodejs" || process.env.NEXT_RUNTIME === "edge") {
+    Sentry.init(options);
+  }
+}
+
+/** Uncaught errors in route handlers, server components and middleware. */
+export const onRequestError = Sentry.captureRequestError;

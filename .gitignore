@@ -146,3 +146,12 @@ vite.config.ts.timestamp-*
 .opencode/*
 !.opencode/skills
 CLAUDE.local.md
+
+# Playwright
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+
+# Standalone game build
+/dist-game/

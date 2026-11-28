@@ -1,0 +1,136 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { RunState } from "./RunState";
+import { DEFAULT_HERO_PROFILE } from "../content/heroes";
+import { generateFloor } from "../shared/dungeon/generateFloor";
+
+function startRun(runId: string | null = null, seed = "TESTSEED"): RunState {
+  return RunState.start({ hero: DEFAULT_HERO_PROFILE, runId, seed });
+}
+
+describe("RunState", () => {
+  beforeEach(() => {
+    RunState.clearForTests();
+  });
+
+  it("get() works before any run was started", () => {
+    expect(RunState.get().getHealth()).toBe(DEFAULT_HERO_PROFILE.stats.maxHealth);
+  });
+
+  it("starts from the hero base stats", () => {
+    const run = startRun("session-1");
+    expect(run.getRunId()).toBe("session-1");
+    expect(run.getStat("moveSpeed")).toBe(DEFAULT_HERO_PROFILE.stats.speed);
+    expect(run.getHealth()).toBe(DEFAULT_HERO_PROFILE.stats.maxHealth);
+    expect(run.seed).toBe("TESTSEED");
+  });
+
+  it("a new run keeps nothing from the old one", () => {
+    startRun("first").recordKill(false);
+    const next = startRun(null);
+    expect(next.getScore()).toBe(0);
+    expect(next.getRunId()).toBeNull();
+  });
+
+  it("same seed gives the same rolls", () => {
+    const first = startRun(null, "SAME").rng.stream("loot").next();
+    const second = startRun(null, "SAME").rng.stream("loot").next();
+    expect(first).toBe(second);
+  });
+
+  it("damage never drops health below zero", () => {
+    const run = startRun();
+    run.takeDamage(999);
+    expect(run.getHealth()).toBe(0);
+    expect(run.isDead()).toBe(true);
+  });
+
+  it("emits onDamaged through gameplay hooks", () => {
+    const run = startRun();
+    let received = 0;
+    run.hooks.on("onDamaged", (context) => {
+      received = context.amount;
+    });
+    run.takeDamage(1, "slime");
+    expect(received).toBe(1);
+  });
+
+  it("starts on floor 1 in the start room of the seed's plan", () => {
+    const run = startRun(null, "FLOORSEED");
+    expect(run.getFloor()).toBe(1);
+    expect(run.getFloorPlan()).toEqual(generateFloor("FLOORSEED", 1));
+    expect(run.getCurrentRoomId()).toBe(run.getFloorPlan().startRoomId);
+    expect(run.isRoomCleared(run.getCurrentRoomId())).toBe(true);
+  });
+
+  it("tracks visited and cleared rooms", () => {
+    const run = startRun();
+    const other = run.getFloorPlan().rooms.find((room) => room.type !== "start");
+    if (other === undefined) throw new Error("plan has only a start room");
+    run.enterRoom(other.id);
+    expect(run.isRoomVisited(other.id)).toBe(true);
+    expect(run.clearRoom(other.id)).toBe(true);
+    expect(run.clearRoom(other.id)).toBe(false);
+    expect(run.getRoomsCleared()).toBe(1);
+  });
+
+  it("advances floors deterministically from the run seed", () => {
+    const run = startRun(null, "FLOORSEED");
+    let floorStarted = 0;
+    run.hooks.on("onFloorStart", (context) => {
+      floorStarted = context.floor;
+    });
+    run.advanceFloor();
+    expect(run.getFloor()).toBe(2);
+    expect(floorStarted).toBe(2);
+    expect(run.getFloorPlan()).toEqual(generateFloor("FLOORSEED", 2));
+    expect(run.getFloorsCleared()).toBe(1);
+    run.advanceFloor();
+    expect(run.isFinalFloor()).toBe(true);
+  });
+
+  it("talents feed the stat pipeline", () => {
+    const run = startRun();
+    expect(run.spendTalentPoint("swift")).toBe(false);
+    run.addTalentPoint();
+    expect(run.spendTalentPoint("swift")).toBe(true);
+    expect(run.getStat("moveSpeed")).toBeCloseTo(DEFAULT_HERO_PROFILE.stats.speed * 1.1);
+  });
+
+  it("extra health raises max health and heals by the same amount", () => {
+    const run = startRun();
+    run.takeDamage(1);
+    run.addTalentPoint();
+    run.spendTalentPoint("extra_health");
+    expect(run.getMaxHealth()).toBe(DEFAULT_HERO_PROFILE.stats.maxHealth + 1);
+    expect(run.getHealth()).toBe(DEFAULT_HERO_PROFILE.stats.maxHealth);
+  });
+
+  it("gold cannot be overspent", () => {
+    const run = startRun();
+    run.addGold(10);
+    expect(run.spendGold(11)).toBe(false);
+    expect(run.spendGold(10)).toBe(true);
+    expect(run.getGold()).toBe(0);
+  });
+
+  it("scores from the shared rules and logs kills per room", () => {
+    const run = startRun(null, "LOGSEED");
+    run.recordKill(false);
+    run.recordKill(false);
+    expect(run.getScore()).toBe(20);
+    const log = run.toRunLog();
+    expect(log.rooms[0]).toMatchObject({ floor: 1, roomId: run.getFloorPlan().startRoomId, kills: 2 });
+    expect(log.clientScore).toBe(20);
+  });
+
+  it("logs augment picks with their room for the server", () => {
+    const run = startRun();
+    run.recordBossKill();
+    run.addAugment("vitality");
+    const log = run.toRunLog();
+    expect(log.floorReached).toBe(1);
+    expect(log.bossesKilled).toBe(1);
+    expect(log.augments).toEqual([{ augmentId: "vitality", floor: 1, roomId: run.getFloorPlan().startRoomId }]);
+    expect(log.victory).toBe(false);
+  });
+});

@@ -1,0 +1,160 @@
+import * as Phaser from "phaser";
+import { startRun } from "./startRun";
+import { getAudioManager } from "../services/AudioManager";
+import type { RunMode } from "../services/ApiService";
+import { getPlatform } from "../platform";
+import { MetaState } from "../state/MetaState";
+import { HERO_PROFILES, heroFacesetKey, PLAYER_CHARACTER_ID, V1_HERO_IDS } from "../content/heroes";
+import { getTalentTree } from "../content/talents";
+import { getUnlock, isHeroUnlocked, UNLOCKS } from "../shared/meta";
+import { HUD_ACCENT_COLOR, HUD_FONT_FAMILY, HUD_LABEL_COLOR, HUD_SCORE_COLOR, HUD_VALUE_COLOR } from "../config/ui";
+
+export interface HeroSelectData {
+  readonly mode: RunMode;
+}
+
+const CARD_WIDTH = 260;
+const CARD_HEIGHT = 320;
+
+/** Skins the player owns for a hero, starting with the hero's own look. */
+function ownedSkins(heroId: string, unlocks: readonly string[]): string[] {
+  const skins = UNLOCKS.filter((unlock) => unlock.kind === "skin" && unlock.heroId === heroId && unlocks.includes(unlock.id));
+  return [heroId, ...skins.flatMap((unlock) => (unlock.characterId === undefined ? [] : [unlock.characterId]))];
+}
+
+/** Pick a hero (and skin), unlock heroes with souls, then start the run. */
+export class HeroSelectScene extends Phaser.Scene {
+  private starting = false;
+  private message: Phaser.GameObjects.Text | null = null;
+  private mode: RunMode = "standard";
+
+  constructor() {
+    super({ key: "HeroSelectScene" });
+  }
+
+  init(data: Partial<HeroSelectData>) {
+    this.mode = data.mode ?? "standard";
+  }
+
+  create() {
+    this.starting = false;
+    this.cameras.main.setBackgroundColor("#0a0a0f");
+    this.render();
+  }
+
+  private render(): void {
+    this.children.removeAll(true);
+    const meta = MetaState.get();
+    const unlocks = meta.getUnlocks();
+    const centerX = this.scale.width / 2;
+    const centerY = this.scale.height / 2;
+
+    this.add
+      .text(centerX, 100, this.mode === "daily" ? "Daily Run: choose your hero" : "Choose your hero", { fontSize: "32px", color: HUD_SCORE_COLOR, fontFamily: HUD_FONT_FAMILY, fontStyle: "bold" })
+      .setOrigin(0.5, 0.5);
+    this.add
+      .text(centerX, 140, `${meta.getSouls()} souls`, { fontSize: "14px", color: "#b35cff", fontFamily: HUD_FONT_FAMILY })
+      .setOrigin(0.5, 0.5);
+
+    const selected = meta.getSelectedHeroId() ?? PLAYER_CHARACTER_ID;
+    const gap = 40;
+    const rowWidth = V1_HERO_IDS.length * CARD_WIDTH + (V1_HERO_IDS.length - 1) * gap;
+    V1_HERO_IDS.forEach((heroId, index) => {
+      const hero = HERO_PROFILES[heroId];
+      if (hero === undefined) return;
+      const x = centerX - rowWidth / 2 + index * (CARD_WIDTH + gap) + CARD_WIDTH / 2;
+      const unlocked = isHeroUnlocked(heroId, unlocks);
+      const card = this.add
+        .rectangle(x, centerY + 30, CARD_WIDTH, CARD_HEIGHT, unlocked ? 0x13131f : 0x0a0a10, 1)
+        .setStrokeStyle(2, heroId === selected && unlocked ? 0x00d4aa : 0x2a2a3e)
+        .setInteractive({ useHandCursor: true });
+      const skin = meta.getSkin(heroId);
+      this.add.image(x, centerY - 70, heroFacesetKey(skin)).setScale(2.5).setAlpha(unlocked ? 1 : 0.35);
+      this.add
+        .text(x, centerY + 10, hero.displayName, { fontSize: "20px", color: unlocked ? HUD_ACCENT_COLOR : HUD_LABEL_COLOR, fontFamily: HUD_FONT_FAMILY, fontStyle: "bold" })
+        .setOrigin(0.5, 0.5);
+      this.add
+        .text(x, centerY + 40, hero.description ?? "", {
+          fontSize: "12px",
+          color: HUD_VALUE_COLOR,
+          fontFamily: HUD_FONT_FAMILY,
+          align: "center",
+          wordWrap: { width: CARD_WIDTH - 30 },
+        })
+        .setOrigin(0.5, 0);
+      this.add
+        .text(x, centerY + 120, getTalentTree(hero.talentTreeId ?? "ninja").name, { fontSize: "10px", color: HUD_LABEL_COLOR, fontFamily: HUD_FONT_FAMILY })
+        .setOrigin(0.5, 0.5);
+
+      if (unlocked) {
+        const skins = ownedSkins(heroId, unlocks);
+        if (skins.length > 1) {
+          const skinLabel = this.add
+            .text(x, centerY + 150, `Skin: ${HERO_PROFILES[skin]?.displayName ?? skin}  ⟳`, { fontSize: "11px", color: "#ffd23f", fontFamily: HUD_FONT_FAMILY })
+            .setOrigin(0.5, 0.5)
+            .setInteractive({ useHandCursor: true });
+          // The skin label sits on top of the card, so it is hit first; stop the card from also starting the run.
+          skinLabel.on("pointerdown", (...args: [Phaser.Input.Pointer, number, number, Phaser.Types.Input.EventData]) => {
+            args[3].stopPropagation();
+            const next = skins[(skins.indexOf(skin) + 1) % skins.length] ?? heroId;
+            meta.selectSkin(heroId, next);
+            this.render();
+          });
+        }
+        card.on("pointerdown", () => this.choose(heroId));
+      } else {
+        const unlock = getUnlock(`hero:${heroId}`);
+        const cost = unlock?.cost ?? 0;
+        this.add
+          .text(x, centerY + 150, `Locked · unlock for ${cost} souls`, { fontSize: "12px", color: "#b35cff", fontFamily: HUD_FONT_FAMILY })
+          .setOrigin(0.5, 0.5);
+        card.on("pointerdown", () => void this.unlockHero(heroId));
+      }
+      card.on("pointerover", () => card.setFillStyle(0x1c1c2e, 1));
+      card.on("pointerout", () => card.setFillStyle(unlocked ? 0x13131f : 0x0a0a10, 1));
+    });
+
+    this.message = this.add
+      .text(centerX, this.scale.height - 100, "", { fontSize: "13px", color: "#ff4466", fontFamily: HUD_FONT_FAMILY })
+      .setOrigin(0.5, 0.5);
+
+    const back = this.add
+      .text(centerX, this.scale.height - 60, "Back", { fontSize: "16px", color: "#ffaa00", fontFamily: HUD_FONT_FAMILY })
+      .setOrigin(0.5, 0.5)
+      .setInteractive({ useHandCursor: true });
+    back.on("pointerdown", () => {
+      getAudioManager(this)?.playSfx("menuCancel");
+      this.scene.start("MenuScene");
+    });
+  }
+
+  private async unlockHero(heroId: string): Promise<void> {
+    const unlock = getUnlock(`hero:${heroId}`);
+    if (unlock === undefined) return;
+    if (MetaState.get().getSouls() < unlock.cost) {
+      this.message?.setText(`Need ${unlock.cost} souls. Earn souls by clearing rooms, floors and bosses.`);
+      return;
+    }
+    try {
+      const profile = await getPlatform().purchaseUnlock(unlock.id);
+      if (profile === null) {
+        this.message?.setText("Sign-in required to unlock heroes.");
+        return;
+      }
+      MetaState.get().applyServerProfile(profile);
+      getAudioManager(this)?.playSfx("levelUp");
+      this.render();
+    } catch (error) {
+      console.warn("Unlock failed", error);
+      this.message?.setText("Could not unlock right now.");
+    }
+  }
+
+  private choose(heroId: string): void {
+    if (this.starting) return;
+    this.starting = true;
+    getAudioManager(this)?.playSfx("menuAccept");
+    MetaState.get().selectHero(heroId);
+    void startRun(this, heroId, this.mode);
+  }
+}

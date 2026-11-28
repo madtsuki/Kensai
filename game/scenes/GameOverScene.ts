@@ -1,6 +1,9 @@
-import Phaser from "phaser";
-import { GameState } from "../state/GameState";
-import { ApiService } from "../services/ApiService";
+import * as Phaser from "phaser";
+import { RunState } from "../state/RunState";
+import { startRun } from "./startRun";
+import { getPlatform } from "../platform";
+import { Analytics } from "../services/Analytics";
+import { MetaState } from "../state/MetaState";
 import { getAudioManager } from "../services/AudioManager";
 import {
   HUD_SCORE_COLOR,
@@ -8,17 +11,23 @@ import {
   HUD_LABEL_COLOR,
 } from "../config/ui";
 
-interface GameOverData {
+export interface GameOverData {
   score?: number;
   rank?: number | null;
+  victory?: boolean;
+  soulsEarned?: number;
+  runId?: string | null;
 }
 
 export class GameOverScene extends Phaser.Scene {
+  private starting = false;
+
   constructor() {
     super({ key: "GameOverScene" });
   }
 
   create(data: GameOverData) {
+    this.starting = false;
     this.cameras.main.setBackgroundColor("#0a0a0f");
 
     getAudioManager(this)?.stopMusic();
@@ -27,16 +36,16 @@ export class GameOverScene extends Phaser.Scene {
     const centerX = this.scale.width / 2;
     const centerY = this.scale.height / 2;
 
-    const score = data.score ?? GameState.get().getScore();
+    const score = data.score ?? RunState.get().getScore();
     const rank = data.rank ?? null;
-    const gameState = GameState.get();
-    const roundsCompleted = gameState.getRound() - 1;
+    const gameState = RunState.get();
+    const floorsCleared = gameState.getFloorsCleared();
 
     // Game Over title
     this.add
-      .text(centerX, 120, "Game Over", {
+      .text(centerX, 120, data.victory === true ? "Victory!" : "Game Over", {
         fontSize: "36px",
-        color: "#ff4444",
+        color: data.victory === true ? "#ffd23f" : "#ff4444",
         fontFamily: HUD_FONT_FAMILY,
         fontStyle: "bold",
       })
@@ -51,9 +60,43 @@ export class GameOverScene extends Phaser.Scene {
       })
       .setOrigin(0.5, 0.5);
 
-    // Rounds completed
+    const soulsEarned = data.soulsEarned ?? 0;
+    if (soulsEarned > 0) {
+      const soulsText = this.add
+        .text(centerX, centerY + 8, `+${soulsEarned} souls`, { fontSize: "16px", color: "#b35cff", fontFamily: HUD_FONT_FAMILY })
+        .setOrigin(0.5, 0.5);
+      const runId = data.runId ?? null;
+      const platform = getPlatform();
+      if (runId !== null && platform.canShowRewarded("doubleSouls")) {
+        const doubleButton = this.add
+          .text(centerX + 170, centerY + 8, "Double (watch ad)", { fontSize: "13px", color: "#ffd23f", fontFamily: HUD_FONT_FAMILY })
+          .setOrigin(0.5, 0.5)
+          .setInteractive({ useHandCursor: true });
+        doubleButton.once("pointerdown", () => {
+          doubleButton.setText("Ad playing...");
+          Analytics.track("ad_shown", { placement: "doubleSouls" });
+          void platform.showRewardedAd("doubleSouls").then(async (result) => {
+            if (result !== "completed") {
+              doubleButton.setText("Ad unavailable");
+              return;
+            }
+            Analytics.track("ad_completed", { placement: "doubleSouls" });
+            const claimed = await platform.claimDoubleSouls(runId).catch(() => null);
+            if (claimed === null) {
+              doubleButton.setText("Could not double");
+              return;
+            }
+            MetaState.get().setSouls(claimed.souls);
+            soulsText.setText(`+${soulsEarned * 2} souls`);
+            doubleButton.destroy();
+          });
+        });
+      }
+    }
+
+    // Floors cleared
     this.add
-      .text(centerX, centerY - 30, `Rounds: ${roundsCompleted}`, {
+      .text(centerX, centerY - 30, `Floors cleared: ${floorsCleared}`, {
         fontSize: "20px",
         color: HUD_LABEL_COLOR,
         fontFamily: HUD_FONT_FAMILY,
@@ -102,16 +145,19 @@ export class GameOverScene extends Phaser.Scene {
     });
   }
 
-  private async onRetry() {
-    const session = await ApiService.createSession();
-    if (session !== null) {
-      GameState.get().setSession(session.sessionId);
-    }
-    GameState.reset();
-    this.scene.start("MainScene");
+  private onRetry(): void {
+    if (this.starting) return;
+    this.starting = true;
+    void getPlatform()
+      .showInterstitial()
+      .finally(() => void startRun(this));
   }
 
   private onMenu() {
-    this.scene.start("MenuScene");
+    if (this.starting) return;
+    this.starting = true;
+    void getPlatform()
+      .showInterstitial()
+      .finally(() => this.scene.start("MenuScene"));
   }
 }

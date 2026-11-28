@@ -1,11 +1,29 @@
-import { drizzle } from "drizzle-orm/postgres-js";
+import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import * as schema from "./schema";
 
-if (!process.env.DATABASE_URL) {
-  throw new Error("DATABASE_URL environment variable is not set");
+export type Database = PostgresJsDatabase<typeof schema>;
+
+let database: Database | null = null;
+
+export class DatabaseNotConfiguredError extends Error {
+  constructor() {
+    super("DATABASE_URL environment variable is not set");
+    this.name = "DatabaseNotConfiguredError";
+  }
 }
 
-const client = postgres(process.env.DATABASE_URL);
+export function isDatabaseConfigured(): boolean {
+  return Boolean(process.env.DATABASE_URL);
+}
 
-export const db = drizzle(client, { schema });
+/** Lazily create the client so importing this module never throws. */
+export function getDb(): Database {
+  if (database !== null) return database;
+  const url = process.env.DATABASE_URL;
+  if (!url) {
+    throw new DatabaseNotConfiguredError();
+  }
+  database = drizzle(postgres(url), { schema });
+  return database;
+}

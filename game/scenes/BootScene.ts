@@ -1,12 +1,21 @@
-import Phaser from "phaser";
-import { CharacterLoader } from "../CharacterLoader";
+import * as Phaser from "phaser";
+import { CharacterLoader } from "../loaders/CharacterLoader";
 import {
   getHeroProfile,
-  PLAYER_CHARACTER_ID,
+  heroAnimationPrefix,
+  heroFacesetKey,
+  V1_HERO_IDS,
   HERO_PROFILES,
-} from "../config/profiles/heroes";
-import { preloadEnemy } from "../loaders/EnemyLoader";
-import { ALL_ENEMY_PROFILES } from "../config/profiles/enemies";
+  DEFAULT_HERO_PROFILE,
+} from "../content/heroes";
+import { createEnemyAnimations, preloadEnemy } from "../loaders/EnemyLoader";
+import { createFxAnimations, preloadFx } from "../loaders/FxLoader";
+import { createDungeonAnimations, preloadDungeon } from "../loaders/DungeonLoader";
+import { UNLOCKS } from "../shared/meta";
+import { PICKUP_TEXTURES } from "../entities/Pickup";
+import { AUGMENT_ICON_IDS, AUGMENT_ICONS, augmentIconKey } from "../content/augments";
+import { assetPath } from "../loaders/assetPath";
+import { ALL_ENEMY_PROFILES } from "../content/enemies";
 import { preloadAudio, AudioManager } from "../services/AudioManager";
 
 export class BootScene extends Phaser.Scene {
@@ -15,11 +24,18 @@ export class BootScene extends Phaser.Scene {
   }
 
   preload() {
-    // Load player character (change PLAYER_CHARACTER_ID in config/profiles/heroes.ts to switch)
-    const heroProfile =
-      getHeroProfile(PLAYER_CHARACTER_ID) ?? HERO_PROFILES["Boy"];
-    const characterLoader = new CharacterLoader(this, heroProfile);
-    characterLoader.preload("player");
+    // Playable heroes: one animation set per v1 hero, plus facesets for hero select.
+    for (const heroId of V1_HERO_IDS) {
+      const hero = getHeroProfile(heroId) ?? DEFAULT_HERO_PROFILE;
+      new CharacterLoader(this, hero).preload(heroAnimationPrefix(heroId));
+      this.load.image(heroFacesetKey(heroId), assetPath(`${hero.assetPath}/Faceset.png`));
+    }
+    // Cosmetic skins: other pack characters, drawn with the same animation layout.
+    for (const unlock of UNLOCKS) {
+      if (unlock.kind !== "skin" || unlock.characterId === undefined) continue;
+      const character = getHeroProfile(unlock.characterId);
+      if (character !== undefined) new CharacterLoader(this, character).preload(heroAnimationPrefix(character.id));
+    }
 
     // Projectiles: load unique textures from hero profiles
     const projectileAssets = new Map<string, string>();
@@ -40,19 +56,35 @@ export class BootScene extends Phaser.Scene {
       preloadEnemy(this, profile);
     }
 
-    // Tilemap: test map (Phaser requires fixed-size maps, not infinite)
-    this.load.tilemapTiledJSON("map", "/assets/maps/test.json");
-    this.load.image("TilesetField", "/assets/tilesets/TilesetField.png");
+    preloadFx(this);
+
+    preloadDungeon(this);
+    for (const texture of Object.values(PICKUP_TEXTURES)) {
+      this.load.image(texture.key, assetPath(texture.path));
+    }
+    for (const icon of AUGMENT_ICON_IDS) {
+      this.load.image(augmentIconKey(icon), assetPath(AUGMENT_ICONS[icon]));
+    }
 
     // Audio
     preloadAudio(this);
   }
 
   create() {
-    const heroProfile =
-      getHeroProfile(PLAYER_CHARACTER_ID) ?? HERO_PROFILES["Boy"];
-    const characterLoader = new CharacterLoader(this, heroProfile);
-    characterLoader.createAnimations("player");
+    for (const heroId of V1_HERO_IDS) {
+      const hero = getHeroProfile(heroId) ?? DEFAULT_HERO_PROFILE;
+      new CharacterLoader(this, hero).createAnimations(heroAnimationPrefix(heroId));
+    }
+    for (const unlock of UNLOCKS) {
+      if (unlock.kind !== "skin" || unlock.characterId === undefined) continue;
+      const character = getHeroProfile(unlock.characterId);
+      if (character !== undefined) new CharacterLoader(this, character).createAnimations(heroAnimationPrefix(character.id));
+    }
+    for (const profile of Object.values(ALL_ENEMY_PROFILES)) {
+      createEnemyAnimations(this, profile);
+    }
+    createFxAnimations(this);
+    createDungeonAnimations(this);
 
     this.registry.set("audioManager", new AudioManager(this));
 

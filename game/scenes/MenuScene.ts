@@ -1,142 +1,108 @@
-import Phaser from "phaser";
-import { GameState } from "../state/GameState";
-import { ApiService } from "../services/ApiService";
+import * as Phaser from "phaser";
 import { getAudioManager } from "../services/AudioManager";
 import { HUD_SCORE_COLOR, HUD_FONT_FAMILY } from "../config/ui";
+import { EventBus } from "../EventBus";
+import { markTestHookReady } from "../testing/testHook";
+import { LeaderboardPanel } from "../ui/LeaderboardPanel";
+import { ControlsPanel } from "../ui/ControlsPanel";
+import { MetaState } from "../state/MetaState";
+import type { HeroSelectData } from "./HeroSelectScene";
+
+interface MenuButton {
+  readonly label: string;
+  readonly color: string;
+  readonly onClick: () => void;
+}
 
 export class MenuScene extends Phaser.Scene {
-  private leaderboardPanel: Phaser.GameObjects.Container | null = null;
+  private starting = false;
+  private leaderboard: LeaderboardPanel | null = null;
+  private controls: ControlsPanel | null = null;
 
   constructor() {
     super({ key: "MenuScene" });
   }
 
   create() {
+    this.starting = false;
     this.cameras.main.setBackgroundColor("#0a0a0f");
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.leaderboard?.destroy();
+      this.leaderboard = null;
+      this.controls?.destroy();
+      this.controls = null;
+    });
 
-    const audio = getAudioManager(this);
-    audio?.playMusic("menu");
+    getAudioManager(this)?.playMusic("menu");
 
     const centerX = this.scale.width / 2;
     const centerY = this.scale.height / 2;
 
-    // Title
     this.add
-      .text(centerX, 120, "Rando", {
-        fontSize: "48px",
-        color: HUD_SCORE_COLOR,
-        fontFamily: HUD_FONT_FAMILY,
-        fontStyle: "bold",
-      })
+      .text(centerX, 120, "Kensai", { fontSize: "48px", color: HUD_SCORE_COLOR, fontFamily: HUD_FONT_FAMILY, fontStyle: "bold" })
+      .setOrigin(0.5, 0.5);
+    this.add
+      .text(centerX, 170, `${MetaState.get().getSouls()} souls`, { fontSize: "14px", color: "#b35cff", fontFamily: HUD_FONT_FAMILY })
       .setOrigin(0.5, 0.5);
 
-    // Play button
-    const playText = this.add
-      .text(centerX, centerY - 40, "Play", {
-        fontSize: "24px",
-        color: "#39ff14",
-        fontFamily: HUD_FONT_FAMILY,
-      })
-      .setOrigin(0.5, 0.5)
-      .setInteractive({ useHandCursor: true });
-
-    playText.on("pointerdown", () => {
-      getAudioManager(this)?.playSfx("menuAccept");
-      this.onPlay();
+    const buttons: MenuButton[] = [
+      { label: "Play", color: "#39ff14", onClick: () => this.openHeroSelect("standard") },
+      { label: "Daily Run", color: "#ffd23f", onClick: () => this.openHeroSelect("daily") },
+      { label: "Leaderboard", color: "#4aa3ff", onClick: () => this.openLeaderboard() },
+      { label: "Controls", color: "#b8b8d0", onClick: () => this.openControls() },
+    ];
+    buttons.forEach((button, index) => {
+      const text = this.add
+        .text(centerX, centerY - 60 + index * 56, button.label, { fontSize: "24px", color: button.color, fontFamily: HUD_FONT_FAMILY })
+        .setOrigin(0.5, 0.5)
+        .setInteractive({ useHandCursor: true });
+      text.on("pointerdown", () => {
+        getAudioManager(this)?.playSfx("menuAccept");
+        button.onClick();
+      });
     });
-
-    // Settings placeholder (commented out for now)
-    // this.add
-    //   .text(centerX, centerY + 20, "Settings (coming soon)", {
-    //     fontSize: "16px",
-    //     color: "#666",
-    //     fontFamily: HUD_FONT_FAMILY,
-    //   })
-    //   .setOrigin(0.5, 0.5);
-
-    // Leaderboard button (commented out for now)
-    // const leaderboardText = this.add
-    //   .text(centerX, centerY + 60, "Leaderboard", {
-    //     fontSize: "24px",
-    //     color: "#ffaa00",
-    //     fontFamily: HUD_FONT_FAMILY,
-    //   })
-    //   .setOrigin(0.5, 0.5)
-    //   .setInteractive({ useHandCursor: true });
-
-    // leaderboardText.on("pointerdown", () => this.onLeaderboard());
-
-    // Sign in hint (shown when not authenticated - we detect this when Play fails to create session)
     this.add
-      .text(centerX, this.scale.height - 40, "Sign in to save scores", {
-        fontSize: "12px",
+      .text(centerX, centerY + 170, "Daily Run: one seed for everyone today. Same floors, same enemies.", {
+        fontSize: "11px",
         color: "#666",
         fontFamily: HUD_FONT_FAMILY,
       })
       .setOrigin(0.5, 0.5);
+
+    EventBus.emit("current-scene-ready", this);
+    markTestHookReady();
   }
 
-  private async onPlay() {
-    const session = await ApiService.createSession();
-    if (session !== null) {
-      GameState.get().setSession(session.sessionId);
-    }
-    GameState.reset();
-    this.scene.start("MainScene");
+  private openHeroSelect(mode: HeroSelectData["mode"]): void {
+    if (this.starting || this.leaderboard !== null || this.controls !== null) return;
+    this.starting = true;
+    const data: HeroSelectData = { mode };
+    this.scene.start("HeroSelectScene", data);
   }
 
-  private async onLeaderboard() {
-    if (this.leaderboardPanel !== null) {
-      this.leaderboardPanel.destroy();
-      this.leaderboardPanel = null;
-      return;
-    }
+  private openControls(): void {
+    if (this.controls !== null || this.leaderboard !== null) return;
+    this.controls = new ControlsPanel(this, {
+      onClose: () => {
+        this.controls?.destroy();
+        this.controls = null;
+      },
+      onReplayTutorial: () => {
+        MetaState.get().setTutorialDone(false);
+        this.controls?.destroy();
+        this.controls = null;
+        this.openHeroSelect("standard");
+      },
+    });
+    this.controls.show();
+  }
 
-    const entries = await ApiService.getLeaderboard();
-    const panel = this.add.container(this.scale.width / 2, 200);
-
-    if (entries === null || entries.length === 0) {
-      const noData = this.add
-        .text(0, 0, entries === null ? "Sign in to view leaderboard" : "No scores yet", {
-          fontSize: "16px",
-          color: "#888",
-          fontFamily: HUD_FONT_FAMILY,
-        })
-        .setOrigin(0.5, 0);
-      panel.add(noData);
-    } else {
-      const title = this.add
-        .text(0, 0, "Top Scores", {
-          fontSize: "20px",
-          color: HUD_SCORE_COLOR,
-          fontFamily: HUD_FONT_FAMILY,
-          fontStyle: "bold",
-        })
-        .setOrigin(0.5, 0);
-      panel.add(title);
-
-      entries.forEach((entry, i) => {
-        const line = this.add
-          .text(0, 30 + i * 24, `${entry.rank}. ${entry.username}: ${entry.score}`, {
-            fontSize: "14px",
-            color: "#ccc",
-            fontFamily: HUD_FONT_FAMILY,
-          })
-          .setOrigin(0.5, 0);
-        panel.add(line);
-      });
-
-      const closeHint = this.add
-        .text(0, 30 + entries.length * 24 + 20, "Click Leaderboard again to close", {
-          fontSize: "11px",
-          color: "#555",
-          fontFamily: HUD_FONT_FAMILY,
-        })
-        .setOrigin(0.5, 0);
-      panel.add(closeHint);
-    }
-
-    panel.setScrollFactor(0);
-    this.leaderboardPanel = panel;
+  private openLeaderboard(): void {
+    if (this.leaderboard !== null) return;
+    this.leaderboard = new LeaderboardPanel(this, () => {
+      this.leaderboard?.destroy();
+      this.leaderboard = null;
+    });
+    this.leaderboard.show();
   }
 }

@@ -1,0 +1,29 @@
+import type * as Phaser from "phaser";
+import type { EnemyProjectileConfig } from "../content/types";
+import type { Enemy } from "../entities/Enemy";
+
+/** What enemy and boss AI need from the scene they live in. */
+export interface CombatScene extends Phaser.Scene {
+  readonly player: Phaser.Physics.Arcade.Sprite;
+  fireEnemyProjectile(from: Enemy, angle: number, config: EnemyProjectileConfig): void;
+  summonEnemies(summoner: Enemy, enemyId: string, count: number): void;
+  countSummons(summoner: Enemy): number;
+  /** Warning circle on the floor (boss slams, explosive elites). */
+  telegraphCircle(x: number, y: number, radius: number, durationMs: number): void;
+  /** Warning line (boss dashes). */
+  telegraphLine(x: number, y: number, angle: number, length: number, durationMs: number): void;
+  /** Hurt the player if they stand within `radius` of a point. */
+  damagePlayerInRadius(x: number, y: number, radius: number, damage: number, sourceId: string): void;
+}
+
+export function isCombatScene(scene: Phaser.Scene): scene is CombatScene {
+  return (
+    "player" in scene &&
+    scene.player !== undefined &&
+    "fireEnemyProjectile" in scene &&
+    "summonEnemies" in scene &&
+    "countSummons" in scene &&
+    "telegraphCircle" in scene &&
+    "damagePlayerInRadius" in scene
+  );
+}
