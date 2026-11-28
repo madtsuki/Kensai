@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "migrate": "node migrate.mjs",
+    "migrate:dev": "node migrate.mjs --dev",
     "generate": "drizzle-kit generate",
     "studio": "drizzle-kit studio"
   },
