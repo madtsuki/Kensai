@@ -84,6 +84,8 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `app/api/debug/error/route.ts` | Deliberate API errors to check monitoring (404 in production unless `ENABLE_DEBUG_ERRORS=1`) |
 | `scripts/migrate.mjs`, `vercel.json` | Migrate-on-deploy (Drizzle migrator) and Vercel build config |
 | `components/PhaserGame.tsx` | Mounts Phaser in a div, manages lifecycle |
+| `components/arcade/` | Arcade site chrome: header, game-shell nav, CRT overlay, CSS `PixelSprite`, high-score board |
+| `app/globals.css` | Arcade theme tokens (neon palette, `font-display`/`font-arcade`) and utilities (`retro-grid`, `crt-overlay`, `sprite-strip`, …) |
 | `game/main.ts` | Phaser config (size, physics, scenes) |
 | `game/EventBus.ts` | Event emitter for cross-framework communication |
 | `game/phaserExtensions.ts` | Registers `this.add.enemy()` factory extension |
