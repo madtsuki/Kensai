@@ -54,6 +54,7 @@ const CONTROLS = [
 const HERO_CARDS: Record<(typeof V1_HERO_IDS)[number], { readonly role: string; readonly stats: readonly [string, number][] }> = {
   NinjaDark: { role: "Blade master", stats: [["Melee", 5], ["Speed", 5], ["Range", 2], ["Dodge", 4]] },
   Cavegirl: { role: "Archer", stats: [["Melee", 2], ["Speed", 4], ["Range", 5], ["Crit", 4]] },
+  Hero: { role: "Brawler", stats: [["Melee", 5], ["Speed", 3], ["Range", 2], ["Toughness", 5]] },
 };
 
 function SectionTitle({ kicker, title, id }: { readonly kicker: string; readonly title: string; readonly id?: string }) {
@@ -182,9 +183,9 @@ export default function Home() {
 
         {/* ---------- Hero select ---------- */}
         <section className="border-y-2 border-border bg-card/40 py-24">
-          <div className="mx-auto max-w-4xl px-6">
+          <div className="mx-auto max-w-6xl px-6">
             <SectionTitle kicker="— PLAYER 1 —" title="SELECT YOUR HERO" />
-            <div className="grid gap-8 sm:grid-cols-2">
+            <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
               {V1_HERO_IDS.map((heroId) => {
                 const hero = HERO_PROFILES[heroId];
                 const card = HERO_CARDS[heroId];

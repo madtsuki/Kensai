@@ -56,9 +56,26 @@ export const HUNTER_TREE: TalentTree = {
   ],
 };
 
+export const BRAWLER_TREE: TalentTree = {
+  id: "brawler",
+  name: "Way of the Fist",
+  nodes: [
+    { id: "iron_body", name: "Iron Body", description: "Max health", tier: 1, requires: [], maxRanks: 3, values: [1, 2, 3], stat: "maxHealth", kind: "flat" },
+    { id: "heavy_hands", name: "Heavy Hands", description: "Melee damage", tier: 1, requires: [], maxRanks: 3, values: [0.1, 0.2, 0.35], stat: "meleeDamage", kind: "percent" },
+    { id: "footwork", name: "Footwork", description: "Run speed", tier: 1, requires: [], maxRanks: 3, values: [0.08, 0.16, 0.25], stat: "moveSpeed", kind: "percent" },
+    { id: "stone_skin", name: "Stone Skin", description: "Damage taken", tier: 2, requires: ["iron_body"], maxRanks: 3, values: [0.05, 0.1, 0.15], stat: "armor", kind: "flat" },
+    { id: "flurry", name: "Flurry", description: "Attack speed", tier: 2, requires: ["heavy_hands"], maxRanks: 3, values: [0.1, 0.2, 0.3], stat: "attackSpeed", kind: "percent" },
+    { id: "rolling_guard", name: "Rolling Guard", description: "Dodge cooldown", tier: 2, requires: ["footwork"], maxRanks: 3, values: [-0.1, -0.2, -0.3], stat: "dodgeCooldown", kind: "percent" },
+    { id: "unbreakable", name: "Unbreakable", description: "Max health", tier: 3, requires: ["stone_skin"], maxRanks: 2, values: [1, 2], stat: "maxHealth", kind: "flat" },
+    { id: "crushing_blow", name: "Crushing Blow", description: "Crit damage", tier: 3, requires: ["flurry"], maxRanks: 2, values: [0.5, 1], stat: "critMultiplier", kind: "flat" },
+    { id: "fighting_spirit", name: "Fighting Spirit", description: "Crit chance", tier: 3, requires: ["rolling_guard"], maxRanks: 2, values: [0.06, 0.12], stat: "critChance", kind: "flat" },
+  ],
+};
+
 export const TALENT_TREES: Readonly<Record<string, TalentTree>> = {
   [NINJA_TREE.id]: NINJA_TREE,
   [HUNTER_TREE.id]: HUNTER_TREE,
+  [BRAWLER_TREE.id]: BRAWLER_TREE,
 };
 
 export const DEFAULT_TALENT_TREE_ID = NINJA_TREE.id;
