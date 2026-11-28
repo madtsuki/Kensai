@@ -474,7 +474,9 @@ export class RunState {
       if (isElite) entry.eliteKills += 1;
     }
     const healthRatio = this.stats.maxHealth > 0 ? this.health / this.stats.maxHealth : 0;
-    this.awardMedals(entry, this.medals.onKill({ atMs: this.medalClock(), healthRatio }));
+    const earned = this.medals.onKill({ atMs: this.medalClock(), healthRatio });
+    // The clear checkpoint already carried this room's medals: a late kill adds none.
+    if (entry?.clearedAtMs === null) this.awardMedals(entry, earned);
     EventBus.emit("game-state-changed");
   }
 
