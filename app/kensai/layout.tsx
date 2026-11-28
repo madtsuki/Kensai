@@ -1,60 +1,43 @@
 import Link from "next/link";
 import { UserMenu } from "@/components/UserMenu";
 import { GuestSession } from "@/components/GuestSession";
-import { Gamepad2, User, BarChart3, Settings } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { LegalLinks } from "@/components/LegalLinks";
+import { KensaiNav } from "@/components/arcade/KensaiNav";
+
+function Logo({ className }: { readonly className?: string }) {
+  return (
+    <Link href="/" className={className}>
+      <span className="font-display text-neon-pink neon-text transition-colors hover:text-neon-yellow">KENSAI</span>
+    </Link>
+  );
+}
 
 export default function KensaiLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const navItems = [
-    { href: "/kensai/game", label: "Game", icon: Gamepad2 },
-    { href: "/kensai/profile", label: "Profile", icon: User },
-    { href: "/kensai/stats", label: "Stats", icon: BarChart3 },
-    { href: "/kensai/settings", label: "Settings", icon: Settings },
-  ];
-
   return (
     <div className="h-dvh flex flex-col lg:flex-row overflow-hidden">
       {/* Phones and small tablets: a slim top bar instead of the sidebar. */}
-      <nav className="lg:hidden flex shrink-0 items-center gap-1 overflow-x-auto border-b border-border px-2 py-1 text-sm">
-        <Link href="/kensai" className="px-2 font-bold">
-          Kensai
-        </Link>
-        {navItems.map((item) => (
-          <Link key={item.href} href={item.href} className="flex items-center gap-1 rounded px-2 py-1 hover:bg-muted">
-            <item.icon className="size-4" />
-            {item.label}
-          </Link>
-        ))}
+      <nav className="lg:hidden flex shrink-0 items-center gap-1 overflow-x-auto border-b border-border bg-sidebar px-2 py-1">
+        <Logo className="mr-2 px-1 text-[10px]" />
+        <KensaiNav variant="bar" />
       </nav>
-      <aside className="hidden lg:flex w-56 border-r border-border flex-col">
-        <div className="p-4 border-b border-border flex items-center justify-between">
-          <Link href="/kensai" className="font-bold text-lg">
-            Kensai
-          </Link>
+      <aside className="hidden lg:flex w-60 shrink-0 flex-col border-r-2 border-border bg-sidebar">
+        <div className="flex items-center justify-between border-b-2 border-border p-4">
+          <Logo className="text-sm" />
           <UserMenu />
         </div>
-        <nav className="flex-1 p-4 space-y-1">
-          {navItems.map((item) => (
-            <Button
-              key={item.href}
-              variant="ghost"
-              className="w-full justify-start"
-              asChild
-            >
-              <Link href={item.href} className="flex items-center gap-2">
-                <item.icon className="size-4" />
-                {item.label}
-              </Link>
-            </Button>
-          ))}
+        <p className="px-4 pb-2 pt-5 font-display text-[8px] text-neon-cyan">— MENU —</p>
+        <nav className="flex-1 space-y-2 px-3">
+          <KensaiNav variant="sidebar" />
         </nav>
-        <div className="border-t border-border p-4">
-          <LegalLinks />
+        <div className="border-t-2 border-border p-4">
+          <p className="mb-3 font-display text-[8px] text-muted-foreground">
+            FREE PLAY <span className="animate-blink text-neon-yellow">●</span>
+          </p>
+          <LegalLinks className="flex flex-wrap gap-x-3 gap-y-1 font-arcade text-base text-muted-foreground [&_a:hover]:text-neon-cyan [&_button:hover]:text-neon-cyan" />
         </div>
       </aside>
       <main className="flex-1 flex flex-col min-h-0 overflow-auto">
