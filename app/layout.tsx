@@ -1,7 +1,24 @@
 import { ConsentBanner } from "@/components/ConsentBanner";
 import { SiteFooter } from "@/components/LegalLinks";
+import { CrtOverlay } from "@/components/arcade/CrtOverlay";
+import { SiteHeader } from "@/components/arcade/ArcadeHeader";
 import type { Metadata, Viewport } from "next";
+import { Press_Start_2P, VT323 } from "next/font/google";
 import "./globals.css";
+
+const pressStart = Press_Start_2P({
+  weight: "400",
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-press-start",
+});
+
+const vt323 = VT323({
+  weight: "400",
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-vt323",
+});
 
 export const metadata: Metadata = {
   title: "Kensai",
@@ -13,7 +30,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#0a0a0f",
+  themeColor: "#0a0614",
 };
 
 export default function RootLayout({
@@ -22,11 +39,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" className={`dark ${pressStart.variable} ${vt323.variable}`}>
       <body>
+        <SiteHeader />
         {children}
         <SiteFooter />
         <ConsentBanner />
+        <CrtOverlay />
       </body>
     </html>
   );

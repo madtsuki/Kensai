@@ -1,76 +1,320 @@
 "use client";
 
 import Link from "next/link";
-import { LegalLinks } from "@/components/LegalLinks";
 import { authClient } from "@/lib/authClient";
 import { Button } from "@/components/ui/button";
-import { UserMenu } from "@/components/UserMenu";
+import { LegalLinks } from "@/components/LegalLinks";
+import { ArcadeHeader } from "@/components/arcade/ArcadeHeader";
+import { HighScoreBoard } from "@/components/arcade/HighScoreBoard";
+import { PixelSprite } from "@/components/arcade/PixelSprite";
+import { HERO_PROFILES, V1_HERO_IDS } from "@/game/content/heroes";
+import { BOSSES } from "@/game/content/bosses";
+import { cn } from "@/lib/utils";
+
+const MARQUEE_ITEMS = [
+  "Daily run is live",
+  "3 floors",
+  "3 bosses",
+  "27 augments",
+  "Talent trees",
+  "Server-verified scores",
+  "Free play",
+] as const;
+
+const FEATURES = [
+  {
+    title: "Three floors",
+    text: "Procedural dungeons, elite enemies with affixes and a boss guarding every floor.",
+    color: "text-neon-pink",
+    frame: "border-neon-pink",
+  },
+  {
+    title: "Build your hero",
+    text: "Talent trees, 27 augments with synergies, and unlocks earned with souls.",
+    color: "text-neon-cyan",
+    frame: "border-neon-cyan",
+  },
+  {
+    title: "Daily run",
+    text: "One seed for everyone each day. Same dungeon, same odds, one leaderboard.",
+    color: "text-neon-yellow",
+    frame: "border-neon-yellow",
+  },
+] as const;
+
+const CONTROLS = [
+  { keys: ["W", "A", "S", "D"], action: "Move" },
+  { keys: ["Mouse"], action: "Aim" },
+  { keys: ["Click", "Space"], action: "Slash" },
+  { keys: ["R-Click", "E"], action: "Throw" },
+  { keys: ["Shift"], action: "Dodge" },
+] as const;
+
+/** Hero blurbs + 0-5 stat pips for the select screen. */
+const HERO_CARDS: Record<(typeof V1_HERO_IDS)[number], { readonly role: string; readonly stats: readonly [string, number][] }> = {
+  NinjaDark: { role: "Blade master", stats: [["Melee", 5], ["Speed", 5], ["Range", 2], ["Dodge", 4]] },
+  Cavegirl: { role: "Archer", stats: [["Melee", 2], ["Speed", 4], ["Range", 5], ["Crit", 4]] },
+};
+
+function SectionTitle({ kicker, title, id }: { readonly kicker: string; readonly title: string; readonly id?: string }) {
+  return (
+    <div id={id} className="mb-10 scroll-mt-24 text-center">
+      <p className="mb-3 font-arcade text-xl tracking-widest text-neon-cyan">{kicker}</p>
+      <h2 className="font-display text-lg text-foreground sm:text-2xl">{title}</h2>
+    </div>
+  );
+}
+
+function Keycap({ label }: { readonly label: string }) {
+  return (
+    <kbd className="inline-flex min-w-9 items-center justify-center border-2 border-border border-b-[5px] bg-secondary px-2 py-1 font-display text-[9px] text-foreground">
+      {label}
+    </kbd>
+  );
+}
+
+function StatPips({ value }: { readonly value: number }) {
+  return (
+    <span className="flex gap-1" aria-label={`${value} of 5`}>
+      {[1, 2, 3, 4, 5].map((pip) => (
+        <span key={pip} className={cn("h-3 w-4", pip <= value ? "bg-neon-green" : "bg-muted")} />
+      ))}
+    </span>
+  );
+}
 
 export default function Home() {
   const { data: session } = authClient.useSession();
   const isSignedIn = session !== null;
 
   return (
-    <div className="min-h-screen flex flex-col">
-      <header className="border-b border-border px-6 py-4 flex items-center justify-between">
-        <Link href="/" className="text-xl font-bold text-foreground">
-          Kensai
-        </Link>
-        <nav className="flex items-center gap-4">
-          {!isSignedIn && (
-            <>
-              <Button variant="ghost" asChild>
-                <Link href="/sign-in">Log in</Link>
-              </Button>
-              <Button asChild>
-                <Link href="/sign-up">Sign up</Link>
-              </Button>
-            </>
-          )}
-          {isSignedIn && (
-            <>
-              <Button asChild>
-                <Link href="/kensai">Play Kensai</Link>
-              </Button>
-              <UserMenu />
-            </>
-          )}
-        </nav>
-      </header>
+    <div className="flex min-h-screen flex-col overflow-x-hidden">
+      {/* Attract-mode ticker */}
+      <div className="overflow-hidden border-b-2 border-black bg-neon-yellow py-1.5 text-background">
+        <div className="flex w-max animate-marquee gap-8 font-display text-[10px] uppercase">
+          {[0, 1].map((copy) => (
+            <div key={copy} className="flex gap-8" aria-hidden={copy === 1}>
+              {MARQUEE_ITEMS.map((item) => (
+                <span key={item} className="whitespace-nowrap">
+                  ★ {item}
+                </span>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
 
-      <main className="flex-1 flex flex-col items-center justify-center px-6">
-        <h1 className="text-4xl md:text-5xl font-bold mb-4 bg-gradient-to-r from-primary to-primary/80 bg-clip-text text-transparent">
-          Kensai
-        </h1>
-        <p className="text-muted-foreground text-lg mb-8 text-center max-w-md">
-          Roguelite dungeon crawler. Slash through three floors, build your hero, climb the leaderboard.
-        </p>
-        <Button size="lg" asChild>
-          <Link href="/kensai/game">Play now</Link>
-        </Button>
-        {!isSignedIn && (
-          <p className="mt-3 text-sm text-muted-foreground">
-            No account needed. <Link href="/sign-up" className="underline">Sign up</Link> any time to keep your progress.
+      <ArcadeHeader />
+
+      <main className="flex-1">
+        {/* ---------- Title screen ---------- */}
+        <section className="relative isolate flex min-h-[calc(100dvh-6rem)] flex-col items-center justify-center overflow-hidden px-6 pb-40 pt-16 text-center">
+          {/* sun + floor grid */}
+          <div
+            aria-hidden
+            className="absolute left-1/2 top-[48%] -z-10 size-[26rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[linear-gradient(to_bottom,#ffd23f_0%,#ff2e88_55%,#7a1fff_100%)] opacity-25 blur-[2px] [mask-image:repeating-linear-gradient(to_bottom,#000_0_14px,transparent_14px_20px)]"
+          />
+          <div aria-hidden className="absolute inset-x-[-50%] bottom-0 -z-10 h-[42%]">
+            <div className="retro-grid size-full" />
+          </div>
+
+          <p className="mb-6 font-display text-[10px] text-neon-cyan sm:text-xs">ROGUELITE · HACK &amp; SLASH</p>
+
+          <h1 className="relative font-display text-5xl leading-none text-neon-pink sm:text-7xl md:text-8xl">
+            <span
+              aria-hidden
+              className="absolute inset-0 translate-x-[4px] translate-y-[4px] text-neon-cyan/70 sm:translate-x-[6px] sm:translate-y-[6px]"
+            >
+              KENSAI
+            </span>
+            <span className="relative neon-text animate-flicker">KENSAI</span>
+          </h1>
+          <p className="mt-5 font-arcade text-3xl tracking-[0.5em] text-neon-yellow neon-text">剣聖</p>
+
+          <p className="mt-6 max-w-xl font-arcade text-2xl leading-tight text-muted-foreground">
+            Slash through three dungeon floors, build your hero, and carve your name into the high score table.
           </p>
-        )}
+
+          <div className="mt-10 flex flex-col items-center gap-4">
+            <Button size="lg" asChild className="text-sm">
+              <Link href="/kensai/game">
+                <span className="animate-blink">▶</span> Press start
+              </Link>
+            </Button>
+            {!isSignedIn && (
+              <p className="font-arcade text-xl text-muted-foreground">
+                No account needed.{" "}
+                <Link href="/sign-up" className="text-neon-cyan underline underline-offset-4 hover:text-neon-yellow">
+                  Sign up
+                </Link>{" "}
+                any time to keep your progress.
+              </p>
+            )}
+          </div>
+
+          {/* heroes vs boss on the grid */}
+          <div aria-hidden className="absolute inset-x-0 bottom-8 flex origin-bottom scale-[0.7] items-end justify-center gap-6 sm:scale-100 sm:gap-12">
+            <PixelSprite src="/assets/Actor/Characters/NinjaDark/SeparateAnim/Walk.png" frameWidth={16} frameHeight={16} frames={4} axis="y" column={3} scale={5} fps={7} />
+            <PixelSprite src="/assets/Actor/Characters/Cavegirl/SeparateAnim/Walk.png" frameWidth={16} frameHeight={16} frames={4} axis="y" column={3} scale={5} fps={6} />
+            <span className="mb-6 font-display text-xs text-neon-yellow animate-blink">VS</span>
+            <PixelSprite src="/assets/Actor/Boss/GiantRedSamurai/Idle.png" frameWidth={72} frameHeight={48} frames={8} scale={2.5} fps={8} />
+          </div>
+
+          <p className="absolute bottom-2 right-4 font-display text-[8px] text-muted-foreground">FREE PLAY · CREDIT 99</p>
+        </section>
+
+        {/* ---------- Features ---------- */}
+        <section className="mx-auto max-w-6xl px-6 py-24">
+          <SectionTitle kicker="— HOW IT WORKS —" title="ENTER THE DUNGEON" />
+          <div className="grid gap-8 md:grid-cols-3">
+            {FEATURES.map((feature, index) => (
+              <article
+                key={feature.title}
+                className={cn("relative border-2 bg-card/80 p-6 shadow-[6px_6px_0_0_#000]", feature.frame)}
+              >
+                <span className={cn("font-display text-[10px]", feature.color)}>STAGE 0{index + 1}</span>
+                <h3 className="mt-3 font-display text-sm leading-relaxed">{feature.title}</h3>
+                <p className="mt-3 font-arcade text-xl leading-tight text-muted-foreground">{feature.text}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        {/* ---------- Hero select ---------- */}
+        <section className="border-y-2 border-border bg-card/40 py-24">
+          <div className="mx-auto max-w-4xl px-6">
+            <SectionTitle kicker="— PLAYER 1 —" title="SELECT YOUR HERO" />
+            <div className="grid gap-8 sm:grid-cols-2">
+              {V1_HERO_IDS.map((heroId) => {
+                const hero = HERO_PROFILES[heroId];
+                const card = HERO_CARDS[heroId];
+                if (!hero) return null;
+                return (
+                  <article
+                    key={heroId}
+                    className="group border-2 border-border bg-background/70 p-6 shadow-[6px_6px_0_0_#000] transition-colors hover:border-neon-pink"
+                  >
+                    <div className="flex items-center gap-5">
+                      <div className="grid size-28 shrink-0 place-items-center border-2 border-border bg-[radial-gradient(circle,rgb(255_46_136/0.25),transparent_70%)] group-hover:border-neon-pink">
+                        <PixelSprite
+                          src={`/assets/${hero.assetPath}/SeparateAnim/Walk.png`}
+                          frameWidth={16}
+                          frameHeight={16}
+                          frames={4}
+                          axis="y"
+                          scale={5}
+                          fps={6}
+                          label={hero.displayName}
+                        />
+                      </div>
+                      <div>
+                        <p className="font-display text-[10px] text-neon-cyan">{card.role}</p>
+                        <h3 className="mt-2 font-display text-sm leading-relaxed">{hero.displayName}</h3>
+                      </div>
+                    </div>
+                    {hero.description && (
+                      <p className="mt-5 font-arcade text-xl leading-tight text-muted-foreground">{hero.description}</p>
+                    )}
+                    <dl className="mt-5 space-y-2">
+                      {card.stats.map(([label, value]) => (
+                        <div key={label} className="flex items-center justify-between gap-4">
+                          <dt className="font-display text-[9px] text-muted-foreground">{label}</dt>
+                          <dd>
+                            <StatPips value={value} />
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        {/* ---------- Bosses ---------- */}
+        <section className="mx-auto max-w-6xl px-6 py-24">
+          <SectionTitle id="bosses" kicker="— WARNING —" title="BOSS RUSH" />
+          <div className="grid gap-8 md:grid-cols-3">
+            {BOSSES.map((boss, index) => (
+              <article
+                key={boss.id}
+                className="flex flex-col items-center border-2 border-destructive/70 bg-card/80 p-6 text-center shadow-[6px_6px_0_0_#000]"
+              >
+                <span className="font-display text-[10px] text-destructive">FLOOR {index + 1}</span>
+                <div className="my-6 grid h-36 place-items-center">
+                  <PixelSprite
+                    src={`/assets/${boss.assetPath}/${boss.idle.file}`}
+                    frameWidth={boss.idle.frameWidth}
+                    frameHeight={boss.idle.frameHeight}
+                    frames={boss.idle.frames}
+                    scale={2.5}
+                    fps={7}
+                    label={boss.name}
+                    className="animate-float"
+                  />
+                </div>
+                <h3 className="font-display text-sm">{boss.name}</h3>
+                <div className="mt-4 w-full">
+                  <div className="mb-1 flex justify-between font-display text-[8px] text-muted-foreground">
+                    <span>HP</span>
+                    <span>{boss.baseHp}</span>
+                  </div>
+                  <div className="h-3 w-full border-2 border-black bg-muted">
+                    <div className="h-full bg-destructive" style={{ width: `${Math.min(100, (boss.baseHp / 120) * 100)}%` }} />
+                  </div>
+                </div>
+                <p className="mt-4 font-arcade text-xl text-neon-yellow">{boss.points} PTS</p>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        {/* ---------- High scores ---------- */}
+        <section className="border-y-2 border-border bg-card/40 py-24">
+          <div className="px-6">
+            <SectionTitle id="scores" kicker="— HALL OF FAME —" title="HIGH SCORES" />
+            <HighScoreBoard />
+          </div>
+        </section>
+
+        {/* ---------- Controls ---------- */}
+        <section className="mx-auto max-w-4xl px-6 py-24">
+          <SectionTitle kicker="— HOW TO PLAY —" title="CONTROLS" />
+          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {CONTROLS.map((control) => (
+              <li key={control.action} className="flex items-center justify-between gap-4 border-2 border-border bg-card/70 px-4 py-3">
+                <span className="flex flex-wrap gap-1.5">
+                  {control.keys.map((key) => (
+                    <Keycap key={key} label={key} />
+                  ))}
+                </span>
+                <span className="font-display text-[10px] text-neon-cyan">{control.action}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-6 text-center font-arcade text-xl text-muted-foreground">
+            Rebind every key in Settings. Touch controls appear on phones.
+          </p>
+        </section>
+
+        {/* ---------- Final CTA ---------- */}
+        <section className="px-6 pb-28 pt-8 text-center">
+          <p className="font-display text-2xl text-neon-yellow neon-text sm:text-4xl">
+            INSERT COIN<span className="animate-blink">_</span>
+          </p>
+          <p className="mt-4 font-arcade text-2xl text-muted-foreground">Or don&apos;t. It&apos;s free.</p>
+          <Button size="lg" asChild className="mt-10">
+            <Link href="/kensai/game">Play now</Link>
+          </Button>
+        </section>
       </main>
 
-      <section className="px-6 pb-12 grid gap-4 sm:grid-cols-3 max-w-4xl mx-auto w-full">
-        {[
-          ["Three floors", "Procedural dungeons, elites with affixes and three bosses with phase patterns."],
-          ["Build your hero", "Talent trees, 27 augments with synergies, two heroes and unlocks."],
-          ["Daily run", "One seed for everyone each day. Server-verified leaderboards."],
-        ].map(([title, text]) => (
-          <div key={title} className="rounded-lg border border-border p-4">
-            <h2 className="font-semibold mb-1">{title}</h2>
-            <p className="text-sm text-muted-foreground">{text}</p>
-          </div>
-        ))}
-      </section>
-
-      <footer className="border-t border-border px-6 py-4 text-center text-sm text-muted-foreground space-x-3">
-        <span>Kensai</span>
-        <LegalLinks className="inline-flex flex-wrap justify-center gap-x-3" />
+      <footer className="border-t-2 border-border bg-background/80 px-6 py-6">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 sm:flex-row">
+          <span className="font-display text-[10px] text-neon-pink">© KENSAI</span>
+          <LegalLinks className="flex flex-wrap justify-center gap-x-4 gap-y-1 font-arcade text-lg text-muted-foreground [&_a:hover]:text-neon-cyan [&_button:hover]:text-neon-cyan" />
+        </div>
       </footer>
     </div>
   );
