@@ -1,0 +1,65 @@
+# Release flow (changesets): every merged PR carries a .changeset/*.md file. The game
+# (apps/kensai) and the website (apps/website) each have their own version and CHANGELOG.md. This
+# workflow keeps a "Release game vX.Y.Z, website vA.B.C" pull request open that bumps them from the
+# pending changesets. Merging that PR runs `pnpm release:tag`, which pushes game-vX.Y.Z and
+# website-vA.B.C for whichever changed; release.yml then builds the game and publishes its release.
+#
+# Needs secrets.RELEASE_TOKEN: a fine-grained personal access token with contents: write and
+# pull-requests: write on this repo. Tags pushed with the default GITHUB_TOKEN never trigger other
+# workflows, so release.yml would not run without it.
+name: version
+
+on:
+  push:
+    branches: [main]
+
+concurrency: ${{ github.workflow }}-${{ github.ref }}
+
+permissions:
+  contents: read
+
+jobs:
+  release-pr:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write       # the Release PR branch and the version tag (through RELEASE_TOKEN)
+      pull-requests: write  # open and update the Release PR
+    steps:
+      # credentials stay in .git/config on purpose: changesets/action and release:tag push with them
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.RELEASE_TOKEN }}
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+      # only changesets and the tag script run here
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      # changesets/action has no version placeholder for the PR title, so read the version the
+      # pending changesets will produce. The plan goes to RUNNER_TEMP, not the checkout, so the
+      # action doesn't commit it into the Release PR. No changesets (right after a release): "Release".
+      - name: Next version
+        id: next
+        run: |
+          plan="$RUNNER_TEMP/changeset-status.json"
+          pnpm changeset status --output="$plan"
+          title=$(node -e "
+            const { releases } = require(process.argv[1]);
+            const parts = [['@kensai/kensai', 'game'], ['@kensai/website', 'website']]
+              .map(([name, label]) => [label, (releases.find((r) => r.name === name) || {}).newVersion])
+              .filter(([, version]) => version)
+              .map(([label, version]) => label + ' v' + version);
+            console.log(['Release', parts.join(', ')].filter(Boolean).join(' '));
+          " "$plan" | tr -cd 'A-Za-z0-9.+, -')
+          echo "title=$title" >> "$GITHUB_OUTPUT"
+      - name: Release PR or tag
+        uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
+        with:
+          # v2 takes the token as an input and refuses a GITHUB_TOKEN env var that differs from it
+          github-token: ${{ secrets.RELEASE_TOKEN }}
+          pr-title: ${{ steps.next.outputs.title }}
+          commit-message: "Release"
+          version-script: pnpm release:version
+          publish-script: pnpm release:tag

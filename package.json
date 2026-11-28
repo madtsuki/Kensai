@@ -16,9 +16,14 @@
     "db:migrate": "pnpm --filter @kensai/db migrate",
     "db:studio": "pnpm --filter @kensai/db studio",
     "build:game": "turbo run build --filter=@kensai/kensai",
-    "preview:game": "pnpm --filter @kensai/kensai preview"
+    "preview:game": "pnpm --filter @kensai/kensai preview",
+    "changeset": "changeset",
+    "release:version": "changeset version",
+    "release:tag": "sh scripts/release-tag.sh"
   },
   "devDependencies": {
+    "@changesets/changelog-github": "^1.0.1",
+    "@changesets/cli": "^3.0.3",
     "turbo": "^2.11.13"
   },
   "packageManager": "pnpm@9.14.2"
