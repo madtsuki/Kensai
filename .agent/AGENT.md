@@ -2,7 +2,7 @@
 
 > **Project:** Kensai — A hack-and-slash web game built with Phaser 3 and Next.js 16.  
 > **Tile size:** 16 × 16  
-> **Tech stack:** TypeScript, Phaser 3 (Arcade physics), Next.js 16, NextAuth.js, Neon (PostgreSQL), Drizzle ORM.
+> **Tech stack:** TypeScript, Phaser 3 (Arcade physics), Next.js 16, Better Auth, Neon (PostgreSQL), Drizzle ORM.
 
 ---
 
@@ -123,12 +123,16 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `docs/LAUNCH.md` | Manual launch checklist (itch.io, CrazyGames, domain, balance pass) |
 | `app/admin/analytics` | Dashboard (D1 retention, median floor/run length, ad completion, deaths by floor) for ADMIN_EMAILS |
 | `game/shared/meta.ts` | Souls formula and unlock catalog (heroes, wider drafts, augment pools, skins), shared with the API |
-| `lib/profiles.ts`, `lib/guest.ts`, `lib/runSchemas.ts` | Server helpers: profiles and souls, guest tokens, run request schemas |
-| `lib/displayName.ts`, `lib/authTokens.ts`, `lib/email.ts`, `lib/accountEmails.ts`, `lib/oauth.ts` | Account basics: display-name rules and profanity filter, single-use email tokens, email sending (Resend or console fallback), OAuth user linking |
-| `app/forgot-password`, `app/reset-password`, `app/verify-email`, `components/AccountCard.tsx`, `components/OAuthButtons.tsx` | Account pages: password reset, email verification, profile account card (rename, export, delete), OAuth buttons |
-| `components/GuestSession.tsx` | Guest sign-in, settings and profile sync for /kensai pages |
+| `lib/auth.ts` | Better Auth server config (`getAuth()`, built lazily): email + password, guests (anonymous plugin), Google/Discord, bearer tokens, email links, rate limits; served by `app/api/auth/[...all]` |
+| `lib/authClient.ts`, `lib/authLinks.ts`, `lib/oauthProviders.ts` | Browser auth client; email-link callback paths, error messages and the sign-up terms header; configured OAuth providers |
+| `lib/guestTransfer.ts` | Moves a guest's runs, souls, settings and events to the account they sign up or first sign in with |
+| `lib/cors.ts`, `middleware.ts` | CORS for portal origins (`CORS_ALLOWED_ORIGINS`) and a fast cookie/bearer check on protected APIs |
+| `lib/profiles.ts`, `lib/runSchemas.ts` | Server helpers: `currentUser()` (session from cookie or bearer token), profiles and souls, run request schemas |
+| `lib/displayName.ts`, `lib/email.ts` | Account basics: display-name rules, profanity filter and generated names; email sending (Resend or console fallback) |
+| `app/forgot-password`, `app/reset-password`, `app/verify-email`, `components/AccountCard.tsx`, `components/OAuthButtons.tsx` | Account pages: password reset, email-link landing pages, profile account card (rename, sign out other devices, export, delete), OAuth buttons |
+| `components/GuestSession.tsx` | Guest sign-in (cookie on web, bearer token on CrazyGames), settings and profile sync for /kensai pages |
 | `game/state/types.ts` | Run counters, initial talent ranks |
-| `game/services/ApiService.ts` | All API calls go through here |
+| `game/services/ApiService.ts`, `game/services/apiFetch.ts` | All API calls go through here; `apiFetch` adds the API base URL (`NEXT_PUBLIC_API_BASE_URL`) and the bearer token |
 | `game/ui/` | HUD (HP, level/XP, shield, gold), Minimap, TalentTreeOverlay (also the floor-complete screen), DraftOverlay, PauseOverlay, DamageNumbers, OverlayKit |
 | `game/builds/` | Augment drafting (`draft.ts`), `AugmentRuntime` (subscribes augment hooks), `AugmentEffects` interface the scene implements |
 | `game/content/augments.ts` | ~27 augments: rarity, tags, stacks, stat bonuses and/or hook behaviors; shop prices |
@@ -154,7 +158,7 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `game/debug/` | Dev-only debug overlay (`DebugOverlayScene`, F9) and `DEBUG_TOOLS_ENABLED` |
 | `e2e/` | Playwright smoke tests (`playwright.config.ts`) |
 | `**/*.test.ts` | Vitest unit tests (`vitest.config.ts`) |
-| `.github/workflows/ci.yml` | CI: lint, typecheck, unit tests, build, e2e |
+| `.github/workflows/ci.yml` | CI: lint, typecheck, unit tests, build, e2e. Manual only for now (`workflow_dispatch`) |
 | `docs/ROADMAP.md` | v1 phases, stacked PR branches, glossary |
 
 **Important:** If you change the file structure (new folders, moved files, renamed modules), update this section to reflect the new structure.
@@ -299,7 +303,8 @@ The project uses:
 - No raw `fetch` in scenes or other game code.
 - Report caught errors with `reportError()` (`game/services/errorReporting.ts`); never import Sentry in game code.
 - Use `ApiService.startRun()`, `completeRun()`, `getProfile()`, `purchaseUnlock()`, `getLeaderboard()`.
-- Every visitor has a session: `components/GuestSession.tsx` signs in as a guest (NextAuth "guest" credentials provider) and restores the same guest from a signed token in localStorage. Sign-up upgrades the guest row in place.
+- Every visitor has a session: `components/GuestSession.tsx` signs in as a guest (Better Auth anonymous plugin, 1-year session cookie). Signing up or a first OAuth sign-in moves the guest's progress to the account (`lib/guestTransfer.ts`) and deletes the guest. CrazyGames builds use a bearer token instead (`ApiService.ensureGuestSession()`).
+- Server code reads the user with `currentUser()` (`lib/profiles.ts`).
 
 ### When to Call APIs
 
@@ -309,20 +314,22 @@ The project uses:
 | Run ends (death, quit, victory) | `POST /api/runs/:id/complete` with `RunState.toRunLog()`; the server regenerates floors, validates (`game/shared/validation/validateRun.ts`) and computes the score → rank, score, souls |
 | Page load (/kensai) | `GET /api/profile` → souls and unlocks into `MetaState` |
 | Unlock bought (hero select or profile page) | `POST /api/profile/unlock` |
-| Account (profile page) | `POST /api/auth/forgot-password`, `/reset-password`, `/verify-email`, `/resend-verification`; `PATCH /api/account` (rename), `DELETE /api/account` (`{ confirm: "DELETE" }`), `GET /api/account/export`; `POST /api/auth/link-guest` before OAuth so the guest is upgraded |
+| Account (auth pages, profile page) | Better Auth through `authClient`: `signUp.email`, `signIn.email`, `signIn.social`, `signIn.anonymous`, `requestPasswordReset`, `resetPassword`, `sendVerificationEmail`, `revokeOtherSessions`, `signOut`. Ours: `PATCH /api/account` (rename), `DELETE /api/account` (`{ confirm: "DELETE" }`), `GET /api/account/export` |
 | Stats page, menu leaderboard | `GET /api/runs` (history), `GET /api/leaderboard?board=daily|weekly|alltime&mode=standard|daily&date=&limit=` (best per player) |
 
 ### Database
 
 | Table | Purpose |
 |-------|---------|
-| `users` | Accounts and guests (`is_guest`, nullable email/password, `display_name`, `email_verified_at`; names show on boards only once verified) |
-| `auth_tokens` | Single-use email tokens (verify-email, reset-password), SHA-256 hashed, expiring |
-| `oauth_accounts` | Google/Discord identities linked to a user |
+| `users` | Accounts and guests. Better Auth's user: `display_name` is its `name`, `is_guest` its `isAnonymous`. Guests have a placeholder email on `guest.kensai.invalid`. Names show on boards only once `email_verified` |
+| `sessions` | Better Auth sessions (1 year); deleting a row signs that device out |
+| `accounts` | Sign-in methods per user: `credential` (scrypt password hash), `google`, `discord` |
+| `verifications` | Email verification and password reset values |
+| `auth_rate_limits` | Better Auth's per-IP limits on `/api/auth/*` |
 | `runs` | One row per run: seed, mode, hero, status (active → submitted/rejected), result, score, souls |
 | `player_profiles` | Souls, unlocks, stat totals per user |
 | `user_settings` | Game settings JSON |
-| `rate_limits` | Token buckets (`lib/rateLimit.ts`) for run start/complete, register, sign-in, password reset, verification emails, guest creation, unlocks, account changes and export |
+| `rate_limits` | Token buckets (`lib/rateLimit.ts`) for run start/complete, per-email sign-in and password reset, unlocks, account changes and export |
 
 The client never sends a score: `game/shared/scoring.ts` (`computeScore`) is the single score formula, used for the HUD and recomputed by the server from the validated run log.
 

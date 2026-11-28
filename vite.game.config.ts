@@ -7,6 +7,8 @@ import { ASSET_BUDGET_BYTES, collectRuntimeAssets } from "./game/loaders/assetMa
 const root = fileURLToPath(new URL(".", import.meta.url));
 const outDir = join(root, "dist-game");
 const platform = process.env.KENSAI_PLATFORM ?? "itch";
+/** Our site's origin for API calls from a portal-hosted build (CrazyGames), e.g. https://kensai.example. Itch builds stay offline. */
+const apiBaseUrl = process.env.KENSAI_API_BASE_URL ?? "";
 
 /** Copy only the assets the game references (see assetManifest.ts) and enforce the size budget. */
 function copyRuntimeAssets(): Plugin {
@@ -43,6 +45,7 @@ export default defineConfig({
   resolve: { alias: { "@": root } },
   define: {
     "process.env.NEXT_PUBLIC_PLATFORM": JSON.stringify(platform),
+    "process.env.NEXT_PUBLIC_API_BASE_URL": JSON.stringify(apiBaseUrl),
     "process.env.NEXT_PUBLIC_DEMO_ADS": JSON.stringify(""),
     "process.env.NEXT_PUBLIC_E2E": JSON.stringify(""),
     "process.env.NODE_ENV": JSON.stringify("production"),

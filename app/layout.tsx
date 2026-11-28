@@ -1,4 +1,3 @@
-import { Providers } from "@/components/providers";
 import { ConsentBanner } from "@/components/ConsentBanner";
 import { SiteFooter } from "@/components/LegalLinks";
 import { CrtOverlay } from "@/components/arcade/CrtOverlay";
@@ -42,13 +41,11 @@ export default function RootLayout({
   return (
     <html lang="en" className={`dark ${pressStart.variable} ${vt323.variable}`}>
       <body>
-        <Providers>
-          <SiteHeader />
-          {children}
-          <SiteFooter />
-          <ConsentBanner />
-          <CrtOverlay />
-        </Providers>
+        <SiteHeader />
+        {children}
+        <SiteFooter />
+        <ConsentBanner />
+        <CrtOverlay />
       </body>
     </html>
   );

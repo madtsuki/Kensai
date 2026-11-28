@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { authClient, authErrorMessage } from "@/lib/authClient";
+import { RESET_PASSWORD_PAGE } from "@/lib/authLinks";
 
 type FormState = { status: "idle" } | { status: "sending" } | { status: "sent" } | { status: "error"; error: string };
 
@@ -18,16 +20,8 @@ export default function ForgotPasswordPage() {
     if (!email) return;
     setState({ status: "sending" });
     try {
-      const response = await fetch("/api/auth/forgot-password", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
-      });
-      if (response.status === 429) {
-        setState({ status: "error", error: "Too many requests. Try again later." });
-        return;
-      }
-      setState(response.ok ? { status: "sent" } : { status: "error", error: "Enter a valid email address." });
+      const result = await authClient.requestPasswordReset({ email, redirectTo: RESET_PASSWORD_PAGE });
+      setState(result.error ? { status: "error", error: authErrorMessage(result.error, "Enter a valid email address.") } : { status: "sent" });
     } catch {
       setState({ status: "error", error: "Something went wrong. Please try again." });
     }

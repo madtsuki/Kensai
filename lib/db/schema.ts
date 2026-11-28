@@ -1,8 +1,8 @@
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   boolean,
   date,
-  primaryKey,
   index,
   integer,
   jsonb,
@@ -20,20 +20,92 @@ export const users = pgTable(
   "users",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    /** Null for guests. Stored lowercase; unique case-insensitively. */
-    email: text("email"),
-    name: text("name"),
-    /** Shown on leaderboards; guests get "Guest-XXXX". */
+    /**
+     * Stored lowercase; unique case-insensitively. Guests get a placeholder
+     * on GUEST_EMAIL_DOMAIN (see lib/auth.ts), never shown or exported.
+     */
+    email: text("email").notNull(),
+    /** Better Auth's `name` field. Shown on leaderboards; guests get "Guest-XXXX". */
     displayName: text("display_name").notNull(),
-    /** Null for guests until they sign up. */
-    passwordHash: text("password_hash"),
+    /** Better Auth's `isAnonymous` field (anonymous plugin). */
     isGuest: boolean("is_guest").notNull().default(false),
     /** Set once the player proves they own the email (link, reset or OAuth). Names show on boards only after this. */
-    emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
+    emailVerified: boolean("email_verified").notNull().default(false),
+    image: text("image"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [uniqueIndex("users_email_lower_idx").on(sql`lower(${table.email})`)]
 );
+
+/** Better Auth sessions. Deleting a row signs that device out. */
+export const sessions = pgTable(
+  "sessions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    token: text("token").notNull().unique(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    ipAddress: text("ip_address"),
+    userAgent: text("user_agent"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("sessions_user_idx").on(table.userId)]
+);
+
+/**
+ * Better Auth accounts: one per sign-in method. `providerId` is "credential"
+ * (email + password; `password` holds the scrypt hash), "google" or "discord".
+ */
+export const accounts = pgTable(
+  "accounts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    accountId: text("account_id").notNull(),
+    providerId: text("provider_id").notNull(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    accessToken: text("access_token"),
+    refreshToken: text("refresh_token"),
+    idToken: text("id_token"),
+    accessTokenExpiresAt: timestamp("access_token_expires_at", { withTimezone: true }),
+    refreshTokenExpiresAt: timestamp("refresh_token_expires_at", { withTimezone: true }),
+    scope: text("scope"),
+    password: text("password"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("accounts_provider_account_idx").on(table.providerId, table.accountId),
+    index("accounts_user_idx").on(table.userId),
+  ]
+);
+
+/** Better Auth verification values (email verification, password reset). */
+export const verifications = pgTable(
+  "verifications",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    identifier: text("identifier").notNull(),
+    value: text("value").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("verifications_identifier_idx").on(table.identifier)]
+);
+
+/** Better Auth's rate limiter for /api/auth/* (per IP and path). Our own buckets are `rate_limits`. */
+export const authRateLimits = pgTable("auth_rate_limits", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  key: text("key").notNull().unique(),
+  count: integer("count").notNull(),
+  lastRequest: bigint("last_request", { mode: "number" }).notNull(),
+});
 
 export const RUN_MODES = ["standard", "daily"] as const;
 export type RunMode = (typeof RUN_MODES)[number];
@@ -130,39 +202,3 @@ export const rateLimits = pgTable("rate_limits", {
 
 export type UserSetting = typeof userSettings.$inferSelect;
 export type NewUserSetting = typeof userSettings.$inferInsert;
-
-export const AUTH_TOKEN_PURPOSES = ["verify-email", "reset-password"] as const;
-export type AuthTokenPurpose = (typeof AUTH_TOKEN_PURPOSES)[number];
-
-/** Single-use, expiring tokens for email links. Only the SHA-256 hash is stored. */
-export const authTokens = pgTable(
-  "auth_tokens",
-  {
-    tokenHash: text("token_hash").primaryKey(),
-    userId: uuid("user_id")
-      .notNull()
-      .references(() => users.id, { onDelete: "cascade" }),
-    purpose: text("purpose").$type<AuthTokenPurpose>().notNull(),
-    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-    usedAt: timestamp("used_at", { withTimezone: true }),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  },
-  (table) => [index("auth_tokens_user_purpose_idx").on(table.userId, table.purpose)]
-);
-
-/** OAuth identities (Google, Discord) linked to a user. */
-export const oauthAccounts = pgTable(
-  "oauth_accounts",
-  {
-    provider: text("provider").notNull(),
-    providerAccountId: text("provider_account_id").notNull(),
-    userId: uuid("user_id")
-      .notNull()
-      .references(() => users.id, { onDelete: "cascade" }),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  },
-  (table) => [
-    primaryKey({ columns: [table.provider, table.providerAccountId] }),
-    index("oauth_accounts_user_idx").on(table.userId),
-  ]
-);

@@ -40,7 +40,8 @@ function loadScript(url: string): Promise<void> {
 
 /**
  * CrazyGames portal: their SDK for ads, gameplay events and user; our API for
- * runs and leaderboards (as a guest session on our domain when cookies allow).
+ * runs and leaderboards (as a guest on a bearer token, so it works when the
+ * iframe blocks our cookies and in the standalone upload on their origin).
  */
 export class CrazyGamesPlatform implements PlatformAdapter {
   readonly id = "crazygames";
@@ -48,6 +49,9 @@ export class CrazyGamesPlatform implements PlatformAdapter {
   private readonly pacer = new InterstitialPacer();
 
   async init(): Promise<void> {
+    // Our API on a bearer token: portal iframes often block our cookies, and the
+    // standalone upload runs on the portal's origin with no React GuestSession.
+    const session = ApiService.ensureGuestSession();
     try {
       if (sdk() === undefined) await loadScript(SDK_URL);
       await callMethod(sdk(), "init", []);
@@ -55,6 +59,7 @@ export class CrazyGamesPlatform implements PlatformAdapter {
     } catch (error) {
       console.warn("CrazyGames SDK unavailable", error);
     }
+    if (!(await session)) console.warn("Kensai API unavailable; playing offline");
   }
 
   async playerName(): Promise<string | null> {
@@ -128,6 +133,6 @@ export class CrazyGamesPlatform implements PlatformAdapter {
   }
 
   async track(events: readonly AnalyticsEvent[]): Promise<void> {
-    await ApiService.trackEvents(events).catch(() => undefined);
+    await ApiService.trackEvents(events, "crazygames").catch(() => undefined);
   }
 }

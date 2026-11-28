@@ -13,7 +13,7 @@ Add `.env.local` with `DATABASE_URL` for the health API. See [API_AND_DATABASE.m
 
 ## Overview
 
-Kensai is a hack-and-slash web game built with **Phaser 3** and **Next.js 16**, designed to eventually support social features, authentication (NextAuth.js), and a paywall.
+Kensai is a hack-and-slash web game built with **Phaser 3** and **Next.js 16**, designed to eventually support social features, authentication (Better Auth), and a paywall.
 
 ## Phaser + Next.js Integration
 

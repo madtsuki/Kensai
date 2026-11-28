@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useSession } from "next-auth/react";
+import { authClient } from "@/lib/authClient";
 import { Button } from "@/components/ui/button";
 import { UserMenu } from "@/components/UserMenu";
 import { showsSiteChrome } from "@/components/LegalLinks";
@@ -16,8 +16,8 @@ export function SiteHeader() {
 
 /** Sticky top bar for public pages: pixel logo + auth actions. */
 export function ArcadeHeader() {
-  const { status } = useSession();
-  const isSignedIn = status === "authenticated";
+  const { data: session } = authClient.useSession();
+  const isSignedIn = session !== null;
 
   return (
     <header className="sticky top-0 z-50 border-b-2 border-border bg-background/85 backdrop-blur-md">

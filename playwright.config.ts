@@ -19,6 +19,10 @@ export default defineConfig({
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
-    env: { NEXT_PUBLIC_E2E: "1", AUTH_SECRET: process.env.AUTH_SECRET ?? "e2e-secret-not-for-production" },
+    env: {
+      NEXT_PUBLIC_E2E: "1",
+      AUTH_SECRET: process.env.AUTH_SECRET ?? "e2e-secret-not-for-production",
+      CORS_ALLOWED_ORIGINS: "https://*.crazygames.com",
+    },
   },
 });

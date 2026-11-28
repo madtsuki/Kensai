@@ -7,17 +7,15 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { authClient, authErrorMessage } from "@/lib/authClient";
+import { emailLinkError } from "@/lib/authLinks";
 
 type FormState = { status: "idle" } | { status: "saving" } | { status: "done" } | { status: "error"; error: string };
 
-async function errorMessage(response: Response): Promise<string> {
-  const body: unknown = await response.json().catch(() => null);
-  if (typeof body === "object" && body !== null && "error" in body && typeof body.error === "string") return body.error;
-  return "Could not reset the password.";
-}
-
 function ResetPasswordForm() {
-  const token = useSearchParams().get("token") ?? "";
+  const searchParams = useSearchParams();
+  const token = searchParams.get("token") ?? "";
+  const linkError = searchParams.get("error");
   const [state, setState] = useState<FormState>({ status: "idle" });
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -30,12 +28,8 @@ function ResetPasswordForm() {
     }
     setState({ status: "saving" });
     try {
-      const response = await fetch("/api/auth/reset-password", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token, password }),
-      });
-      setState(response.ok ? { status: "done" } : { status: "error", error: await errorMessage(response) });
+      const result = await authClient.resetPassword({ newPassword: password, token });
+      setState(result.error ? { status: "error", error: authErrorMessage(result.error, "Could not reset the password.") } : { status: "done" });
     } catch {
       setState({ status: "error", error: "Something went wrong. Please try again." });
     }
@@ -44,7 +38,7 @@ function ResetPasswordForm() {
   if (!token) {
     return (
       <CardContent className="space-y-4 text-sm">
-        <p>This reset link is missing its token.</p>
+        <p>{linkError ? emailLinkError(linkError) : "This reset link is missing its token."}</p>
         <Link href="/forgot-password" className="underline">
           Request a new link
         </Link>
@@ -54,7 +48,7 @@ function ResetPasswordForm() {
   if (state.status === "done") {
     return (
       <CardContent className="space-y-4 text-sm">
-        <p>Your password has been changed.</p>
+        <p>Your password has been changed and you were signed out on every device.</p>
         <Link href="/sign-in" className="underline">
           Sign in
         </Link>
@@ -74,11 +68,11 @@ function ResetPasswordForm() {
         )}
         <div className="space-y-2">
           <Label htmlFor="password">New password</Label>
-          <Input id="password" name="password" type="password" required minLength={8} maxLength={72} autoComplete="new-password" />
+          <Input id="password" name="password" type="password" required minLength={8} maxLength={128} autoComplete="new-password" />
         </div>
         <div className="space-y-2">
           <Label htmlFor="confirm">Confirm password</Label>
-          <Input id="confirm" name="confirm" type="password" required minLength={8} maxLength={72} autoComplete="new-password" />
+          <Input id="confirm" name="confirm" type="password" required minLength={8} maxLength={128} autoComplete="new-password" />
         </div>
       </CardContent>
       <CardFooter>

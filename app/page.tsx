@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useSession } from "next-auth/react";
+import { authClient } from "@/lib/authClient";
 import { Button } from "@/components/ui/button";
 import { LegalLinks } from "@/components/LegalLinks";
 import { ArcadeHeader } from "@/components/arcade/ArcadeHeader";
@@ -84,8 +84,8 @@ function StatPips({ value }: { readonly value: number }) {
 }
 
 export default function Home() {
-  const { status } = useSession();
-  const isSignedIn = status === "authenticated";
+  const { data: session } = authClient.useSession();
+  const isSignedIn = session !== null;
 
   return (
     <div className="flex min-h-screen flex-col overflow-x-hidden">

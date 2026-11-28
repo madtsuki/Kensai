@@ -26,10 +26,12 @@ preparation is done in the repo; each item says what is already in place.
 
 1. Host the web build (Vercel) and submit the URL
    `https://<domain>/kensai/game?platform=crazygames`, or upload
-   `KENSAI_PLATFORM=crazygames pnpm build:game`.
+   `KENSAI_PLATFORM=crazygames KENSAI_API_BASE_URL=https://<domain> pnpm build:game`.
 2. Test in their QA tool: rewarded ads (revive, reroll, double souls),
    midgame ads between runs, `gameplayStart/Stop`.
-3. Third-party cookies may be blocked in their iframe; runs then play offline.
+3. Set `CORS_ALLOWED_ORIGINS` in Vercel to the CrazyGames origins the game runs on
+   (e.g. `https://*.crazygames.com`). The CrazyGames build signs in as a guest with a
+   bearer token, so runs keep saving when their iframe blocks our cookies.
 
 ## Own domain (Vercel + Neon)
 
