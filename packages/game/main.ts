@@ -49,7 +49,16 @@ export function startGame(containerId: string): Phaser.Game {
   // Dev and e2e builds only. The condition is inlined (not DEBUG_TOOLS_ENABLED) so
   // bundlers fold it to false in production and leave the overlay out entirely.
   if (process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_E2E === "1") {
+    // The import is async: React (StrictMode remounts, fast navigation) can destroy the
+    // game before it resolves, and adding a scene to a destroyed game throws.
+    let destroyed = false;
+    game.events.once(Phaser.Core.Events.DESTROY, () => {
+      destroyed = true;
+    });
     void import("./debug/DebugOverlayScene").then(({ DebugOverlayScene, DEBUG_OVERLAY_KEY }) => {
+      if (destroyed) {
+        return;
+      }
       game.scene.add(DEBUG_OVERLAY_KEY, DebugOverlayScene, true);
     });
   }
