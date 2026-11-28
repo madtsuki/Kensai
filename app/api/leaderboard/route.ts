@@ -45,7 +45,7 @@ export async function GET(request: Request) {
       SELECT best.score, best.hero_id, best.display_name, best.ended_at, best.revived
       FROM (
         SELECT DISTINCT ON (r.user_id) r.user_id, r.score, r.hero_id, r.ended_at,
-          CASE WHEN u.is_guest OR u.email_verified_at IS NOT NULL THEN u.display_name
+          CASE WHEN u.is_guest OR u.email_verified THEN u.display_name
             ELSE 'Player-' || upper(substr(u.id::text, 1, 4)) END AS display_name,
           COALESCE((r.result->>'revives')::int, 0) > 0 AS revived
         FROM runs r

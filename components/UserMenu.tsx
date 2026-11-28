@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { signOut } from "next-auth/react";
-import { useSession } from "next-auth/react";
+import { authClient } from "@/lib/authClient";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -16,13 +15,16 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { LogOut, Save, User } from "lucide-react";
 
 export function UserMenu() {
-  const { data: session } = useSession();
+  const { data: session } = authClient.useSession();
 
   if (!session?.user) {
     return null;
   }
 
-  const displayName = session.user.name ?? session.user.email ?? "User";
+  const isGuest = session.user.isAnonymous === true;
+  // Guests only have a placeholder email.
+  const email = isGuest ? null : session.user.email;
+  const displayName = session.user.name || email || "User";
   const initials = displayName
     .split(" ")
     .map((s) => s[0])
@@ -43,11 +45,7 @@ export function UserMenu() {
         <DropdownMenuLabel>
           <div className="flex flex-col">
             <span className="font-medium">{displayName}</span>
-            {session.user.email && (
-              <span className="text-xs text-muted-foreground font-normal">
-                {session.user.email}
-              </span>
-            )}
+            {email && <span className="text-xs text-muted-foreground font-normal">{email}</span>}
           </div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
@@ -57,7 +55,7 @@ export function UserMenu() {
             Profile
           </Link>
         </DropdownMenuItem>
-        {session.user.isGuest && (
+        {isGuest && (
           <DropdownMenuItem asChild>
             <Link href="/sign-up" className="flex items-center gap-2">
               <Save className="size-4" />
@@ -68,7 +66,7 @@ export function UserMenu() {
         <DropdownMenuSeparator />
         <DropdownMenuItem
           variant="destructive"
-          onClick={() => signOut({ callbackUrl: "/" })}
+          onClick={() => void authClient.signOut().then(() => window.location.assign("/"))}
           className="flex items-center gap-2"
         >
           <LogOut className="size-4" />

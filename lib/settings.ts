@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { apiFetch } from "../game/services/apiFetch";
 
 export const AIM_MODES = ["aim", "straight"] as const;
 export type AimMode = (typeof AIM_MODES)[number];
@@ -169,9 +170,8 @@ export function saveSettings(settings: GameSettings): void {
 
 async function syncSettingsToApi(settings: GameSettings): Promise<void> {
   try {
-    const response = await fetch("/api/settings", {
+    const response = await apiFetch("/api/settings", {
       method: "PUT",
-      credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(settings),
     });
@@ -189,7 +189,7 @@ const settingsResponseSchema = z.object({ settings: gameSettingsSchema });
 export async function loadSettingsFromApi(): Promise<void> {
   if (typeof window === "undefined") return;
   try {
-    const response = await fetch("/api/settings", { credentials: "include" });
+    const response = await apiFetch("/api/settings");
     if (response.status === 401) return;
     if (!response.ok) {
       console.warn(`Settings load failed: ${response.status}`);

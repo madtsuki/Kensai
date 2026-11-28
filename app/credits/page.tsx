@@ -27,7 +27,7 @@ export default function CreditsPage() {
         <ul className="list-disc pl-6 space-y-1">
           <li>Phaser 3 (game engine)</li>
           <li>Next.js, React and Tailwind CSS (website)</li>
-          <li>NextAuth.js, Drizzle ORM and PostgreSQL (accounts, runs and leaderboards)</li>
+          <li>Better Auth, Drizzle ORM and PostgreSQL (accounts, runs and leaderboards)</li>
         </ul>
       </section>
 

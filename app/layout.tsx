@@ -1,4 +1,3 @@
-import { Providers } from "@/components/providers";
 import { ConsentBanner } from "@/components/ConsentBanner";
 import { SiteFooter } from "@/components/LegalLinks";
 import type { Metadata, Viewport } from "next";
@@ -25,11 +24,9 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body>
-        <Providers>
-          {children}
-          <SiteFooter />
-          <ConsentBanner />
-        </Providers>
+        {children}
+        <SiteFooter />
+        <ConsentBanner />
       </body>
     </html>
   );

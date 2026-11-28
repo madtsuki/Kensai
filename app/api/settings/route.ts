@@ -1,14 +1,13 @@
 import { getDb } from "@/lib/db";
 import { userSettings } from "@/lib/db/schema";
-import { auth } from "@/auth";
+import { currentUser } from "@/lib/profiles";
 import { eq } from "drizzle-orm";
 import { DEFAULT_SETTINGS, gameSettingsSchema, parseSettingsLenient } from "@/lib/settings";
 import { handleRoute, jsonError, readJson } from "@/lib/api";
 
 export async function GET() {
   return handleRoute(async () => {
-    const session = await auth();
-    const userId = session?.user?.id;
+    const userId = (await currentUser())?.id;
     if (!userId) return jsonError(401, "Unauthorized");
 
     const [row] = await getDb()
@@ -24,8 +23,7 @@ export async function GET() {
 
 export async function PUT(request: Request) {
   return handleRoute(async () => {
-    const session = await auth();
-    const userId = session?.user?.id;
+    const userId = (await currentUser())?.id;
     if (!userId) return jsonError(401, "Unauthorized");
 
     const json = await readJson(request);

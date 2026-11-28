@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { LegalLinks } from "@/components/LegalLinks";
-import { useSession } from "next-auth/react";
+import { authClient } from "@/lib/authClient";
 import { Button } from "@/components/ui/button";
 import { UserMenu } from "@/components/UserMenu";
 
 export default function Home() {
-  const { status } = useSession();
-  const isSignedIn = status === "authenticated";
+  const { data: session } = authClient.useSession();
+  const isSignedIn = session !== null;
 
   return (
     <div className="min-h-screen flex flex-col">

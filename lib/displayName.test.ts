@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { containsProfanity, maskedDisplayName, sanitizeDisplayName, validateDisplayName } from "./displayName";
+import {
+  containsProfanity,
+  displayNameFromProvider,
+  guestDisplayName,
+  maskedDisplayName,
+  sanitizeDisplayName,
+  validateDisplayName,
+} from "./displayName";
 import { appBaseUrl } from "./email";
-import { hashToken } from "./authTokens";
-import { profileEmailVerified } from "./oauth";
 
 describe("validateDisplayName", () => {
   it("accepts plain names and tidies whitespace", () => {
@@ -50,16 +55,14 @@ describe("sanitizeDisplayName", () => {
 });
 
 describe("account helpers", () => {
-  it("hashes tokens deterministically without storing the raw value", () => {
-    expect(hashToken("token-value")).toBe(hashToken("token-value"));
-    expect(hashToken("token-value")).not.toContain("token-value");
+  it("names guests Guest-XXXX", () => {
+    expect(guestDisplayName()).toMatch(/^Guest-[0-9A-F]{4}$/);
   });
 
-  it("reads provider email verification flags", () => {
-    expect(profileEmailVerified({ email_verified: true })).toBe(true);
-    expect(profileEmailVerified({ verified: true })).toBe(true);
-    expect(profileEmailVerified({ verified: false })).toBe(false);
-    expect(profileEmailVerified(null)).toBe(false);
+  it("cleans up OAuth names or generates one", () => {
+    expect(displayNameFromProvider("Ronin Blade!")).toBe("Ronin Blade");
+    expect(displayNameFromProvider("x")).toMatch(/^Player-[0-9A-F]{4}$/);
+    expect(displayNameFromProvider(null)).toMatch(/^Player-[0-9A-F]{4}$/);
   });
 
   it("prefers the configured URL over the request host for email links", () => {
