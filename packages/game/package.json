@@ -11,6 +11,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@kensai/api-client": "workspace:*",
     "@kensai/settings": "workspace:*",
     "phaser": "^3.90.0",
     "zod": "^4.3.6"

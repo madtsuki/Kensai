@@ -1,99 +1,78 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { signIn, useSession } from "next-auth/react";
-import { loadSettingsFromApi } from "@kensai/settings/settings";
+import { getPlatform } from "@kensai/game/platform";
 import { ApiService } from "@kensai/game/services/ApiService";
 import { MetaState } from "@kensai/game/state/MetaState";
+import { authClient } from "@/lib/authClient";
+import { loadSettingsFromApi } from "@kensai/settings/settings";
 
-const GUEST_TOKEN_KEY = "kensai-guest-token";
-
-function readGuestToken(): string {
+async function syncFromServer(): Promise<void> {
+  await loadSettingsFromApi();
   try {
-    return localStorage.getItem(GUEST_TOKEN_KEY) ?? "";
-  } catch {
-    return "";
-  }
-}
-
-function storeGuestToken(token: string): void {
-  try {
-    localStorage.setItem(GUEST_TOKEN_KEY, token);
-  } catch {
-    // Without storage the guest only lasts as long as the session cookie.
-  }
-}
-
-/** Forget the stored guest (after account deletion), so the next visit starts fresh. */
-export function clearGuestToken(): void {
-  try {
-    localStorage.removeItem(GUEST_TOKEN_KEY);
-  } catch {
-    // Nothing stored.
-  }
-}
-
-async function rememberGuest(): Promise<void> {
-  const response = await fetch("/api/guest/token", { credentials: "include" });
-  if (!response.ok) return;
-  const body: unknown = await response.json();
-  if (typeof body === "object" && body !== null && "token" in body && typeof body.token === "string") {
-    storeGuestToken(body.token);
+    const profile = await ApiService.getProfile();
+    if (profile !== null) MetaState.get().applyServerProfile(profile);
+  } catch (error) {
+    console.warn("Could not load profile", error);
   }
 }
 
 /**
- * Makes sure every visitor has a session: signs in as a guest when needed
- * (restoring the same guest from a stored token), then syncs settings and the
- * server profile (souls, unlocks) into the game's MetaState.
+ * Makes sure every visitor has a session: signs in as a guest (Better Auth
+ * anonymous plugin) when needed, then syncs settings and the server profile
+ * (souls, unlocks) into the game's MetaState. On CrazyGames the session is a
+ * bearer token instead of a cookie (see ApiService.ensureGuestSession).
  */
 export function GuestSession({ children }: { children: React.ReactNode }) {
-  const { data: session, status, update } = useSession();
+  const { data: session, isPending } = authClient.useSession();
   const [ready, setReady] = useState(false);
   const [offline, setOffline] = useState(false);
   const signingIn = useRef(false);
+  const usesBearer = getPlatform().id === "crazygames";
+  const userId = session?.user.id ?? null;
 
   useEffect(() => {
-    if (status === "loading" || offline) return;
-    if (status === "unauthenticated") {
+    if (offline) return;
+    let cancelled = false;
+    const finish = (isOffline: boolean) => {
+      if (cancelled) return;
+      if (isOffline) setOffline(true);
+      setReady(true);
+    };
+
+    if (usesBearer) {
+      void ApiService.ensureGuestSession().then(async (signedIn) => {
+        if (signedIn) await syncFromServer();
+        finish(!signedIn);
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    if (isPending) return;
+    if (userId === null) {
       if (signingIn.current) return;
       signingIn.current = true;
-      void signIn("guest", { token: readGuestToken(), redirect: false })
-        .then(async (result) => {
-          if (result?.error) {
-            // No database or auth backend: let the game run offline (no saving).
-            setOffline(true);
-            setReady(true);
-            return;
-          }
-          await update();
+      // useSession picks up the new session; this effect then runs again with a user id.
+      void authClient.signIn
+        .anonymous()
+        .then((result) => {
+          // No database or auth backend: let the game run offline (no saving).
+          if (result.error) finish(true);
         })
-        .catch(() => {
-          setOffline(true);
-          setReady(true);
-        })
+        .catch(() => finish(true))
         .finally(() => {
           signingIn.current = false;
         });
       return;
     }
 
-    let cancelled = false;
-    void (async () => {
-      if (session?.user?.isGuest === true) await rememberGuest();
-      await loadSettingsFromApi();
-      try {
-        const profile = await ApiService.getProfile();
-        if (profile !== null) MetaState.get().applyServerProfile(profile);
-      } catch (error) {
-        console.warn("Could not load profile", error);
-      }
-      if (!cancelled) setReady(true);
-    })();
+    void syncFromServer().then(() => finish(false));
     return () => {
       cancelled = true;
     };
-  }, [status, session?.user?.id, session?.user?.isGuest, update, offline]);
+  }, [usesBearer, isPending, userId, offline]);
 
   if (!ready) {
     return (

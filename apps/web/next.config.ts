@@ -9,7 +9,7 @@ const workspaceRoot = fileURLToPath(new URL("../..", import.meta.url));
 
 const nextConfig: NextConfig = {
   // Workspace packages ship TypeScript source; Next compiles them with the app.
-  transpilePackages: ["@kensai/game", "@kensai/db", "@kensai/settings"],
+  transpilePackages: ["@kensai/game", "@kensai/db", "@kensai/settings", "@kensai/api-client"],
   outputFileTracingRoot: workspaceRoot,
   turbopack: { root: workspaceRoot },
   env: {

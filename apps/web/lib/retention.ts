@@ -1,6 +1,6 @@
 import { lt, sql } from "drizzle-orm";
 import type { Database } from "@kensai/db";
-import { authTokens, events, rateLimits } from "@kensai/db/schema";
+import { authRateLimits, events, rateLimits, sessions, verifications } from "@kensai/db/schema";
 
 /** How long we keep data that isn't tied to an account's lifetime (see /privacy). */
 export const RETENTION = {
@@ -14,7 +14,11 @@ const PRUNE_PROBABILITY = 0.01;
 
 export async function pruneExpiredData(db: Database): Promise<void> {
   await db.delete(events).where(lt(events.createdAt, sql`now() - make_interval(months => ${RETENTION.analyticsEventsMonths})`));
-  await db.delete(authTokens).where(lt(authTokens.expiresAt, sql`now() - make_interval(days => ${RETENTION.expiredTokensDays})`));
+  await db.delete(verifications).where(lt(verifications.expiresAt, sql`now() - make_interval(days => ${RETENTION.expiredTokensDays})`));
+  await db.delete(sessions).where(lt(sessions.expiresAt, sql`now() - make_interval(days => ${RETENTION.expiredTokensDays})`));
+  await db
+    .delete(authRateLimits)
+    .where(lt(authRateLimits.lastRequest, sql`(extract(epoch from now() - make_interval(days => ${RETENTION.idleRateLimitDays})) * 1000)::bigint`));
   await db.delete(rateLimits).where(lt(rateLimits.updatedAt, sql`now() - make_interval(days => ${RETENTION.idleRateLimitDays})`));
 }
 

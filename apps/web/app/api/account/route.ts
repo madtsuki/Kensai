@@ -25,14 +25,14 @@ export async function PATCH(request: Request) {
     if (!parsed.success) return jsonError(400, "displayName is required");
     const name = validateDisplayName(parsed.data.displayName);
     if (!name.ok) return jsonError(400, name.error);
-    await db.update(users).set({ displayName: name.name, name: name.name }).where(eq(users.id, sessionUser.id));
+    await db.update(users).set({ displayName: name.name, updatedAt: new Date() }).where(eq(users.id, sessionUser.id));
     return Response.json({ ok: true, displayName: name.name });
   });
 }
 
 /**
  * Delete the signed-in player (account or guest). Runs, profile, settings,
- * tokens and OAuth links cascade; analytics events are kept without the user id.
+ * sessions and sign-in accounts cascade; analytics events are kept without the user id.
  * The client signs out afterwards.
  */
 export async function DELETE(request: Request) {

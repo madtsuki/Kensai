@@ -1,13 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { signOut } from "next-auth/react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { clearGuestToken } from "@/components/GuestSession";
 import { ApiError, ApiService, type Profile } from "@kensai/game/services/ApiService";
+import { authClient, authErrorMessage } from "@/lib/authClient";
+import { VERIFY_EMAIL_CALLBACK } from "@/lib/authLinks";
 
 const DELETE_CONFIRMATION = "DELETE";
 
@@ -16,7 +16,7 @@ interface AccountCardProps {
   readonly onRenamed: (displayName: string) => void;
 }
 
-/** Email verification, display name, data export and account deletion. */
+/** Email verification, display name, other devices, data export and account deletion. */
 export function AccountCard({ profile, onRenamed }: AccountCardProps) {
   const [notice, setNotice] = useState<string | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
@@ -25,12 +25,15 @@ export function AccountCard({ profile, onRenamed }: AccountCardProps) {
 
   const resend = async () => {
     setNotice(null);
-    try {
-      const result = await ApiService.resendVerification();
-      setNotice(result?.alreadyVerified ? "Your email is already verified." : "Verification email sent. Check your inbox.");
-    } catch (error) {
-      setNotice(error instanceof ApiError && error.status === 429 ? "Too many emails. Try again in an hour." : "Could not send the email.");
-    }
+    if (profile.email === null) return;
+    const result = await authClient.sendVerificationEmail({ email: profile.email, callbackURL: VERIFY_EMAIL_CALLBACK });
+    setNotice(result.error ? authErrorMessage(result.error, "Could not send the email.") : "Verification email sent. Check your inbox.");
+  };
+
+  const signOutOtherDevices = async () => {
+    setNotice(null);
+    const result = await authClient.revokeOtherSessions();
+    setNotice(result.error ? authErrorMessage(result.error, "Could not sign out other devices.") : "Signed out on every other device.");
   };
 
   const rename = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -49,8 +52,9 @@ export function AccountCard({ profile, onRenamed }: AccountCardProps) {
     setDeleting(true);
     try {
       if (await ApiService.deleteAccount()) {
-        clearGuestToken();
-        await signOut({ callbackUrl: "/kensai" });
+        // The sessions are gone with the account; this clears the cookies.
+        await authClient.signOut();
+        window.location.href = "/kensai";
       }
     } catch {
       setNotice("Could not delete the account. Please try again.");
@@ -63,7 +67,7 @@ export function AccountCard({ profile, onRenamed }: AccountCardProps) {
       <CardHeader>
         <CardTitle>Account</CardTitle>
         <CardDescription>
-          {profile.isGuest ? "Guest data lives on our server under this browser's guest id." : profile.email ?? "Signed in"}
+          {profile.isGuest ? "Guest progress is tied to this browser's session. Create an account to keep it." : profile.email ?? "Signed in"}
           {profile.linkedProviders.length > 0 && ` · linked: ${profile.linkedProviders.join(", ")}`}
         </CardDescription>
       </CardHeader>
@@ -90,6 +94,15 @@ export function AccountCard({ profile, onRenamed }: AccountCardProps) {
             </div>
             {nameError && <p className="text-destructive">{nameError}</p>}
           </form>
+        )}
+
+        {!profile.isGuest && (
+          <div className="space-y-2">
+            <p className="font-medium">Devices</p>
+            <Button variant="outline" size="sm" onClick={() => void signOutOtherDevices()}>
+              Sign out other devices
+            </Button>
+          </div>
         )}
 
         <div className="space-y-2">

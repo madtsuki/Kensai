@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { RunLog } from "../shared/runLog";
+import { apiFetch, clearAuthToken, readAuthToken, storeAuthToken } from "@kensai/api-client/apiFetch";
 
 const leaderboardEntrySchema = z.object({
   rank: z.number(),
@@ -38,6 +39,8 @@ export const profileSchema = z.object({
   }),
 });
 const profileResponseSchema = z.object({ profile: profileSchema });
+const sessionSchema = z.object({ user: z.object({ id: z.string() }) });
+const anonymousSignInSchema = z.object({ token: z.string().optional() });
 
 export type LeaderboardEntry = z.infer<typeof leaderboardEntrySchema>;
 export type StartRunResponse = z.infer<typeof startRunResponseSchema>;
@@ -60,9 +63,8 @@ export class ApiError extends Error {
  * non-2xx response and when the body does not match the expected schema.
  */
 async function fetchApi<T>(url: string, schema: z.ZodType<T>, options: RequestInit = {}): Promise<T | null> {
-  const response = await fetch(url, {
+  const response = await apiFetch(url, {
     ...options,
-    credentials: "include",
     headers: {
       "Content-Type": "application/json",
       ...options.headers,
@@ -93,6 +95,36 @@ async function fetchApi<T>(url: string, schema: z.ZodType<T>, options: RequestIn
 
 /** Every network call from game code goes through here. */
 export class ApiService {
+  /**
+   * Make sure this client has a session it can send as a bearer token
+   * (portal builds, where cookies may be blocked): reuse the stored token if
+   * the server still accepts it, otherwise sign in as a new guest.
+   * Returns false when the API is unreachable (the game then plays offline).
+   */
+  static async ensureGuestSession(): Promise<boolean> {
+    try {
+      if (readAuthToken() !== null) {
+        const current = await apiFetch("/api/auth/get-session");
+        const body: unknown = current.ok ? await current.json() : null;
+        if (sessionSchema.safeParse(body).success) return true;
+        clearAuthToken();
+      }
+      const response = await apiFetch("/api/auth/sign-in/anonymous", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      });
+      if (!response.ok) return false;
+      const body: unknown = await response.json().catch(() => null);
+      const parsed = anonymousSignInSchema.safeParse(body);
+      // apiFetch stored the set-auth-token header; fall back to the token in the body.
+      if (readAuthToken() === null && parsed.success && parsed.data.token) storeAuthToken(parsed.data.token);
+      return readAuthToken() !== null;
+    } catch {
+      return false;
+    }
+  }
+
   static async startRun(heroId: string, mode: RunMode = "standard"): Promise<StartRunResponse | null> {
     return fetchApi("/api/runs", startRunResponseSchema, {
       method: "POST",
@@ -130,11 +162,6 @@ export class ApiService {
       body: JSON.stringify({ unlockId }),
     });
     return response?.profile ?? null;
-  }
-
-  /** Ask for a new verification email for the signed-in account. */
-  static async resendVerification(): Promise<{ alreadyVerified: boolean } | null> {
-    return fetchApi("/api/auth/resend-verification", z.object({ alreadyVerified: z.boolean() }), { method: "POST" });
   }
 
   /** Change the account's display name; throws ApiError (400) when the name breaks the rules. */

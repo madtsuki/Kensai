@@ -49,8 +49,13 @@ export async function sendEmail(message: EmailMessage): Promise<EmailDelivery> {
  * header, so a forged Host can't point reset links at another site.
  */
 export function appBaseUrl(request: Request): string {
-  const configured = process.env.AUTH_URL ?? process.env.NEXT_PUBLIC_SITE_URL;
+  return configuredBaseUrl() ?? new URL(request.url).origin;
+}
+
+/** The site's base URL from the environment, or undefined to fall back to the request. */
+export function configuredBaseUrl(): string | undefined {
+  const configured = process.env.AUTH_URL || process.env.NEXT_PUBLIC_SITE_URL;
   if (configured) return configured.replace(/\/+$/, "");
   if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
-  return new URL(request.url).origin;
+  return undefined;
 }

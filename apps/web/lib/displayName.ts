@@ -65,3 +65,24 @@ export function sanitizeDisplayName(raw: string): string | null {
 export function maskedDisplayName(userId: string): string {
   return `Player-${userId.slice(0, 4).toUpperCase()}`;
 }
+
+function randomHexSuffix(): string {
+  const bytes = new Uint8Array(2);
+  crypto.getRandomValues(bytes);
+  return [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("").toUpperCase();
+}
+
+/** Name given to new guests. */
+export function guestDisplayName(): string {
+  return `Guest-${randomHexSuffix()}`;
+}
+
+/** Name for an OAuth account whose provider name isn't usable (see sanitizeDisplayName). */
+export function generatedPlayerName(): string {
+  return `Player-${randomHexSuffix()}`;
+}
+
+/** Display name for a new account from an OAuth profile. */
+export function displayNameFromProvider(providerName: string | null | undefined): string {
+  return (providerName ? sanitizeDisplayName(providerName) : null) ?? generatedPlayerName();
+}

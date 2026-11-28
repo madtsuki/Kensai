@@ -9,6 +9,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@kensai/api-client": "workspace:*",
     "zod": "^4.3.6"
   },
   "devDependencies": {

@@ -9,8 +9,8 @@
     },
     "build": {
       "dependsOn": ["^build", "transit"],
-      "env": ["NEXT_PUBLIC_*", "KENSAI_PLATFORM", "SENTRY_ORG", "SENTRY_PROJECT", "VERCEL_ENV", "VERCEL_GIT_COMMIT_SHA", "VERCEL_URL"],
-      "passThroughEnv": ["SENTRY_AUTH_TOKEN", "AUTH_*", "DATABASE_URL", "RESEND_API_KEY", "EMAIL_FROM", "ADMIN_EMAILS", "SENTRY_DSN", "ENABLE_DEBUG_ERRORS"],
+      "env": ["NEXT_PUBLIC_*", "KENSAI_PLATFORM", "KENSAI_API_BASE_URL", "SENTRY_ORG", "SENTRY_PROJECT", "VERCEL_ENV", "VERCEL_GIT_COMMIT_SHA", "VERCEL_URL"],
+      "passThroughEnv": ["SENTRY_AUTH_TOKEN", "AUTH_*", "BETTER_AUTH_*", "CORS_ALLOWED_ORIGINS", "DATABASE_URL", "RESEND_API_KEY", "EMAIL_FROM", "ADMIN_EMAILS", "SENTRY_DSN", "ENABLE_DEBUG_ERRORS"],
       "inputs": ["$TURBO_DEFAULT$", ".env*", "!**/*.test.ts", "!e2e/**"],
       "outputs": [".next/**", "!.next/cache/**", "dist/**"]
     },

@@ -1,21 +1,31 @@
 import { eq, sql } from "drizzle-orm";
-import { auth } from "@/auth";
+import { headers } from "next/headers";
+import { getAuth, isGuestEmail } from "@/lib/auth";
 import type { Database } from "@kensai/db";
-import { oauthAccounts, playerProfiles, users, type PlayerProfile, type StatsTotals } from "@kensai/db/schema";
+import { accounts, playerProfiles, users, type PlayerProfile, type StatsTotals } from "@kensai/db/schema";
 
 export const EMPTY_TOTALS: StatsTotals = { runs: 0, kills: 0, victories: 0, bestScore: 0, deepestFloor: 0 };
 
 export interface SessionUser {
   readonly id: string;
   readonly isGuest: boolean;
+  /** Null for guests (their stored email is a placeholder). */
+  readonly email: string | null;
+  readonly emailVerified: boolean;
 }
 
-/** The signed-in user (account or guest), or null. */
+/** The signed-in user (account or guest) from the session cookie or bearer token, or null. */
 export async function currentUser(): Promise<SessionUser | null> {
-  const session = await auth();
-  const id = session?.user?.id;
-  if (!id) return null;
-  return { id, isGuest: session.user.isGuest === true };
+  const session = await getAuth().api.getSession({ headers: await headers() });
+  if (session === null) return null;
+  const { user } = session;
+  const isGuest = user.isAnonymous === true;
+  return {
+    id: user.id,
+    isGuest,
+    email: isGuest || isGuestEmail(user.email) ? null : user.email,
+    emailVerified: user.emailVerified,
+  };
 }
 
 /** Load the player's profile, creating an empty one on first use. */
@@ -44,22 +54,21 @@ export async function loadProfileView(db: Database, userId: string): Promise<Pro
       displayName: users.displayName,
       isGuest: users.isGuest,
       email: users.email,
-      emailVerifiedAt: users.emailVerifiedAt,
-      passwordHash: users.passwordHash,
+      emailVerified: users.emailVerified,
     })
     .from(users)
     .where(eq(users.id, userId))
     .limit(1);
   if (!user) return null;
   const profile = await ensureProfile(db, userId);
-  const linked = await db.select({ provider: oauthAccounts.provider }).from(oauthAccounts).where(eq(oauthAccounts.userId, userId));
+  const signInMethods = await db.select({ providerId: accounts.providerId }).from(accounts).where(eq(accounts.userId, userId));
   return {
     displayName: user.displayName,
     isGuest: user.isGuest,
-    email: user.email,
-    emailVerified: user.emailVerifiedAt !== null,
-    hasPassword: user.passwordHash !== null,
-    linkedProviders: linked.map((row) => row.provider),
+    email: user.isGuest || isGuestEmail(user.email) ? null : user.email,
+    emailVerified: user.emailVerified,
+    hasPassword: signInMethods.some((row) => row.providerId === "credential"),
+    linkedProviders: signInMethods.map((row) => row.providerId).filter((providerId) => providerId !== "credential"),
     souls: profile.souls,
     unlocks: profile.unlocks,
     totals: profile.statsTotals ?? EMPTY_TOTALS,

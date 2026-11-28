@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
-import { auth } from "@/auth";
 import { getDb, isDatabaseConfigured } from "@kensai/db";
+import { currentUser } from "@/lib/profiles";
 import { isAdminEmail, loadDashboard } from "@/lib/analyticsQueries";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -12,8 +12,10 @@ function percent(value: number | null): string {
 
 /** Internal dashboard: retention, run depth and length, ad completion. Admins only (ADMIN_EMAILS). */
 export default async function AnalyticsPage() {
-  const session = await auth();
-  if (!isAdminEmail(session?.user?.email) || !isDatabaseConfigured()) notFound();
+  if (!isDatabaseConfigured()) notFound();
+  // Admins must have verified the email, so an unverified sign-up can't claim an admin address.
+  const user = await currentUser();
+  if (user === null || !user.emailVerified || !isAdminEmail(user.email)) notFound();
 
   const dashboard = await loadDashboard(getDb());
   const tiles: ReadonlyArray<readonly [string, string, string]> = [

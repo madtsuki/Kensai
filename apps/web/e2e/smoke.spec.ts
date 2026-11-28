@@ -16,6 +16,21 @@ test("protected API returns JSON 401 instead of redirecting", async ({ request }
   expect(await response.json()).toEqual({ error: "Unauthorized" });
 });
 
+test("CORS preflight allows bearer calls from a portal origin only", async ({ request }) => {
+  const preflight = (origin: string) =>
+    request.fetch("/api/runs", {
+      method: "OPTIONS",
+      headers: { Origin: origin, "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "authorization" },
+    });
+  const allowed = await preflight("https://games.crazygames.com");
+  expect(allowed.status()).toBe(204);
+  expect(allowed.headers()["access-control-allow-origin"]).toBe("https://games.crazygames.com");
+  expect(allowed.headers()["access-control-allow-headers"]).toContain("Authorization");
+  expect(allowed.headers()["access-control-expose-headers"]).toBe("set-auth-token");
+  const other = await preflight("https://evil.example");
+  expect(other.headers()["access-control-allow-origin"]).toBeUndefined();
+});
+
 test("health reports database status as JSON", async ({ request }) => {
   const response = await request.get("/api/health");
   const body: unknown = await response.json();

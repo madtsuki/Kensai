@@ -1,11 +1,12 @@
 import { desc, eq } from "drizzle-orm";
 import { getDb } from "@kensai/db";
-import { events, oauthAccounts, playerProfiles, runs, users, userSettings } from "@kensai/db/schema";
+import { accounts, events, playerProfiles, runs, users, userSettings } from "@kensai/db/schema";
 import { handleRoute, jsonError } from "@/lib/api";
+import { isGuestEmail } from "@/lib/auth";
 import { currentUser } from "@/lib/profiles";
 import { RATE_LIMITS, rateLimited } from "@/lib/rateLimit";
 
-/** Download everything stored about the signed-in player as JSON. Password hashes are never included. */
+/** Download everything stored about the signed-in player as JSON. Password hashes and OAuth tokens are never included. */
 export async function GET() {
   return handleRoute(async () => {
     const sessionUser = await currentUser();
@@ -21,7 +22,7 @@ export async function GET() {
         email: users.email,
         displayName: users.displayName,
         isGuest: users.isGuest,
-        emailVerifiedAt: users.emailVerifiedAt,
+        emailVerified: users.emailVerified,
         createdAt: users.createdAt,
       })
       .from(users)
@@ -39,14 +40,15 @@ export async function GET() {
         .where(eq(events.userId, userId))
         .orderBy(desc(events.createdAt)),
       db
-        .select({ provider: oauthAccounts.provider, createdAt: oauthAccounts.createdAt })
-        .from(oauthAccounts)
-        .where(eq(oauthAccounts.userId, userId)),
+        .select({ provider: accounts.providerId, createdAt: accounts.createdAt })
+        .from(accounts)
+        .where(eq(accounts.userId, userId)),
     ]);
 
     const body = {
       exportedAt: new Date().toISOString(),
-      user,
+      // Guests only have a placeholder email.
+      user: { ...user, email: user.isGuest || isGuestEmail(user.email) ? null : user.email },
       linkedAccounts,
       profile: profile[0] ?? null,
       settings: settings[0]?.settings ?? null,
