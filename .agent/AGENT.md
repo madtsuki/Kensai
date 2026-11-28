@@ -185,6 +185,8 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `**/*.test.ts` | Vitest unit tests (one `vitest.config.ts` per package) |
 | `turbo.json`, `pnpm-workspace.yaml` | Turborepo tasks and workspace packages |
 | `.github/workflows/ci.yml` | CI: `turbo run lint typecheck test build`, standalone build, e2e (turbo cache in `.turbo/cache`). Manual only for now (`workflow_dispatch`) |
+| `.changeset/`, `.github/workflows/changeset.yml` | Changesets: every PR adds one (`pnpm changeset`; `--empty` for internal changes) naming the game (`@kensai/kensai`, gameplay) and/or the website (`@kensai/website`, the site); other packages are ignored. `changeset.yml` refuses a PR without one |
+| `.github/workflows/version.yml`, `.github/workflows/release.yml`, `scripts/release-tag.sh`, `scripts/release-notes.mjs`, `docs/RELEASING.md` | Release flow: the game and the website each have a version and `CHANGELOG.md` in their app folder. A "Release" PR bumps them; merging it tags `game-vX.Y.Z` / `website-vX.Y.Z`, and a game tag makes `release.yml` zip the itch and CrazyGames builds into a GitHub release |
 | `docs/ROADMAP.md` | v1 phases, stacked PR branches, glossary |
 
 **Important:** If you change the file structure (new folders, moved files, renamed modules), update this section to reflect the new structure.
@@ -400,6 +402,7 @@ pnpm test         # Vitest unit tests in every package
 pnpm test:e2e     # Playwright smoke tests (builds the web app first)
 pnpm build:game   # Standalone game for itch.io/portals → apps/kensai/dist/ (KENSAI_PLATFORM=itch|crazygames|web)
 pnpm db:migrate   # Also db:create (generate a migration), db:studio, db:reset
+pnpm changeset    # Add a changeset to every PR (`--empty` for docs-only or internal); see docs/RELEASING.md
 ```
 
 One package only: `pnpm turbo run test --filter=@kensai/game`. Add a dependency: `pnpm --filter @kensai/website add <name>`.
