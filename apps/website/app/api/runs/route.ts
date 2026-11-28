@@ -8,10 +8,12 @@ import { RATE_LIMITS, rateLimited } from "@/lib/rateLimit";
 import { dailySeed, utcDate } from "@/lib/boards";
 import { generateSeed } from "@kensai/game/core/rng";
 import { isHeroUnlocked } from "@kensai/game/shared/meta";
+import { floorSeedFor, rngSeedFor } from "@/lib/runSeeds";
 
 /**
  * Start a run. The server picks the seed (random for standard, the day's seed
- * for daily) so it can regenerate every floor when validating the run.
+ * for daily) and keeps it: the client gets a seed for its random streams and
+ * floor 1's seed. Later floors come from checkpoints, one boss at a time.
  */
 export async function POST(request: Request) {
   return handleRoute(async () => {
@@ -40,7 +42,10 @@ export async function POST(request: Request) {
       .returning({ id: runs.id, seed: runs.seed, mode: runs.mode, boardDate: runs.boardDate });
     if (!run) return jsonError(500, "Failed to create run");
 
-    return Response.json({ runId: run.id, seed: run.seed, mode: run.mode, boardDate: run.boardDate }, { status: 201 });
+    return Response.json(
+      { runId: run.id, seed: rngSeedFor(run.seed), floorSeed: floorSeedFor(run.seed, 1), mode: run.mode, boardDate: run.boardDate },
+      { status: 201 }
+    );
   });
 }
 

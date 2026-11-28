@@ -15,6 +15,7 @@ import {
 } from "drizzle-orm/pg-core";
 import type { GameSettings } from "@kensai/settings/settings";
 import type { RunLog } from "@kensai/game/shared/runLog";
+import type { RecordedCheckpoint } from "@kensai/game/shared/validation/checkpoints";
 
 export const users = pgTable(
   "users",
@@ -135,6 +136,8 @@ export const runs = pgTable(
     soulsEarned: integer("souls_earned").notNull().default(0),
     /** A rewarded ad doubled this run's souls (at most once). */
     soulsDoubled: boolean("souls_doubled").notNull().default(false),
+    /** Room enters and clears stamped with the server clock while the run is played (validation/checkpoints.ts). */
+    checkpoints: jsonb("checkpoints").$type<RecordedCheckpoint[]>().notNull().default([]),
   },
   (table) => [
     index("runs_user_id_idx").on(table.userId),

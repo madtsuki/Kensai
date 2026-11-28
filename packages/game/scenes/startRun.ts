@@ -9,6 +9,8 @@ export interface DungeonSceneData {
   runId: string | null;
   /** Seed from the server (or a local one when offline). */
   seed?: string;
+  /** Floor 1's seed from the server; offline runs generate floors from `seed`. */
+  floorSeed?: string;
   /** True when moving to the next floor of the same run (keeps RunState). */
   continueRun?: boolean;
   /** Hero to play; defaults to the selected hero in MetaState. */
@@ -29,7 +31,7 @@ export async function startRun(scene: Phaser.Scene, heroId?: string, mode: RunMo
   let data: DungeonSceneData = { runId: null, heroId: chosenHero, mode };
   try {
     const run = await getPlatform().startRun(chosenHero, mode);
-    if (run !== null) data = { runId: run.runId, seed: run.seed, heroId: chosenHero, mode };
+    if (run !== null) data = { runId: run.runId, seed: run.seed, floorSeed: run.floorSeed, heroId: chosenHero, mode };
   } catch (error) {
     console.warn("Could not start a server run; playing offline", error);
   }

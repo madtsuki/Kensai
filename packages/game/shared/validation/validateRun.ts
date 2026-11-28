@@ -22,7 +22,7 @@ function reject(reason: string): ValidationResult {
   return { ok: false, reason };
 }
 
-function areAdjacent(first: RoomPlan, second: RoomPlan): boolean {
+export function areAdjacent(first: RoomPlan, second: RoomPlan): boolean {
   return first.doors.some((side) => {
     const offset = DIRECTION_OFFSETS[side];
     return first.gridX + offset.x === second.gridX && first.gridY + offset.y === second.gridY;
@@ -43,10 +43,10 @@ export function maxKillsForRoom(room: RoomPlan): number {
 }
 
 /**
- * Check a run log against the floors regenerated from the seed, and recompute
+ * Check a run log against the floors regenerated from their seeds, and recompute
  * the score. Pure: used by the server; unit tested with synthetic logs.
  */
-export function validateRun(seed: string, log: RunLog, unlocks: readonly string[] = []): ValidationResult {
+export function validateRun(floorSeed: (floor: number) => string, log: RunLog, unlocks: readonly string[] = []): ValidationResult {
   if (log.floorReached > FLOOR_COUNT) return reject("floor out of range");
   const expectedCleared = log.victory ? log.floorReached : log.floorReached - 1;
   if (log.floorsCleared !== expectedCleared) return reject("floors cleared does not match floor reached");
@@ -57,7 +57,7 @@ export function validateRun(seed: string, log: RunLog, unlocks: readonly string[
   const planFor = (floor: number): FloorPlan => {
     const existing = plans.get(floor);
     if (existing !== undefined) return existing;
-    const plan = generateFloor(seed, floor);
+    const plan = generateFloor(floorSeed(floor), floor);
     plans.set(floor, plan);
     return plan;
   };

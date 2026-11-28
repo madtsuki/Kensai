@@ -71,6 +71,13 @@
       "when": 1795832356105,
       "tag": "0009_better_auth",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795845649216,
+      "tag": "0010_run_checkpoints",
+      "breakpoints": true
     }
   ]
 }

@@ -1,29 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { maxKillsForRoom, MIN_MS_PER_WAVE, validateRun } from "./validateRun";
 import { generateFloor } from "../dungeon/generateFloor";
-import { DIRECTION_OFFSETS, type FloorPlan, type RoomPlan } from "../dungeon/types";
+import type { FloorPlan, RoomPlan } from "../dungeon/types";
+import { walkOrder } from "./fixtures";
 import type { RoomLog, RunLog } from "../runLog";
 import { computeScore } from "../scoring";
 
 const SEED = "VALIDSEED";
-
-/** Rooms in breadth-first order from the start, so every room is adjacent to an earlier one. */
-function walkOrder(plan: FloorPlan): RoomPlan[] {
-  const start = plan.rooms.find((room) => room.id === plan.startRoomId);
-  const order: RoomPlan[] = [];
-  const queue = start === undefined ? [] : [start];
-  while (queue.length > 0) {
-    const room = queue.shift();
-    if (room === undefined || order.includes(room)) continue;
-    order.push(room);
-    for (const side of room.doors) {
-      const offset = DIRECTION_OFFSETS[side];
-      const next = plan.rooms.find((candidate) => candidate.gridX === room.gridX + offset.x && candidate.gridY === room.gridY + offset.y);
-      if (next !== undefined) queue.push(next);
-    }
-  }
-  return order;
-}
+const SEEDS = (): string => SEED;
 
 /** An honest log: clear every room on floor 1 at a believable pace, then die on floor 2. */
 function honestLog(): RunLog {
@@ -61,7 +45,7 @@ function honestLog(): RunLog {
 describe("validateRun", () => {
   it("accepts an honest run and computes the score server side", () => {
     const log = honestLog();
-    const result = validateRun(SEED, log);
+    const result = validateRun(SEEDS, log);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     const kills = log.rooms.reduce((sum, room) => sum + room.kills, 0);
@@ -73,19 +57,19 @@ describe("validateRun", () => {
   });
 
   it("ignores the client score", () => {
-    const honest = validateRun(SEED, honestLog());
-    const inflated = validateRun(SEED, { ...honestLog(), clientScore: 9_999_999 });
+    const honest = validateRun(SEEDS, honestLog());
+    const inflated = validateRun(SEEDS, { ...honestLog(), clientScore: 9_999_999 });
     expect(inflated).toEqual(honest);
   });
 
   it("rejects rooms that do not exist for the seed", () => {
     const log = honestLog();
-    const result = validateRun(SEED, { ...log, rooms: [...log.rooms, { floor: 1, roomId: "r99_99", enteredAtMs: 999_999, clearedAtMs: null, kills: 0, eliteKills: 0 }] });
+    const result = validateRun(SEEDS, { ...log, rooms: [...log.rooms, { floor: 1, roomId: "r99_99", enteredAtMs: 999_999, clearedAtMs: null, kills: 0, eliteKills: 0 }] });
     expect(result).toMatchObject({ ok: false });
   });
 
   it("rejects the same log under a different seed", () => {
-    expect(validateRun("OTHERSEED", honestLog()).ok).toBe(false);
+    expect(validateRun(() => "OTHERSEED", honestLog()).ok).toBe(false);
   });
 
   it("rejects too many kills in a room", () => {
@@ -97,25 +81,25 @@ describe("validateRun", () => {
     if (room === undefined || planned === undefined) throw new Error("no fighting room");
     const rooms = [...log.rooms];
     rooms[index] = { ...room, kills: maxKillsForRoom(planned) + 1 };
-    expect(validateRun(SEED, { ...log, rooms }).ok).toBe(false);
+    expect(validateRun(SEEDS, { ...log, rooms }).ok).toBe(false);
   });
 
   it("rejects impossibly fast clears", () => {
     const log = honestLog();
     const rooms = log.rooms.map((room) => ({ ...room, clearedAtMs: room.clearedAtMs === null ? null : room.enteredAtMs + 1 }));
-    expect(validateRun(SEED, { ...log, rooms }).ok).toBe(false);
+    expect(validateRun(SEEDS, { ...log, rooms }).ok).toBe(false);
   });
 
   it("rejects inconsistent floor and boss counts", () => {
-    expect(validateRun(SEED, { ...honestLog(), floorsCleared: 2 }).ok).toBe(false);
-    expect(validateRun(SEED, { ...honestLog(), bossesKilled: 3 }).ok).toBe(false);
-    expect(validateRun(SEED, { ...honestLog(), victory: true }).ok).toBe(false);
+    expect(validateRun(SEEDS, { ...honestLog(), floorsCleared: 2 }).ok).toBe(false);
+    expect(validateRun(SEEDS, { ...honestLog(), bossesKilled: 3 }).ok).toBe(false);
+    expect(validateRun(SEEDS, { ...honestLog(), victory: true }).ok).toBe(false);
   });
 
   it("rejects unknown or locked augments", () => {
-    expect(validateRun(SEED, { ...honestLog(), augments: [{ augmentId: "god_mode", floor: 1, roomId: "r0_0" }] }).ok).toBe(false);
-    expect(validateRun(SEED, { ...honestLog(), augments: [{ augmentId: "chain_lightning", floor: 1, roomId: "r0_0" }] }).ok).toBe(false);
-    expect(validateRun(SEED, { ...honestLog(), augments: [{ augmentId: "chain_lightning", floor: 1, roomId: "r0_0" }] }, ["pool:arcane"]).ok).toBe(true);
+    expect(validateRun(SEEDS, { ...honestLog(), augments: [{ augmentId: "god_mode", floor: 1, roomId: "r0_0" }] }).ok).toBe(false);
+    expect(validateRun(SEEDS, { ...honestLog(), augments: [{ augmentId: "chain_lightning", floor: 1, roomId: "r0_0" }] }).ok).toBe(false);
+    expect(validateRun(SEEDS, { ...honestLog(), augments: [{ augmentId: "chain_lightning", floor: 1, roomId: "r0_0" }] }, ["pool:arcane"]).ok).toBe(true);
   });
 });
 

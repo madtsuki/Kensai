@@ -8,13 +8,34 @@ import { completeRunSchema } from "@/lib/runSchemas";
 import { RATE_LIMITS, rateLimited } from "@/lib/rateLimit";
 import { soulsForRun } from "@kensai/game/shared/meta";
 import { MIN_SESSION_DURATION_MS } from "@kensai/game/shared/scoring";
-import { validateRun } from "@kensai/game/shared/validation/validateRun";
+import type { RunLog } from "@kensai/game/shared/runLog";
+import { validateRun, type ValidationResult } from "@kensai/game/shared/validation/validateRun";
+import { checkLogAgainstCheckpoints, CheckpointTracker, type RecordedCheckpoint } from "@kensai/game/shared/validation/checkpoints";
+import { floorPlanner, floorSeedFor } from "@/lib/runSeeds";
 
 const idSchema = z.uuid();
 
+interface StoredRun {
+  readonly seed: string;
+  readonly checkpoints: readonly RecordedCheckpoint[];
+}
+
+/** Real-time, checkpoint and seed checks, in that order. */
+function validateSubmission(run: StoredRun, log: RunLog, serverElapsedMs: number, unlocks: readonly string[]): ValidationResult {
+  if (serverElapsedMs < MIN_SESSION_DURATION_MS) return { ok: false, reason: "run too short" };
+  if (log.durationMs > serverElapsedMs + 5000) return { ok: false, reason: "run log longer than the real run" };
+  const planFor = floorPlanner(run.seed);
+  const replayed = CheckpointTracker.replay(run.checkpoints, planFor);
+  if (!replayed.ok) return { ok: false, reason: replayed.reason };
+  const mismatch = checkLogAgainstCheckpoints(log, replayed.tracker, planFor);
+  if (mismatch !== null) return { ok: false, reason: mismatch };
+  return validateRun((floor) => floorSeedFor(run.seed, floor), log, unlocks);
+}
+
 /**
- * Finish a run. The server regenerates the floors from the run's seed, checks
- * the log, and computes the score itself. Valid runs go active -> submitted
+ * Finish a run. The server regenerates the floors from the run's floor seeds,
+ * checks the log against them and against the checkpoints it stamped while the
+ * run was played, and computes the score itself. Valid runs go active -> submitted
  * (atomically) and earn souls; invalid ones are kept as rejected.
  */
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
@@ -36,7 +57,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     if (limited !== null) return limited;
 
     const [run] = await db
-      .select({ seed: runs.seed, startedAt: runs.startedAt, status: runs.status })
+      .select({ seed: runs.seed, startedAt: runs.startedAt, status: runs.status, checkpoints: runs.checkpoints })
       .from(runs)
       .where(and(eq(runs.id, id), eq(runs.userId, user.id)))
       .limit(1);
@@ -44,12 +65,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
 
     const profile = await ensureProfile(db, user.id);
     const serverElapsedMs = Date.now() - run.startedAt.getTime();
-    const validation =
-      serverElapsedMs < MIN_SESSION_DURATION_MS
-        ? { ok: false as const, reason: "run too short" }
-        : log.durationMs > serverElapsedMs + 5000
-          ? { ok: false as const, reason: "run log longer than the real run" }
-          : validateRun(run.seed, log, profile.unlocks);
+    const validation = validateSubmission(run, log, serverElapsedMs, profile.unlocks);
 
     if (!validation.ok) {
       await db

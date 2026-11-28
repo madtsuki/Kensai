@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { RunState } from "./RunState";
 import { DEFAULT_HERO_PROFILE } from "../content/heroes";
 import { generateFloor } from "../shared/dungeon/generateFloor";
+import type { CheckpointRequest } from "../shared/validation/checkpoints";
 
 function startRun(runId: string | null = null, seed = "TESTSEED"): RunState {
   return RunState.start({ hero: DEFAULT_HERO_PROFILE, runId, seed });
@@ -132,5 +133,54 @@ describe("RunState", () => {
     expect(log.bossesKilled).toBe(1);
     expect(log.augments).toEqual([{ augmentId: "vitality", floor: 1, roomId: run.getFloorPlan().startRoomId }]);
     expect(log.victory).toBe(false);
+  });
+});
+
+describe("RunState floor seeds and checkpoints", () => {
+  beforeEach(() => {
+    RunState.clearForTests();
+  });
+
+  it("generates floors from the server's floor seeds on ranked runs", async () => {
+    const sent: CheckpointRequest[] = [];
+    const run = RunState.start({
+      hero: DEFAULT_HERO_PROFILE,
+      runId: "run-1",
+      seed: "RNGSEED",
+      floorSeed: "FLOOR1",
+      sendCheckpoint: async (checkpoint) => {
+        sent.push(checkpoint);
+        return checkpoint.kind === "clear" ? { nextFloorSeed: "FLOOR2" } : {};
+      },
+    });
+    expect(run.getFloorPlan()).toEqual(generateFloor("FLOOR1", 1));
+
+    const room = run.getFloorPlan().rooms.find((candidate) => candidate.id !== run.getFloorPlan().startRoomId);
+    if (room === undefined) throw new Error("floor too small");
+    run.enterRoom(room.id);
+    run.clearRoom(room.id);
+    await run.flushCheckpoints();
+    expect(sent.map((checkpoint) => [checkpoint.seq, checkpoint.kind, checkpoint.roomId])).toEqual([
+      [0, "enter", room.id],
+      [1, "clear", room.id],
+    ]);
+
+    run.advanceFloor();
+    expect(run.getFloorPlan()).toEqual(generateFloor("FLOOR2", 2));
+    expect(run.isRanked()).toBe(true);
+  });
+
+  it("becomes unranked when a floor seed never arrived", () => {
+    const run = RunState.start({ hero: DEFAULT_HERO_PROFILE, runId: "run-1", seed: "RNGSEED", floorSeed: "FLOOR1", sendCheckpoint: async () => ({}) });
+    run.advanceFloor();
+    expect(run.isRanked()).toBe(false);
+  });
+
+  it("keeps generating offline floors from the run seed", () => {
+    const run = startRun(null, "OFFLINE");
+    expect(run.getFloorPlan()).toEqual(generateFloor("OFFLINE", 1));
+    run.advanceFloor();
+    expect(run.getFloorPlan()).toEqual(generateFloor("OFFLINE", 2));
+    expect(run.isRanked()).toBe(false);
   });
 });

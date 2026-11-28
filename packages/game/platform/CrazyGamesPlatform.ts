@@ -1,5 +1,6 @@
 import { ApiService, type LeaderboardBoard, type RunMode } from "../services/ApiService";
 import type { RunLog } from "../shared/runLog";
+import type { CheckpointRequest } from "../shared/validation/checkpoints";
 import { AD_PLACEMENTS, InterstitialPacer, type AdPlacement, type AdResult, type AnalyticsEvent, type PlatformAdapter } from "./PlatformAdapter";
 
 const SDK_URL = "https://sdk.crazygames.com/crazygames-sdk-v3.js";
@@ -114,6 +115,10 @@ export class CrazyGamesPlatform implements PlatformAdapter {
 
   startRun(heroId: string, mode: RunMode) {
     return ApiService.startRun(heroId, mode).catch(() => null);
+  }
+
+  sendCheckpoint(runId: string, checkpoint: CheckpointRequest) {
+    return ApiService.sendCheckpoint(runId, checkpoint).catch(() => null);
   }
 
   submitRun(runId: string, log: RunLog) {
