@@ -6,7 +6,7 @@
  */
 
 const AUTH_TOKEN_KEY = "kensai-auth-token";
-/** Response header carrying a new bearer token (Better Auth bearer plugin). Same as apps/web/lib/cors.ts. */
+/** Response header carrying a new bearer token (Better Auth bearer plugin). Same as apps/website/lib/cors.ts. */
 const AUTH_TOKEN_HEADER = "set-auth-token";
 
 /** Where the API lives: empty on our site, an absolute origin for standalone builds (NEXT_PUBLIC_API_BASE_URL). */

@@ -9,7 +9,7 @@ pnpm build        # Uses webpack (Turbopack build has known issues with /game)
 pnpm start        # Production server
 ```
 
-Add `apps/web/.env.local` with `DATABASE_URL` for the health API. See [API_AND_DATABASE.md](API_AND_DATABASE.md).
+Add `apps/website/.env.local` with `DATABASE_URL` for the health API. See [API_AND_DATABASE.md](API_AND_DATABASE.md).
 
 ## Overview
 

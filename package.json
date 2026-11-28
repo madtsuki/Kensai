@@ -3,20 +3,20 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "turbo run dev --filter=@kensai/web --env-mode=loose",
-    "build": "turbo run build --filter=@kensai/web",
-    "start": "pnpm --filter @kensai/web start",
+    "dev": "turbo run dev --filter=@kensai/website --env-mode=loose",
+    "build": "turbo run build --filter=@kensai/website",
+    "start": "pnpm --filter @kensai/website start",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
-    "test:e2e": "turbo run test:e2e --filter=@kensai/web",
-    "copy-character": "pnpm --filter @kensai/web copy-character",
+    "test:e2e": "turbo run test:e2e --filter=@kensai/website",
+    "copy-character": "pnpm --filter @kensai/website copy-character",
     "db:reset": "docker compose down -v && docker compose up -d && sleep 5 && pnpm run db:migrate",
     "db:create": "pnpm --filter @kensai/db generate",
     "db:migrate": "pnpm --filter @kensai/db migrate",
     "db:studio": "pnpm --filter @kensai/db studio",
-    "build:game": "turbo run build --filter=@kensai/game-standalone",
-    "preview:game": "pnpm --filter @kensai/game-standalone preview"
+    "build:game": "turbo run build --filter=@kensai/kensai",
+    "preview:game": "pnpm --filter @kensai/kensai preview"
   },
   "devDependencies": {
     "turbo": "^2.11.13"

@@ -12,7 +12,7 @@ paths:
 - Entry point: `packages/game/main.ts` (`startGame()`)
 - Core, Phaser-free building blocks: `packages/game/core/`
   - `rng.ts` seeded RNG with named streams, `stats.ts` stat pipeline, `hooks.ts` typed gameplay hooks, `time.ts` cooldowns
-- Shared with `apps/web/app/api/` (Phaser-free only): `packages/game/shared/` (scoring, `dungeon/` floor generator, templates, encounters)
+- Shared with `apps/website/app/api/` (Phaser-free only): `packages/game/shared/` (scoring, `dungeon/` floor generator, templates, encounters)
 - Dungeon runtime: `packages/game/dungeon/` (FloorBuilder, tiles)
 - Content as data: `packages/game/content/` (types, heroes, enemies, bosses, talent trees, augments, balance)
 - Builds: `packages/game/builds/` (draft, AugmentRuntime, effects interface)

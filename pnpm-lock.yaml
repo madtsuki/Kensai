@@ -12,7 +12,7 @@ importers:
         specifier: ^2.11.13
         version: 2.11.13
 
-  apps/game-standalone:
+  apps/kensai:
     dependencies:
       '@kensai/game':
         specifier: workspace:*
@@ -34,7 +34,7 @@ importers:
         specifier: ^6
         version: 6.4.6(@types/node@20.19.35)(jiti@2.6.1)(lightningcss@1.31.1)(terser@5.51.4)
 
-  apps/web:
+  apps/website:
     dependencies:
       '@kensai/db':
         specifier: workspace:*

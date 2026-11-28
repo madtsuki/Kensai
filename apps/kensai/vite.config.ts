@@ -7,7 +7,7 @@ import { ASSET_BUDGET_BYTES, collectRuntimeAssets } from "@kensai/game/loaders/a
 const root = fileURLToPath(new URL(".", import.meta.url));
 const outDir = join(root, "dist");
 /** Runtime assets live in the web app; the standalone build copies only the ones it needs. */
-const publicAssets = join(root, "..", "web", "public", "assets");
+const publicAssets = join(root, "..", "website", "public", "assets");
 const platform = process.env.KENSAI_PLATFORM ?? "itch";
 /** Our site's origin for API calls from a portal-hosted build (CrazyGames), e.g. https://kensai.example. Itch builds stay offline. */
 const apiBaseUrl = process.env.KENSAI_API_BASE_URL ?? "";
@@ -37,7 +37,7 @@ function copyRuntimeAssets(): Plugin {
 
 /**
  * Standalone build of the game (no Next.js): `pnpm build:game` writes a static
- * site to apps/game-standalone/dist/ for itch.io or portals. Choose the platform with
+ * site to apps/kensai/dist/ for itch.io or portals. Choose the platform with
  * KENSAI_PLATFORM=itch|crazygames|web.
  */
 export default defineConfig({

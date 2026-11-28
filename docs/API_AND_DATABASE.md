@@ -2,7 +2,7 @@
 
 ## Local database
 
-`docker compose up -d` starts Postgres on `localhost:5432`. Put the connection string in `apps/web/.env.local` (Next reads env files from the app folder):
+`docker compose up -d` starts Postgres on `localhost:5432`. Put the connection string in `apps/website/.env.local` (Next reads env files from the app folder):
 
 ```
 DATABASE_URL="postgresql://kensai:kensai@localhost:5432/kensai"
@@ -17,13 +17,13 @@ Schema lives in `packages/db/schema.ts`. After changing it, run `pnpm db:create`
 
 | Environment | Trigger | Database | `VERCEL_ENV` |
 |-------------|---------|----------|--------------|
-| Local | `pnpm dev` | Docker Postgres from `apps/web/.env.local` | unset (`local`) |
+| Local | `pnpm dev` | Docker Postgres from `apps/website/.env.local` | unset (`local`) |
 | Preview | Every pull request | Neon branch per preview (Vercel–Neon integration) | `preview` |
 | Production | Merge to `main` | Neon `main` branch | `production` |
 
 ### Migrations on deploy
 
-Vercel runs `pnpm vercel-build` (see `apps/web/vercel.json`), which runs `packages/db/migrate.mjs` before `next build`:
+Vercel runs `pnpm vercel-build` (see `apps/website/vercel.json`), which runs `packages/db/migrate.mjs` before `next build`:
 
 - With `DATABASE_URL` set, pending migrations are applied to that environment's database. A failed migration fails the deploy, so broken schema never goes live.
 - Without `DATABASE_URL`, preview and local builds skip migrating; production fails the build.
@@ -33,9 +33,9 @@ Each preview gets its own Neon branch, so a PR's migrations never touch producti
 ### One-time setup (needs the project owner's accounts)
 
 1. **Neon:** create a project (region close to the Vercel region). The default `main` branch is production.
-2. **Vercel:** import the GitHub repo and set **Root Directory** to `apps/web` (keep "Include files outside the root directory" on: the app imports `packages/*`). Framework and build command come from `apps/web/vercel.json`.
+2. **Vercel:** import the GitHub repo and set **Root Directory** to `apps/website` (keep "Include files outside the root directory" on: the app imports `packages/*`). Framework and build command come from `apps/website/vercel.json`.
 3. **Integration:** install the Neon integration on the Vercel project and enable "Create a branch for each preview deployment". It sets `DATABASE_URL` per environment.
-4. **Env vars** in Vercel (Production and Preview): `AUTH_SECRET`, `AUTH_URL` (the site URL), `ADMIN_EMAILS`, `NEXT_PUBLIC_PLATFORM=web`, `CORS_ALLOWED_ORIGINS` (portal origins, for CrazyGames). Optional: `NEXT_PUBLIC_DEMO_ADS`. See `apps/web/.env.example`.
+4. **Env vars** in Vercel (Production and Preview): `AUTH_SECRET`, `AUTH_URL` (the site URL), `ADMIN_EMAILS`, `NEXT_PUBLIC_PLATFORM=web`, `CORS_ALLOWED_ORIGINS` (portal origins, for CrazyGames). Optional: `NEXT_PUBLIC_DEMO_ADS`. See `apps/website/.env.example`.
 5. **Domain:** add the custom domain in Vercel and set `AUTH_URL` to it for production.
 6. Check `https://<deploy>/api/health` after the first deploy.
 
@@ -51,7 +51,7 @@ Each preview gets its own Neon branch, so a PR's migrations never touch producti
 
 ## API route pattern
 
-Route handlers live in `apps/web/app/api/<route>/route.ts` and use the helpers in `apps/web/lib/api.ts`:
+Route handlers live in `apps/website/app/api/<route>/route.ts` and use the helpers in `apps/website/lib/api.ts`:
 
 ```typescript
 import { handleRoute, jsonError, readJson } from "@/lib/api";
@@ -71,25 +71,25 @@ export const POST = (request: Request) =>
   });
 ```
 
-Validate every request body with zod. Rate-limit write endpoints with `apps/web/lib/rateLimit.ts`.
+Validate every request body with zod. Rate-limit write endpoints with `apps/website/lib/rateLimit.ts`.
 
 ## Authentication
 
-[Better Auth](https://www.better-auth.com), configured in `apps/web/lib/auth.ts` and served at `/api/auth/*` (`apps/web/app/api/auth/[...all]/route.ts`). Sessions are rows in `sessions` (1 year, refreshed daily, no cookie cache), so signing out, resetting a password or deleting an account takes effect immediately.
+[Better Auth](https://www.better-auth.com), configured in `apps/website/lib/auth.ts` and served at `/api/auth/*` (`apps/website/app/api/auth/[...all]/route.ts`). Sessions are rows in `sessions` (1 year, refreshed daily, no cookie cache), so signing out, resetting a password or deleting an account takes effect immediately.
 
-- **Email and password** (`/sign-up`, `/sign-in`): scrypt hashes in `accounts` (`provider_id = credential`). Sign-up requires the age and terms header (`ACCEPT_TERMS_HEADER` in `apps/web/lib/authLinks.ts`) and a valid display name.
-- **Guests:** every visitor gets an anonymous user (`apps/web/components/GuestSession.tsx`). Signing up, or a first Google/Discord sign-in, moves the guest's runs, souls, unlocks, settings and events to the account (`apps/web/lib/guestTransfer.ts`, called from the anonymous plugin's `onLinkAccount`) and deletes the guest. Signing in to an account that already has progress keeps that progress.
+- **Email and password** (`/sign-up`, `/sign-in`): scrypt hashes in `accounts` (`provider_id = credential`). Sign-up requires the age and terms header (`ACCEPT_TERMS_HEADER` in `apps/website/lib/authLinks.ts`) and a valid display name.
+- **Guests:** every visitor gets an anonymous user (`apps/website/components/GuestSession.tsx`). Signing up, or a first Google/Discord sign-in, moves the guest's runs, souls, unlocks, settings and events to the account (`apps/website/lib/guestTransfer.ts`, called from the anonymous plugin's `onLinkAccount`) and deletes the guest. Signing in to an account that already has progress keeps that progress.
 - **Google, Discord:** enabled when `AUTH_GOOGLE_ID`/`AUTH_GOOGLE_SECRET` or `AUTH_DISCORD_ID`/`AUTH_DISCORD_SECRET` are set. A sign-in links to an existing account only when the provider says the email is verified. Provider names that break the name rules become `Player-XXXX`.
 - **Bearer tokens (CrazyGames):** portal builds sign in as a guest with `ApiService.ensureGuestSession()`, keep the token from the `set-auth-token` header and send `Authorization: Bearer`. `CORS_ALLOWED_ORIGINS` lists the origins allowed to call the API (`*.` matches subdomains).
 
-Routes call `currentUser()` from `apps/web/lib/profiles.ts` (cookie or bearer token). `apps/web/middleware.ts` only checks that a credential is present on protected APIs and answers CORS preflights. Better Auth's `/update-user`, `/delete-user` and `/change-email` are disabled: renames and deletion go through `/api/account`.
+Routes call `currentUser()` from `apps/website/lib/profiles.ts` (cookie or bearer token). `apps/website/middleware.ts` only checks that a credential is present on protected APIs and answers CORS preflights. Better Auth's `/update-user`, `/delete-user` and `/change-email` are disabled: renames and deletion go through `/api/account`.
 
 ### Account basics
 
-- **Email:** `apps/web/lib/email.ts` sends through Resend when `RESEND_API_KEY` is set (`EMAIL_FROM` as sender; verify the sender domain in Resend). Without a key, local and preview servers print the email, including its link, to the server console. Production refuses to send.
+- **Email:** `apps/website/lib/email.ts` sends through Resend when `RESEND_API_KEY` is set (`EMAIL_FROM` as sender; verify the sender domain in Resend). Without a key, local and preview servers print the email, including its link, to the server console. Production refuses to send.
 - **Verification:** sign-up sends a link (24 h) to `/api/auth/verify-email`, which redirects to `/verify-email`. Until verified, leaderboards show `Player-XXXX` instead of the chosen name. Resend from the profile page. Guests' placeholder emails are never mailed.
 - **Password reset:** `/forgot-password` emails a link (1 h) that lands on `/reset-password?token=`. The endpoint answers the same for unknown emails. Resetting signs out every session and also verifies the email.
 - **Devices:** the profile page can sign out every other session.
 - **Delete and export:** the profile page deletes the user (runs, profile, settings, sessions and sign-in accounts cascade; analytics events keep no user id) and downloads all stored data as JSON (no password hashes or OAuth tokens).
-- **Display names:** 3-20 characters, letters, numbers, spaces, `_` and `-`, no reserved prefixes (`Guest`, `Player-`, `Admin`...), basic profanity filter (`apps/web/lib/displayName.ts`).
-- **Rate limits:** Better Auth limits each `/api/auth/*` path per IP (`auth_rate_limits`, rules in `apps/web/lib/auth.ts`); sign-in and password reset are also limited per email (`rate_limits`).
+- **Display names:** 3-20 characters, letters, numbers, spaces, `_` and `-`, no reserved prefixes (`Guest`, `Player-`, `Admin`...), basic profanity filter (`apps/website/lib/displayName.ts`).
+- **Rate limits:** Better Auth limits each `/api/auth/*` path per IP (`auth_rate_limits`, rules in `apps/website/lib/auth.ts`); sign-in and password reset are also limited per email (`rate_limits`).
