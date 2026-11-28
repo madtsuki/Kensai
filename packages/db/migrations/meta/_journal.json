@@ -92,6 +92,13 @@
       "when": 1795846550339,
       "tag": "0012_shadowbans",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1795902174005,
+      "tag": "0013_medals",
+      "breakpoints": true
     }
   ]
 }

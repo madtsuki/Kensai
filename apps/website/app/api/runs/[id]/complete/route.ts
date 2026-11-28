@@ -1,7 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@kensai/db";
-import { playerProfiles, runs } from "@kensai/db/schema";
+import { pendingRewards, playerProfiles, runs } from "@kensai/db/schema";
 import { handleRoute, jsonError, readJson } from "@/lib/api";
 import { addRunToTotals, currentUser, EMPTY_TOTALS, ensureProfile } from "@/lib/profiles";
 import { completeRunSchema } from "@/lib/runSchemas";
@@ -15,6 +15,7 @@ import { recordFlaggedRun, visibleToViewer } from "@/lib/shadowban";
 import { checkLogAgainstCheckpoints, CheckpointTracker, type RecordedCheckpoint } from "@kensai/game/shared/validation/checkpoints";
 import { floorPlanner, floorSeedFor } from "@/lib/runSeeds";
 import { checkMedals } from "@kensai/game/shared/validation/medals";
+import { addMedalTotals, newExclusives, persistedMedals, REWARD_HOLD_MS } from "@/lib/rewards";
 
 const idSchema = z.uuid();
 const countSchema = z.object({ value: z.coerce.number() });
@@ -26,7 +27,7 @@ interface StoredRun {
 
 type Submission =
   | { readonly ok: false; readonly reason: string }
-  | { readonly ok: true; readonly score: number; readonly suspicion: SuspicionReport };
+  | { readonly ok: true; readonly score: number; readonly suspicion: SuspicionReport; readonly fightingRoomsCleared: number };
 
 /** Real-time, checkpoint and seed checks, in that order; then behavior signals for a valid run. */
 function validateSubmission(run: StoredRun, log: RunLog, serverElapsedMs: number, unlocks: readonly string[]): Submission {
@@ -42,7 +43,12 @@ function validateSubmission(run: StoredRun, log: RunLog, serverElapsedMs: number
   // Medals that don't add up flag the run instead of rejecting it, so the reply tells a forger nothing.
   const tracker = replayed.tracker;
   const medalIssue = checkMedals(log, (floor, roomId) => tracker.medalsFor(floor, roomId), planFor);
-  return { ok: true, score: validation.score, suspicion: assessRun(log, tracker.timings(), validation.score, planFor, medalIssue) };
+  return {
+    ok: true,
+    score: validation.score,
+    suspicion: assessRun(log, tracker.timings(), validation.score, planFor, medalIssue),
+    fightingRoomsCleared: tracker.timings().length,
+  };
 }
 
 /**
@@ -108,15 +114,34 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
         .returning({ id: runs.id });
       if (!claimed) return false;
       const current = await ensureProfile(transaction, user.id);
+      // Only unflagged runs add medals; exclusives they earn wait out a hold before they are granted.
+      const medalTotals = flagged ? current.medalTotals : addMedalTotals(current.medalTotals, persistedMedals(log));
+      if (!flagged) {
+        const earned = newExclusives(medalTotals, current.unlocks);
+        if (earned.length > 0) {
+          const grantAt = new Date(Date.now() + REWARD_HOLD_MS);
+          await transaction
+            .insert(pendingRewards)
+            .values(earned.map((unlockId) => ({ userId: user.id, unlockId, runId: id, grantAt })))
+            // A reward voided by an earlier flagged run can be earned again by a clean one.
+            .onConflictDoUpdate({
+              target: [pendingRewards.userId, pendingRewards.unlockId],
+              set: { runId: id, grantAt, resolvedAt: null, voided: false },
+              setWhere: sql`${pendingRewards.voided}`,
+            });
+        }
+      }
       await transaction
         .update(playerProfiles)
         .set({
           souls: current.souls + soulsEarned,
+          medalTotals,
           statsTotals: addRunToTotals(current.statsTotals ?? EMPTY_TOTALS, {
             score,
             kills: log.rooms.reduce((sum, room) => sum + room.kills, 0),
             floorReached: log.floorReached,
             victory: log.victory,
+            fightingRoomsCleared: flagged ? 0 : validation.fightingRoomsCleared,
           }),
           updatedAt: new Date(),
         })

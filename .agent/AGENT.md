@@ -145,7 +145,8 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `apps/website/lib/legal.ts`, `apps/website/lib/retention.ts` | Minimum age; data retention (analytics events pruned after 13 months) |
 | `docs/LAUNCH.md` | Manual launch checklist (itch.io, CrazyGames, domain, balance pass) |
 | `apps/website/app/admin/analytics` | Dashboard (D1 retention, median floor/run length, ad completion, deaths by floor, cheat-signal flags and distributions) for ADMIN_EMAILS |
-| `apps/website/app/admin/flags`, `apps/website/lib/shadowban.ts`, `apps/website/lib/admin.ts` | Shadowbans: suspicious runs are flagged on submit, players with 3 flagged runs are shadowbanned; both are hidden from everyone else's leaderboards but still shown to the player. Admin review page (flag/unflag, ban/unban) via server actions; `currentAdmin()` guards admin pages |
+| `apps/website/app/admin/flags`, `apps/website/lib/shadowban.ts`, `apps/website/lib/admin.ts` | Shadowbans: suspicious runs are flagged on submit, players with 3 flagged runs are shadowbanned; both are hidden from everyone else's leaderboards but still shown to the player. Admin review page (flag/unflag, ban/unban, medal outliers) via server actions; `currentAdmin()` guards admin pages |
+| `apps/website/lib/rewards.ts`, `apps/website/lib/medalSignals.ts` | Medal persistence: unflagged runs add their cleared rooms' medals to `player_profiles.medal_totals`; exclusive unlocks they earn go to `pending_rewards` and are granted (or voided if the run or player got flagged) on the first profile load after a 24h hold. Lifetime medal rates per fighting room list players for review on `admin/flags` |
 | `packages/game/shared/meta.ts` | Souls formula and unlock catalog (heroes, wider drafts, augment pools, skins), shared with the API |
 | `apps/website/lib/auth.ts` | Better Auth server config (`getAuth()`, built lazily): email + password, guests (anonymous plugin), Google/Discord, bearer tokens, email links, rate limits; served by `apps/website/app/api/auth/[...all]` |
 | `apps/website/lib/authClient.ts`, `apps/website/lib/authLinks.ts`, `apps/website/lib/oauthProviders.ts` | Browser auth client; email-link callback paths, error messages and the sign-up terms header; configured OAuth providers |
@@ -343,7 +344,7 @@ The project uses:
 | Room entered or cleared (ranked runs) | `POST /api/runs/:id/checkpoint` `{ seq, kind, floor, roomId, medals? }` (medal counts only on clears), queued in order by `RunState` (`packages/game/state/CheckpointQueue.ts`); the server stamps its own time and checks it (`packages/game/shared/validation/checkpoints.ts`). A boss clear returns `nextFloorSeed`. A checkpoint that can't be delivered makes the run unranked (never submitted) |
 | Run ends (death, quit, victory) | `POST /api/runs/:id/complete` with `RunState.toRunLog()`; the server regenerates floors, checks the log against the stored checkpoints, validates (`packages/game/shared/validation/validateRun.ts`) and computes the score → rank, score, souls |
 | Page load (/kensai) | `GET /api/profile` → souls and unlocks into `MetaState` |
-| Unlock bought (hero select or profile page) | `POST /api/profile/unlock` |
+| Unlock bought (hero select or profile page) | `POST /api/profile/unlock` (exclusives with a medal `requirement` are refused: they are earned, never bought) |
 | Account (auth pages, profile page) | Better Auth through `authClient`: `signUp.email`, `signIn.email`, `signIn.social`, `signIn.anonymous`, `requestPasswordReset`, `resetPassword`, `sendVerificationEmail`, `revokeOtherSessions`, `signOut`. Ours: `PATCH /api/account` (rename), `DELETE /api/account` (`{ confirm: "DELETE" }`), `GET /api/account/export` |
 | Stats page, menu leaderboard | `GET /api/runs` (history), `GET /api/leaderboard?board=daily|weekly|alltime&mode=standard|daily&date=&limit=` (best per player; flagged runs and shadowbanned players only show to themselves) |
 
@@ -357,7 +358,8 @@ The project uses:
 | `verifications` | Email verification and password reset values |
 | `auth_rate_limits` | Better Auth's per-IP limits on `/api/auth/*` |
 | `runs` | One row per run: seed (server only), mode, hero, status (active → submitted/rejected), result, score, souls, server-timestamped `checkpoints`, `suspicion` report, `flagged` (hidden from others' boards) |
-| `player_profiles` | Souls, unlocks, stat totals per user |
+| `player_profiles` | Souls, unlocks, stat totals (incl. fighting rooms cleared), lifetime medal totals per user |
+| `pending_rewards` | Exclusive unlocks earned with medals, on hold until `grant_at`; one per user and unlock |
 | `user_settings` | Game settings JSON |
 | `rate_limits` | Token buckets (`apps/website/lib/rateLimit.ts`) for run start/checkpoint/complete, per-email sign-in and password reset, unlocks, account changes and export |
 

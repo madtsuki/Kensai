@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { RunLog } from "../shared/runLog";
+import { medalCountsSchema } from "../shared/medals";
 import type { CheckpointRequest } from "../shared/validation/checkpoints";
 import type { CheckpointReply } from "../state/CheckpointQueue";
 import { apiFetch, clearAuthToken, readAuthToken, storeAuthToken } from "@kensai/api-client/apiFetch";
@@ -48,6 +49,8 @@ export const profileSchema = z.object({
     bestScore: z.number(),
     deepestFloor: z.number(),
   }),
+  medalTotals: medalCountsSchema.default({}),
+  pendingRewards: z.array(z.object({ unlockId: z.string(), grantAt: z.string() })).default([]),
 });
 const profileResponseSchema = z.object({ profile: profileSchema });
 const sessionSchema = z.object({ user: z.object({ id: z.string() }) });

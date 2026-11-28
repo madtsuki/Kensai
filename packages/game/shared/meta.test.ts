@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   draftChoiceCount,
+  earnedExclusives,
+  isPurchasable,
+  requirementLabel,
   getUnlock,
   isAugmentAvailable,
   isHeroUnlocked,
@@ -25,11 +28,21 @@ describe("unlock catalog", () => {
   it("has unique ids, positive costs and valid references", () => {
     expect(new Set(UNLOCKS.map((unlock) => unlock.id)).size).toBe(UNLOCKS.length);
     for (const unlock of UNLOCKS) {
-      expect(unlock.cost).toBeGreaterThan(0);
+      if (isPurchasable(unlock)) expect(unlock.cost).toBeGreaterThan(0);
+      else expect(unlock.requirement?.count).toBeGreaterThan(0);
       if (unlock.heroId !== undefined) expect(HERO_PROFILES[unlock.heroId]).toBeDefined();
       if (unlock.characterId !== undefined) expect(HERO_PROFILES[unlock.characterId]).toBeDefined();
       for (const augmentId of unlock.augments ?? []) expect(getAugment(augmentId)).toBeDefined();
     }
+  });
+
+  it("never sells exclusives and grants them by medal count", () => {
+    const exclusives = UNLOCKS.filter((unlock) => !isPurchasable(unlock));
+    expect(exclusives.length).toBeGreaterThan(0);
+    expect(earnedExclusives({}).length).toBe(0);
+    expect(earnedExclusives({ flawless_boss: 1 }).map((unlock) => unlock.id)).toEqual(["skin:NinjaMasked"]);
+    const masked = getUnlock("skin:NinjaMasked");
+    expect(masked !== undefined && requirementLabel(masked)).toBe("Flawless Boss ×1");
   });
 
   it("gates locked augments behind their pool", () => {

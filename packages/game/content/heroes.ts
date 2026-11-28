@@ -60,6 +60,22 @@ const HERO_PROFILE_ENTRIES = {
     projectileTextureKey: "projectile-kunai",
     projectileAssetPath: "Items/Projectile/Kunai.png",
   },
+  NinjaMasked: {
+    id: "NinjaMasked",
+    displayName: "Masked Ninja",
+    assetPath: "Actor/Characters/NinjaMasked",
+    stats: { speed: 210, maxHealth: 3, projectileDamage: 1 },
+    projectileTextureKey: "projectile-shuriken",
+    projectileAssetPath: "Items/Projectile/Shuriken.png",
+  },
+  LionYellow: {
+    id: "LionYellow",
+    displayName: "Lion Hunter",
+    assetPath: "Actor/Characters/LionYellow",
+    stats: { speed: 200, maxHealth: 3, projectileDamage: 1 },
+    projectileTextureKey: "projectile-arrow",
+    projectileAssetPath: "Items/Projectile/Arrow.png",
+  },
   CaveLion2: {
     id: "CaveLion2",
     displayName: "Cave Lion",
