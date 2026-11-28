@@ -1,0 +1,38 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "ui": "stream",
+  "globalDependencies": ["packages/config/tsconfig.base.json", "packages/config/eslint.mjs"],
+  "globalEnv": ["NODE_ENV", "CI"],
+  "tasks": {
+    "transit": {
+      "dependsOn": ["^transit"]
+    },
+    "build": {
+      "dependsOn": ["^build", "transit"],
+      "env": ["NEXT_PUBLIC_*", "KENSAI_PLATFORM", "KENSAI_API_BASE_URL", "SENTRY_ORG", "SENTRY_PROJECT", "VERCEL_ENV", "VERCEL_GIT_COMMIT_SHA", "VERCEL_URL"],
+      "passThroughEnv": ["SENTRY_AUTH_TOKEN", "AUTH_*", "BETTER_AUTH_*", "CORS_ALLOWED_ORIGINS", "DATABASE_URL", "RESEND_API_KEY", "EMAIL_FROM", "ADMIN_EMAILS", "SENTRY_DSN", "ENABLE_DEBUG_ERRORS"],
+      "inputs": ["$TURBO_DEFAULT$", ".env*", "!**/*.test.ts", "!e2e/**"],
+      "outputs": [".next/**", "!.next/cache/**", "dist/**"]
+    },
+    "lint": {
+      "outputs": []
+    },
+    "typecheck": {
+      "dependsOn": ["transit"],
+      "outputs": []
+    },
+    "test": {
+      "dependsOn": ["transit"],
+      "outputs": []
+    },
+    "test:e2e": {
+      "dependsOn": ["build"],
+      "cache": false,
+      "passThroughEnv": ["AUTH_SECRET", "PORT", "E2E_SCREENSHOT_DIR", "NEXT_PUBLIC_E2E"]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true
+    }
+  }
+}

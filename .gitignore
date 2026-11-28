@@ -148,10 +148,13 @@ vite.config.ts.timestamp-*
 CLAUDE.local.md
 
 # Playwright
-/test-results/
-/playwright-report/
-/blob-report/
-/playwright/.cache/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
 
 # Standalone game build
-/dist-game/
+apps/game-standalone/dist/
+
+# Turborepo
+.turbo

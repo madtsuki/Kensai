@@ -1,0 +1,216 @@
+import { z } from "zod";
+import { apiFetch } from "@kensai/api-client/apiFetch";
+
+export const AIM_MODES = ["aim", "straight"] as const;
+export type AimMode = (typeof AIM_MODES)[number];
+
+export const KEYBINDING_ACTIONS = [
+  "moveUp",
+  "moveDown",
+  "moveLeft",
+  "moveRight",
+  "attack",
+  "secondary",
+  "dodge",
+  "interact",
+  "talents",
+  "pause",
+] as const;
+export type KeybindingAction = (typeof KEYBINDING_ACTIONS)[number];
+
+const keyCodeSchema = z.number().int().min(0).max(255);
+const volumeSchema = z.number().min(0).max(1);
+
+export const keybindingsSchema = z.object({
+  moveUp: keyCodeSchema,
+  moveDown: keyCodeSchema,
+  moveLeft: keyCodeSchema,
+  moveRight: keyCodeSchema,
+  attack: keyCodeSchema,
+  secondary: keyCodeSchema,
+  dodge: keyCodeSchema,
+  interact: keyCodeSchema,
+  talents: keyCodeSchema,
+  pause: keyCodeSchema,
+});
+
+export type Keybindings = z.infer<typeof keybindingsSchema>;
+
+/** Single source of truth for settings validation (client storage + API). */
+export const gameSettingsSchema = z.object({
+  aimMode: z.enum(AIM_MODES),
+  keybindings: keybindingsSchema,
+  musicVolume: volumeSchema,
+  sfxVolume: volumeSchema,
+  screenShake: z.boolean(),
+  /** Colorblind-friendly telegraphs: pulsing white instead of orange (the "!" shape is always shown). */
+  highContrastTelegraphs: z.boolean().default(false),
+});
+
+export type GameSettings = z.infer<typeof gameSettingsSchema>;
+
+const STORAGE_KEY = "kensai-settings";
+
+const DEFAULT_KEYBINDINGS: Keybindings = {
+  moveUp: 87, // W
+  moveDown: 83, // S
+  moveLeft: 65, // A
+  moveRight: 68, // D
+  attack: 32, // Space (melee); left click also attacks in aim mode
+  secondary: 69, // E (ranged throw); right click also throws in aim mode
+  dodge: 16, // Shift
+  interact: 70, // F
+  talents: 84, // T
+  pause: 27, // Escape
+};
+
+export const DEFAULT_SETTINGS: GameSettings = {
+  aimMode: "aim",
+  keybindings: { ...DEFAULT_KEYBINDINGS },
+  musicVolume: 0.7,
+  sfxVolume: 0.7,
+  screenShake: true,
+  highContrastTelegraphs: false,
+};
+
+/** Key names renamed between versions: old name -> new name. */
+const LEGACY_KEYBINDING_NAMES: Readonly<Record<string, KeybindingAction>> = {
+  shoot: "attack",
+};
+
+/**
+ * Lenient parse used for locally stored settings: every field that is valid is kept,
+ * every invalid or missing field falls back to its default.
+ */
+export function parseSettingsLenient(value: unknown): GameSettings {
+  const strict = gameSettingsSchema.safeParse(value);
+  if (strict.success) return strict.data;
+  if (typeof value !== "object" || value === null) return cloneDefaults();
+
+  const record: Record<string, unknown> = { ...value };
+  const aimMode = z.enum(AIM_MODES).safeParse(record["aimMode"]);
+  const musicVolume = volumeSchema.safeParse(record["musicVolume"]);
+  const sfxVolume = volumeSchema.safeParse(record["sfxVolume"]);
+
+  const keybindings: Keybindings = { ...DEFAULT_KEYBINDINGS };
+  const rawBindings = record["keybindings"];
+  if (typeof rawBindings === "object" && rawBindings !== null) {
+    const bindingRecord: Record<string, unknown> = { ...rawBindings };
+    for (const [legacyName, action] of Object.entries(LEGACY_KEYBINDING_NAMES)) {
+      if (bindingRecord[action] === undefined) bindingRecord[action] = bindingRecord[legacyName];
+    }
+    for (const action of KEYBINDING_ACTIONS) {
+      const parsed = keyCodeSchema.safeParse(bindingRecord[action]);
+      if (parsed.success) keybindings[action] = parsed.data;
+    }
+  }
+
+  return {
+    aimMode: aimMode.success ? aimMode.data : DEFAULT_SETTINGS.aimMode,
+    keybindings,
+    musicVolume: musicVolume.success ? musicVolume.data : DEFAULT_SETTINGS.musicVolume,
+    sfxVolume: sfxVolume.success ? sfxVolume.data : DEFAULT_SETTINGS.sfxVolume,
+    screenShake: typeof record["screenShake"] === "boolean" ? record["screenShake"] : DEFAULT_SETTINGS.screenShake,
+    highContrastTelegraphs:
+      typeof record["highContrastTelegraphs"] === "boolean" ? record["highContrastTelegraphs"] : DEFAULT_SETTINGS.highContrastTelegraphs,
+  };
+}
+
+function cloneDefaults(): GameSettings {
+  return { ...DEFAULT_SETTINGS, keybindings: { ...DEFAULT_KEYBINDINGS } };
+}
+
+const KEY_CODE_LABELS: Record<number, string> = {
+  8: "Backspace",
+  9: "Tab",
+  13: "Enter",
+  16: "Shift",
+  17: "Ctrl",
+  18: "Alt",
+  27: "Escape",
+  32: "Space",
+  37: "Arrow Left",
+  38: "Arrow Up",
+  39: "Arrow Right",
+  40: "Arrow Down",
+};
+
+export function keyCodeToLabel(code: number): string {
+  const label = KEY_CODE_LABELS[code];
+  if (label !== undefined) return label;
+  const isLetter = code >= 65 && code <= 90;
+  const isDigit = code >= 48 && code <= 57;
+  if (isLetter || isDigit) return String.fromCharCode(code);
+  return `Key ${code}`;
+}
+
+export function getSettings(): GameSettings {
+  if (typeof window === "undefined") {
+    return cloneDefaults();
+  }
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return cloneDefaults();
+    const parsed: unknown = JSON.parse(raw);
+    return parseSettingsLenient(parsed);
+  } catch {
+    return cloneDefaults();
+  }
+}
+
+export function saveSettings(settings: GameSettings): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+  } catch {
+    // Storage can be full or disabled (private mode); the API copy still syncs.
+  }
+  void syncSettingsToApi(settings);
+}
+
+async function syncSettingsToApi(settings: GameSettings): Promise<void> {
+  try {
+    const response = await apiFetch("/api/settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(settings),
+    });
+    if (response.status === 401) return;
+    if (!response.ok) {
+      console.warn(`Settings sync failed: ${response.status}`);
+    }
+  } catch (error) {
+    console.warn("Settings sync failed", error);
+  }
+}
+
+const settingsResponseSchema = z.object({ settings: gameSettingsSchema });
+
+export async function loadSettingsFromApi(): Promise<void> {
+  if (typeof window === "undefined") return;
+  try {
+    const response = await apiFetch("/api/settings");
+    if (response.status === 401) return;
+    if (!response.ok) {
+      console.warn(`Settings load failed: ${response.status}`);
+      return;
+    }
+    const data: unknown = await response.json();
+    const parsed = settingsResponseSchema.safeParse(data);
+    if (parsed.success) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed.data.settings));
+    }
+  } catch (error) {
+    console.warn("Settings load failed", error);
+  }
+}
+
+export async function getSettingsAsync(): Promise<GameSettings> {
+  await loadSettingsFromApi();
+  return getSettings();
+}
+
+export function getAllKeyCodes(settings: GameSettings): number[] {
+  const codes = Object.values(settings.keybindings);
+  return [...new Set(codes)];
+}

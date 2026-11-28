@@ -1,0 +1,22 @@
+{
+  "name": "@kensai/game-standalone",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build --configLoader runner",
+    "preview": "vite preview --configLoader runner",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@kensai/game": "workspace:*"
+  },
+  "devDependencies": {
+    "@kensai/config": "workspace:*",
+    "@types/node": "^20",
+    "eslint": "^9.39.3",
+    "typescript": "^5",
+    "vite": "^6"
+  }
+}

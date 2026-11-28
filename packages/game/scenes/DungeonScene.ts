@@ -1,0 +1,1511 @@
+import * as Phaser from "phaser";
+import type {} from "../phaserExtensions";
+import { EventBus } from "../EventBus";
+import { RunState } from "../state/RunState";
+import type { DungeonSceneData } from "./startRun";
+import type { GameOverData } from "./GameOverScene";
+import { COMBAT_TUNING, PLAYER_INVINCIBILITY_MS, PROJECTILE_SPEED } from "../config/gameplay";
+import {
+  ELITE_SCALE,
+  getBossHp,
+  getEnemyDamage,
+  getEnemyHp,
+  type EncounterRank,
+} from "../config/scaling";
+import { DUNGEON_CAMERA } from "../config/ui";
+import { DEFAULT_HERO_PROFILE, heroAnimationPrefix, resolveV1Hero } from "../content/heroes";
+import { getBoss, isBossId, THEME_BOSSES } from "../content/bosses";
+import { createBossAnimations, preloadBoss } from "../loaders/BossLoader";
+import { Boss } from "../entities/Boss";
+import { ELITE_AFFIXES, type EliteAffix } from "../entities/Enemy";
+import { BALANCE } from "../content/balance";
+import { ALL_ENEMY_PROFILES } from "../content/enemies";
+import { FLOOR_COUNT } from "../shared/dungeon/generateFloor";
+import type { EnemyProjectileConfig, HeroProfile } from "../content/types";
+import { Enemy } from "../entities/Enemy";
+import { Monster } from "../entities/Monster";
+import { Player, type PlayerAction, type PlayerInput } from "../entities/Player";
+import { Projectile, ProjectilePool } from "../entities/Projectile";
+import type { CombatScene } from "../combat/CombatScene";
+import { rollDamage } from "../combat/Damage";
+import { isInArc, knockbackVelocity } from "../combat/Hitbox";
+import { Feedback } from "../combat/Feedback";
+import type { ComboStep } from "../combat/MeleeCombo";
+import { DamageNumbers } from "../ui/DamageNumbers";
+import { buildFloor, type BuiltFloor } from "../dungeon/FloorBuilder";
+import { THEME_TILES } from "../dungeon/tiles";
+import { floorRng, themeForFloor } from "../shared/dungeon/generateFloor";
+import { getRoomTemplate } from "../shared/dungeon/templates";
+import type { RoomPlan } from "../shared/dungeon/types";
+import { DUNGEON_TEXTURES, PORTAL_ANIMATION } from "../loaders/DungeonLoader";
+import { getSettings, type GameSettings } from "@kensai/settings/settings";
+import { MetaState } from "../state/MetaState";
+import { PickupPool, XP_BASE_MAGNET, type Pickup, type PickupKind } from "../entities/Pickup";
+import { AugmentRuntime } from "../builds/AugmentRuntime";
+import type { AugmentEffects } from "../builds/effects";
+import { rollDraft, ROOM_CLEAR_DRAFT_CHANCE, SOURCE_MIN_RARITY, type DraftSource } from "../builds/draft";
+import { AUGMENTS, augmentIconKey, augmentPrice, rerollPrice, RARITY_COLORS, type AugmentDefinition } from "../content/augments";
+import { draftChoiceCount, isAugmentAvailable } from "../shared/meta";
+import type { StatusKind } from "../combat/StatusEffects";
+import { getAudioManager } from "../services/AudioManager";
+import { getPlatform } from "../platform";
+import { Analytics } from "../services/Analytics";
+import { GamepadReader } from "../input/gamepad";
+import { EMPTY_ACTION_FRAME, mergeActionFrames, type ActionFrame } from "../input/actions";
+import { pickAutoAim, touchInput } from "../input/touch";
+import type { TutorialStep } from "../content/tutorial";
+import type { MusicKey } from "../config/audio";
+
+type HitSource = "melee" | "ranged" | "effect";
+
+interface InputKeys {
+  readonly up: Phaser.Input.Keyboard.Key;
+  readonly down: Phaser.Input.Keyboard.Key;
+  readonly left: Phaser.Input.Keyboard.Key;
+  readonly right: Phaser.Input.Keyboard.Key;
+  readonly attack: Phaser.Input.Keyboard.Key;
+  readonly secondary: Phaser.Input.Keyboard.Key;
+  readonly dodge: Phaser.Input.Keyboard.Key;
+  readonly interact: Phaser.Input.Keyboard.Key;
+  readonly talents: Phaser.Input.Keyboard.Key;
+  readonly pause: Phaser.Input.Keyboard.Key;
+}
+
+/** The fight currently happening in a room (doors locked until all waves are dead). */
+interface Encounter {
+  readonly room: RoomPlan;
+  waveIndex: number;
+  spawningNextWave: boolean;
+}
+
+const SHOP_HEAL_PRICE = 20;
+const HEART_DROP_CHANCE = 0.05;
+const STATUS_KINDS_BY_PRIORITY: readonly StatusKind[] = ["burn", "poison", "bleed", "slow"];
+const STATUS_TINTS: Readonly<Record<StatusKind, number>> = {
+  burn: 0xff7a3d,
+  poison: 0x7dff6b,
+  bleed: 0xff3d5a,
+  slow: 0x8ad4ff,
+};
+
+type Positioned = Phaser.GameObjects.GameObject & { readonly x: number; readonly y: number };
+
+const FLOOR_MUSIC: Readonly<Record<"dungeon" | "cavern" | "temple", MusicKey>> = {
+  dungeon: "dungeon",
+  cavern: "cavern",
+  temple: "temple",
+};
+
+/** Augments the player can be offered with their current unlocks. */
+function availableAugments(unlocks: readonly string[]): AugmentDefinition[] {
+  return AUGMENTS.filter((augment) => isAugmentAvailable(augment.id, unlocks));
+}
+const SHOP_HEALS_PER_ROOM = 2;
+const WAVE_GAP_MS = 700;
+
+/** Physics overlap callbacks hand us bodies, tiles or game objects; unwrap to the game object. */
+function toGameObject(
+  value:
+    | Phaser.Types.Physics.Arcade.GameObjectWithBody
+    | Phaser.Physics.Arcade.Body
+    | Phaser.Physics.Arcade.StaticBody
+    | Phaser.Tilemaps.Tile
+): unknown {
+  if (value instanceof Phaser.Physics.Arcade.Body || value instanceof Phaser.Physics.Arcade.StaticBody) {
+    return value.gameObject;
+  }
+  return value;
+}
+
+export class DungeonScene extends Phaser.Scene implements CombatScene {
+  /** Exposed for Monster AI (CombatScene). */
+  player!: Player;
+  private floor!: BuiltFloor;
+  private heroProfile: HeroProfile = DEFAULT_HERO_PROFILE;
+  private playerProjectiles!: ProjectilePool;
+  private enemyProjectiles!: ProjectilePool;
+  private enemies!: Phaser.Physics.Arcade.Group;
+  private keys!: InputKeys;
+  private settings!: GameSettings;
+  private feedback!: Feedback;
+  private damageNumbers!: DamageNumbers;
+  private encounter: Encounter | null = null;
+  private interactables: Array<{ readonly sprite: Positioned; readonly onInteract: () => void }> = [];
+  private pickups!: PickupPool;
+  private augmentRuntime: AugmentRuntime | null = null;
+  /** A modal (draft, talents) is open: the world is frozen. */
+  private modalOpen = false;
+  private pendingDrafts: Array<{ readonly ids: readonly string[]; readonly title: string; readonly source: DraftSource }> = [];
+  private currentDraft: { readonly ids: readonly string[]; readonly title: string; readonly source: DraftSource; rerolled: boolean } | null = null;
+  private pointerAttackQueued = false;
+  private pointerSecondaryQueued = false;
+  private gameOverTriggered = false;
+  private floorOverlayVisible = false;
+  private paused = false;
+  private runId: string | null = null;
+  private seed: string | undefined = undefined;
+  private heroId: string | undefined = undefined;
+  private readonly gamepad = new GamepadReader();
+  /** This frame's merged keyboard/mouse, gamepad and touch actions. */
+  private actions: ActionFrame = EMPTY_ACTION_FRAME;
+  private tutorialActive = false;
+  private tutorialStart = { x: 0, y: 0 };
+  private mode: "standard" | "daily" = "standard";
+  private continueRun = false;
+
+  constructor() {
+    super({ key: "DungeonScene" });
+  }
+
+  init(data: Partial<DungeonSceneData>) {
+    this.runId = data.runId ?? null;
+    this.seed = data.seed;
+    this.continueRun = data.continueRun ?? false;
+    this.heroId = data.heroId;
+    this.mode = data.mode ?? this.mode;
+  }
+
+  /** Phaser never calls a `shutdown()` method; cleanup is bound to the SHUTDOWN event in create(). */
+  private cleanup(): void {
+    this.scene.stop("UIScene");
+    EventBus.removeListener("floor-continue", this.onFloorContinue);
+    EventBus.removeListener("augments-changed", this.onAugmentsChanged);
+    EventBus.removeListener("draft-picked", this.onDraftPicked);
+    EventBus.removeListener("talents-closed", this.onModalClosed);
+    EventBus.removeListener("draft-reroll-requested", this.onDraftReroll);
+    EventBus.removeListener("tutorial-finished", this.onTutorialFinished);
+    EventBus.removeListener("revive-chosen", this.onReviveChosen);
+    getPlatform().gameplayStop();
+    this.augmentRuntime?.dispose();
+    this.augmentRuntime = null;
+    EventBus.removeListener("pause-resume", this.onPauseResume);
+    EventBus.removeListener("pause-quit", this.onPauseQuit);
+    this.feedback.destroy();
+    this.damageNumbers.destroy();
+  }
+
+  /** Load only this floor's boss; later floors stream in when reached. */
+  preload() {
+    const floor = this.continueRun ? RunState.get().getFloor() : 1;
+    const boss = getBoss(THEME_BOSSES[themeForFloor(floor)]);
+    if (boss !== undefined) preloadBoss(this, boss);
+  }
+
+  create() {
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanup());
+    createBossAnimations(this);
+
+    // Reset scene state (persists across restarts when Phaser reuses the scene instance)
+    this.gameOverTriggered = false;
+    this.floorOverlayVisible = false;
+    this.paused = false;
+    this.encounter = null;
+    this.interactables = [];
+    this.pickups = new PickupPool(this);
+    this.modalOpen = false;
+    this.pendingDrafts = [];
+    this.pointerAttackQueued = false;
+    this.pointerSecondaryQueued = false;
+
+    this.settings = getSettings();
+    this.setupInput();
+
+    this.heroProfile = this.continueRun ? RunState.get().hero : resolveV1Hero(this.heroId);
+    if (!this.continueRun) {
+      RunState.start({ hero: this.heroProfile, runId: this.runId, ...(this.seed !== undefined && { seed: this.seed }) });
+    }
+    const runState = RunState.get();
+    const plan = runState.getFloorPlan();
+
+    this.floor = buildFloor(this, plan, floorRng(runState.seed, plan.floor, "decor"));
+    const { bounds } = this.floor;
+    this.physics.world.setBounds(bounds.x, bounds.y, bounds.width, bounds.height);
+
+    const startRoom = plan.rooms.find((room) => room.id === plan.startRoomId);
+    if (startRoom === undefined) throw new Error("Floor plan has no start room");
+    const spawn = this.floor.roomCenter(startRoom);
+    this.player = new Player(this, spawn.x, spawn.y, heroAnimationPrefix(MetaState.get().getSkin(this.heroProfile.id)));
+
+    const camera = this.cameras.main;
+    camera.setBackgroundColor(THEME_TILES[plan.theme].background);
+    camera.setViewport(0, DUNGEON_CAMERA.topInset, this.scale.width, this.scale.height - DUNGEON_CAMERA.topInset);
+    camera.setZoom(DUNGEON_CAMERA.zoom);
+    camera.startFollow(this.player, true, 0.12, 0.12);
+    this.frameRoom(startRoom);
+
+    this.feedback = new Feedback(this);
+    this.damageNumbers = new DamageNumbers(this);
+    this.playerProjectiles = new ProjectilePool(this, "player", COMBAT_TUNING.playerProjectilePoolSize);
+    this.enemyProjectiles = new ProjectilePool(this, "enemy", COMBAT_TUNING.enemyProjectilePoolSize);
+    this.enemies = this.physics.add.group({ runChildUpdate: false });
+
+    const solids = [this.floor.wallLayer, this.floor.doorLayer];
+    for (const layer of solids) {
+      this.physics.add.collider(this.player, layer);
+      this.physics.add.collider(this.enemies, layer);
+      this.physics.add.collider(this.playerProjectiles.group, layer, (projectileBody) => this.despawnProjectile(projectileBody));
+      this.physics.add.collider(this.enemyProjectiles.group, layer, (projectileBody) => this.despawnProjectile(projectileBody));
+    }
+    this.physics.add.overlap(this.playerProjectiles.group, this.enemies, (projectileBody, enemyBody) =>
+      this.onPlayerProjectileHit(projectileBody, enemyBody)
+    );
+    // Sprite-vs-group overlaps always call back with (sprite, groupMember), whatever the argument order.
+    this.physics.add.overlap(this.player, this.enemies, (...bodies) => this.onEnemyContact(bodies[1]));
+    this.physics.add.overlap(this.player, this.enemyProjectiles.group, (...bodies) =>
+      this.onEnemyProjectileHit(bodies[1])
+    );
+
+    this.scene.launch("UIScene");
+    EventBus.on("floor-continue", this.onFloorContinue);
+    EventBus.on("augments-changed", this.onAugmentsChanged);
+    EventBus.on("draft-picked", this.onDraftPicked);
+    EventBus.on("talents-closed", this.onModalClosed);
+    EventBus.on("draft-reroll-requested", this.onDraftReroll);
+    EventBus.on("revive-chosen", this.onReviveChosen);
+    getPlatform().gameplayStart();
+    if (this.continueRun) {
+      Analytics.track("floor_reached", { floor: runState.getFloor(), hero: runState.hero.id });
+    } else {
+      Analytics.track("run_start", { hero: runState.hero.id, mode: this.mode, seed: runState.seed });
+    }
+    this.augmentRuntime = new AugmentRuntime(runState.hooks, this.createAugmentEffects());
+    this.augmentRuntime.sync(runState.getAugments());
+    EventBus.on("pause-resume", this.onPauseResume);
+    EventBus.on("pause-quit", this.onPauseQuit);
+
+    getAudioManager(this)?.stopMusic();
+    getAudioManager(this)?.playMusic(FLOOR_MUSIC[plan.theme]);
+
+    this.tutorialActive = !this.continueRun && !MetaState.get().isTutorialDone();
+    if (this.tutorialActive) {
+      this.tutorialStart = { x: this.player.x, y: this.player.y };
+      // A little gold to practise picking up.
+      this.dropPickups(this.player.x + 70, this.player.y + 20, "gold", 3);
+      EventBus.on("tutorial-finished", this.onTutorialFinished);
+      this.time.delayedCall(100, () => EventBus.emit("tutorial-started"));
+    }
+
+    EventBus.emit("current-scene-ready", this);
+  }
+
+  private setupInput(): void {
+    const keyboard = this.input.keyboard;
+    if (keyboard === null) throw new Error("Keyboard input is required");
+    const bindings = this.settings.keybindings;
+    this.keys = {
+      up: keyboard.addKey(bindings.moveUp),
+      down: keyboard.addKey(bindings.moveDown),
+      left: keyboard.addKey(bindings.moveLeft),
+      right: keyboard.addKey(bindings.moveRight),
+      attack: keyboard.addKey(bindings.attack),
+      secondary: keyboard.addKey(bindings.secondary),
+      dodge: keyboard.addKey(bindings.dodge),
+      interact: keyboard.addKey(bindings.interact),
+      talents: keyboard.addKey(bindings.talents),
+      pause: keyboard.addKey(bindings.pause),
+    };
+
+    // Right click throws in aim mode; don't open the browser menu over the canvas.
+    this.input.mouse?.disableContextMenu();
+    this.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
+      // Touches drive the on-screen controls (UIScene), never mouse attacks.
+      if (this.floorOverlayVisible || pointer.wasTouch) return;
+      if (this.settings.aimMode === "aim") {
+        if (pointer.rightButtonDown()) this.pointerSecondaryQueued = true;
+        else if (pointer.leftButtonDown()) this.pointerAttackQueued = true;
+      }
+      // Focus canvas on click so keyboard input works reliably
+      this.scale.canvas?.setAttribute("tabindex", "0");
+      this.scale.canvas?.focus();
+    });
+  }
+
+  /** Keyboard and mouse as an action frame. Mouse aim only for real mice, not touches. */
+  private readKeyboardFrame(): ActionFrame {
+    let moveX = 0;
+    let moveY = 0;
+    if (this.keys.left.isDown) moveX -= 1;
+    if (this.keys.right.isDown) moveX += 1;
+    if (this.keys.up.isDown) moveY -= 1;
+    if (this.keys.down.isDown) moveY += 1;
+
+    let aimAngle: number | null = null;
+    const pointer = this.input.activePointer;
+    if (this.settings.aimMode === "aim" && !pointer.wasTouch) {
+      pointer.updateWorldPoint(this.cameras.main);
+      if (Number.isFinite(pointer.worldX) && Number.isFinite(pointer.worldY)) {
+        aimAngle = Phaser.Math.Angle.Between(this.player.x, this.player.y, pointer.worldX, pointer.worldY);
+      }
+    }
+
+    const frame: ActionFrame = {
+      moveX,
+      moveY,
+      aimAngle,
+      attack: this.keys.attack.isDown || this.pointerAttackQueued,
+      secondary: this.keys.secondary.isDown || this.pointerSecondaryQueued,
+      dodgePressed: Phaser.Input.Keyboard.JustDown(this.keys.dodge),
+      interactPressed: Phaser.Input.Keyboard.JustDown(this.keys.interact),
+      talentsPressed: Phaser.Input.Keyboard.JustDown(this.keys.talents),
+      pausePressed: Phaser.Input.Keyboard.JustDown(this.keys.pause),
+    };
+    this.pointerAttackQueued = false;
+    this.pointerSecondaryQueued = false;
+    return frame;
+  }
+
+  /** The player's input this frame; touch play gets aim assist toward nearby enemies. */
+  private readInput(): PlayerInput {
+    const actions = this.actions;
+    let aimAngle = actions.aimAngle;
+    if (aimAngle === null && touchInput.active) {
+      const targets = this.enemies
+        .getChildren()
+        .filter((child): child is Enemy => child instanceof Enemy && child.active && !child.isDead());
+      aimAngle = pickAutoAim(this.player, { x: actions.moveX, y: actions.moveY }, targets);
+    }
+    return {
+      moveX: actions.moveX,
+      moveY: actions.moveY,
+      attack: actions.attack,
+      secondary: actions.secondary,
+      dodge: actions.dodgePressed,
+      aimAngle,
+    };
+  }
+
+  // ---- Rooms ---------------------------------------------------------------
+
+  /** Keep the camera inside the current room; small rooms are centred. */
+  private frameRoom(room: RoomPlan): void {
+    const rect = this.floor.roomRect(room);
+    this.cameras.main.setBounds(rect.x, rect.y, rect.width, rect.height);
+  }
+
+  private updateRooms(): void {
+    const runState = RunState.get();
+    const room = this.floor.roomAt(this.player.x, this.player.y);
+    if (room === undefined) return;
+
+    if (room.id !== runState.getCurrentRoomId()) {
+      runState.enterRoom(room.id);
+      runState.hooks.emit("onRoomEnter", { roomId: room.id, roomType: room.type });
+      this.frameRoom(room);
+      if (!runState.isRoomCleared(room.id) && room.waves.length === 0) {
+        this.openPeacefulRoom(room);
+      }
+    }
+
+    if (
+      this.encounter === null &&
+      !runState.isRoomCleared(room.id) &&
+      room.waves.length > 0 &&
+      this.floor.isDeepInside(room, this.player.x, this.player.y)
+    ) {
+      this.startEncounter(room);
+    }
+
+    if (this.encounter !== null && !this.encounter.spawningNextWave && this.aliveEnemies() === 0) {
+      this.advanceEncounter();
+    }
+  }
+
+  private startEncounter(room: RoomPlan): void {
+    this.encounter = { room, waveIndex: -1, spawningNextWave: false };
+    this.floor.lockDoors(room);
+    getAudioManager(this)?.playSfx("doorLock");
+    this.advanceEncounter();
+  }
+
+  private advanceEncounter(): void {
+    const encounter = this.encounter;
+    if (encounter === null) return;
+    const nextIndex = encounter.waveIndex + 1;
+    const wave = encounter.room.waves[nextIndex];
+    if (wave === undefined) {
+      this.encounter = null;
+      this.clearRoom(encounter.room);
+      return;
+    }
+    encounter.spawningNextWave = true;
+    const delay = nextIndex === 0 ? 250 : WAVE_GAP_MS;
+    this.time.delayedCall(delay, () => {
+      if (this.encounter !== encounter) return;
+      encounter.waveIndex = nextIndex;
+      this.spawnWave(encounter.room, wave, nextIndex);
+      encounter.spawningNextWave = false;
+    });
+  }
+
+  private spawnWave(room: RoomPlan, wave: readonly string[], waveIndex: number): void {
+    const markers = getRoomTemplate(room.templateId).spawns;
+    const isBossWave = room.type === "boss" && waveIndex === 0;
+    wave.forEach((enemyId, index) => {
+      const marker = markers[index % markers.length];
+      if (marker === undefined) return;
+      const point = this.floor.spawnPoint(room, marker);
+      if (isBossWave && isBossId(enemyId)) {
+        const center = this.floor.roomCenter(room);
+        this.spawnBoss(enemyId, center.x, center.y - 60);
+        return;
+      }
+      const rank: EncounterRank = room.type === "elite" ? "elite" : "normal";
+      this.spawnEnemy(enemyId, point.x, point.y, rank);
+    });
+  }
+
+  private spawnEnemy(enemyId: string, x: number, y: number, rank: EncounterRank): Monster | null {
+    const profile = ALL_ENEMY_PROFILES[enemyId];
+    if (profile === undefined) return null;
+    const enemy = this.add.enemy(x, y, profile, getEnemyHp(RunState.get().getFloor(), profile, rank));
+    if (rank === "elite") {
+      enemy.setScale(enemy.scaleX * ELITE_SCALE);
+      enemy.rank = "elite";
+      this.applyAffix(enemy, RunState.get().rng.stream("spawns").pick(ELITE_AFFIXES));
+    }
+    enemy.setAlpha(0);
+    this.tweens.add({ targets: enemy, alpha: 1, duration: 300 });
+    enemy.hunt(this.time.now);
+    this.enemies.add(enemy);
+    return enemy;
+  }
+
+  private spawnBoss(bossId: string, x: number, y: number): void {
+    const boss = getBoss(bossId);
+    if (boss === undefined) return;
+    const instance = new Boss(this, x, y, boss, getBossHp(RunState.get().getFloor(), boss.baseHp));
+    instance.setAlpha(0);
+    this.tweens.add({ targets: instance, alpha: 1, duration: 500 });
+    this.enemies.add(instance);
+    this.cameras.main.shake(300, 0.004);
+    getAudioManager(this)?.playMusic("boss");
+    EventBus.emit("boss-health", boss.id, instance.currentHp, instance.maxHp);
+  }
+
+  /** Elite modifiers: fast (speed), shielded (blocks the first hits), explosive (bursts on death). */
+  private applyAffix(enemy: Enemy, affix: EliteAffix): void {
+    enemy.affix = affix;
+    switch (affix) {
+      case "fast":
+        enemy.speedMultiplier = 1.5;
+        enemy.setTint(0xffe066);
+        return;
+      case "shielded":
+        enemy.blockHits = 3;
+        enemy.setTint(0x8ad4ff);
+        return;
+      case "explosive":
+        enemy.setTint(0xff8a3d);
+        return;
+      default: {
+        const exhaustiveCheck: never = affix;
+        throw new Error(`Unhandled affix: ${String(exhaustiveCheck)}`);
+      }
+    }
+  }
+
+  private aliveEnemies(): number {
+    return this.enemies.getChildren().filter((child) => child instanceof Enemy && child.active).length;
+  }
+
+  private clearRoom(room: RoomPlan): void {
+    const runState = RunState.get();
+    this.floor.unlockDoors(room);
+    if (!runState.clearRoom(room.id)) return;
+    runState.hooks.emit("onRoomClear", { roomId: room.id, roomType: room.type });
+    Analytics.track("room_clear", { floor: runState.getFloor(), roomType: room.type, kills: runState.getFloorKills() });
+    getAudioManager(this)?.playSfx("roundComplete");
+
+    const lootRng = runState.rng.stream("loot");
+    const center = this.floor.roomCenter(room);
+    if (room.type === "elite") {
+      this.dropPickups(center.x, center.y, "gold", lootRng.int(8, 15));
+      this.offerDraft("elite", "Elite defeated");
+    } else if (room.type === "combat") {
+      this.dropPickups(center.x, center.y, "gold", lootRng.int(2, 6));
+      if (lootRng.chance(ROOM_CLEAR_DRAFT_CHANCE)) this.offerDraft("roomClear", "Room cleared");
+    } else if (room.type === "boss") {
+      this.offerDraft("boss", "Boss defeated");
+      this.onBossCleared(room);
+    }
+  }
+
+  /** Treasure and shop rooms have no fight: they clear on entry and offer an interaction. */
+  private openPeacefulRoom(room: RoomPlan): void {
+    const runState = RunState.get();
+    runState.clearRoom(room.id);
+    const center = this.floor.roomCenter(room);
+
+    if (room.type === "treasure") {
+      const chest = this.add.sprite(center.x, center.y, DUNGEON_TEXTURES.chest, 0).setScale(2).setDepth(5);
+      let opened = false;
+      this.addInteractable(chest, () => {
+        if (opened) return;
+        opened = true;
+        chest.setFrame(1);
+        getAudioManager(this)?.playSfx("chestOpen");
+        const lootRng = runState.rng.stream("loot");
+        const gold = lootRng.int(10, 20);
+        runState.addGold(gold);
+        runState.heal(1);
+        runState.hooks.emit("onPickup", { kind: "gold", amount: gold });
+        this.damageNumbers.show(chest.x, chest.y - 12, gold, "crit");
+        this.offerDraft("treasure", "Treasure");
+      });
+    } else if (room.type === "shop") {
+      this.openShop(room);
+    }
+  }
+
+  /** Shop: three augments for gold, a heal, and a paid reroll of the augments. */
+  private openShop(room: RoomPlan): void {
+    const runState = RunState.get();
+    const center = this.floor.roomCenter(room);
+    const slots = [-1, 0, 1].map((offset) => ({ x: center.x + offset * 90, y: center.y - 50 }));
+    let wares: Phaser.GameObjects.GameObject[] = [];
+
+    const stock = () => {
+      for (const ware of wares) ware.destroy();
+      wares = [];
+      this.interactables = this.interactables.filter((interactable) => interactable.sprite.active);
+      const offers = rollDraft(runState.rng.stream("draft"), runState.getAugments(), {
+        count: 3,
+        pool: availableAugments(MetaState.get().getUnlocks()),
+      });
+      offers.forEach((augment, index) => {
+        const slot = slots[index];
+        if (slot === undefined) return;
+        const price = augmentPrice(augment.rarity, runState.getFloor());
+        const icon = this.add.image(slot.x, slot.y, augmentIconKey(augment.icon)).setScale(2).setDepth(5);
+        const label = this.add
+          .text(slot.x, slot.y + 18, `${augment.name}\n${price}g [interact]`, {
+            fontFamily: "monospace",
+            fontSize: "9px",
+            align: "center",
+            color: `#${RARITY_COLORS[augment.rarity].toString(16).padStart(6, "0")}`,
+          })
+          .setOrigin(0.5, 0)
+          .setDepth(5);
+        wares.push(icon, label);
+        let sold = false;
+        this.addInteractable(icon, () => {
+          if (sold || !runState.spendGold(price)) return;
+          sold = true;
+          runState.addAugment(augment.id);
+          getAudioManager(this)?.playSfx("menuAccept");
+          icon.setAlpha(0.25);
+          label.setText(`${augment.name}\nSold`);
+        });
+      });
+    };
+    stock();
+
+    let healsLeft = SHOP_HEALS_PER_ROOM;
+    const heart = this.add.sprite(center.x - 60, center.y + 60, DUNGEON_TEXTURES.heart).setScale(2).setDepth(5);
+    const healLabel = this.add
+      .text(heart.x, heart.y + 18, `Heal ${SHOP_HEAL_PRICE}g`, { fontFamily: "monospace", fontSize: "9px", color: "#ff4466" })
+      .setOrigin(0.5, 0)
+      .setDepth(5);
+    this.addInteractable(heart, () => {
+      if (healsLeft <= 0 || runState.getHealth() >= runState.getMaxHealth()) return;
+      if (!runState.spendGold(SHOP_HEAL_PRICE)) return;
+      healsLeft -= 1;
+      runState.heal(1);
+      getAudioManager(this)?.playSfx("menuAccept");
+      if (healsLeft === 0) {
+        heart.setAlpha(0.3);
+        healLabel.setText("Sold out");
+      }
+    });
+
+    const reroll = this.add.sprite(center.x + 60, center.y + 60, augmentIconKey("scroll")).setScale(2).setDepth(5);
+    const rerollLabel = this.add
+      .text(reroll.x, reroll.y + 18, `Reroll ${rerollPrice(runState.getShopRerolls())}g`, { fontFamily: "monospace", fontSize: "9px", color: "#4aa3ff" })
+      .setOrigin(0.5, 0)
+      .setDepth(5);
+    this.addInteractable(reroll, () => {
+      if (!runState.spendGold(rerollPrice(runState.getShopRerolls()))) return;
+      runState.recordShopReroll();
+      rerollLabel.setText(`Reroll ${rerollPrice(runState.getShopRerolls())}g`);
+      getAudioManager(this)?.playSfx("menuAccept");
+      stock();
+    });
+  }
+
+  private addInteractable(sprite: Positioned, onInteract: () => void): void {
+    this.interactables.push({ sprite, onInteract });
+  }
+
+  /** Interact with whatever is in reach: on key press, or by walking over chests. */
+  private updateInteractables(): void {
+    const pressed = this.actions.interactPressed;
+    for (const interactable of this.interactables) {
+      const distance = Phaser.Math.Distance.Between(this.player.x, this.player.y, interactable.sprite.x, interactable.sprite.y);
+      if (distance > 36) continue;
+      const isChest =
+        interactable.sprite instanceof Phaser.GameObjects.Sprite && interactable.sprite.texture.key === DUNGEON_TEXTURES.chest;
+      if (pressed || isChest) interactable.onInteract();
+    }
+  }
+
+  private onBossCleared(room: RoomPlan): void {
+    const runState = RunState.get();
+    getAudioManager(this)?.playMusic(FLOOR_MUSIC[runState.getFloorPlan().theme]);
+    if (runState.isFinalFloor()) {
+      getAudioManager(this)?.playSfx("victory");
+      runState.markVictory();
+      this.gameOverTriggered = true;
+      this.time.delayedCall(800, () => void this.handleGameOver(true));
+      return;
+    }
+    const center = this.floor.roomCenter(room);
+    const portal = this.add.sprite(center.x, center.y, DUNGEON_TEXTURES.portal).setScale(2).setDepth(4);
+    portal.play(PORTAL_ANIMATION);
+    let used = false;
+    this.addInteractable(portal, () => {
+      if (used) return;
+      used = true;
+      this.floorOverlayVisible = true;
+      runState.addTalentPoint();
+      this.player.setVelocity(0, 0);
+      this.physics.pause();
+      EventBus.emit("floor-complete");
+    });
+    this.add
+      .text(center.x, center.y + 30, "Descend [interact]", { fontFamily: "monospace", fontSize: "10px", color: "#e8e8ff" })
+      .setOrigin(0.5, 0)
+      .setDepth(5);
+  }
+
+  private onFloorContinue = (): void => {
+    RunState.get().advanceFloor();
+    const data: DungeonSceneData = { runId: this.runId, continueRun: true };
+    this.scene.restart(data);
+  };
+
+  // ---- Player actions ------------------------------------------------------
+
+  private resolveAction(action: PlayerAction): void {
+    switch (action.kind) {
+      case "melee":
+        this.performMelee(action.step, action.angle);
+        return;
+      case "ranged":
+        this.performRanged(action.angle);
+        return;
+      case "dodge":
+        getAudioManager(this)?.playSfx("dodge");
+        RunState.get().hooks.emit("onDodge", { x: this.player.x, y: this.player.y });
+        return;
+      default: {
+        const exhaustiveCheck: never = action;
+        throw new Error(`Unhandled player action: ${JSON.stringify(exhaustiveCheck)}`);
+      }
+    }
+  }
+
+  private performMelee(step: ComboStep, angle: number): void {
+    getAudioManager(this)?.playSfx(step.index === 2 ? "slashHeavy" : "slash");
+    const reach = step.radius * 0.55;
+    const fx = this.add
+      .sprite(this.player.x + Math.cos(angle) * reach, this.player.y + Math.sin(angle) * reach, step.fxKey, 0)
+      .setRotation(angle)
+      .setDepth(12)
+      .setScale(step.radius / 24);
+    fx.play(`${step.fxKey}-play`);
+    fx.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => fx.destroy());
+
+    const hitbox = { origin: { x: this.player.x, y: this.player.y }, facing: angle, arc: step.arc, radius: step.radius };
+    const base = RunState.get().getStat("meleeDamage") * step.damageMultiplier;
+    for (const child of [...this.enemies.getChildren()]) {
+      if (!(child instanceof Enemy) || !child.active) continue;
+      if (isInArc(hitbox, child, child.displayWidth / 3)) {
+        this.damageEnemy(child, base, "melee", step.knockback, hitbox.origin);
+      }
+    }
+  }
+
+  private performRanged(angle: number): void {
+    getAudioManager(this)?.playSfx("shoot");
+    const runState = RunState.get();
+    const combatRng = runState.rng.stream("combat");
+    const fire = (shotAngle: number) => {
+      this.playerProjectiles.fire({
+        x: this.player.x + Math.cos(shotAngle) * 14,
+        y: this.player.y + Math.sin(shotAngle) * 14,
+        angle: shotAngle,
+        speed: PROJECTILE_SPEED,
+        damage: runState.getStat("rangedDamage"),
+        textureKey: runState.getProjectileTextureKey(),
+        lifetimeMs: COMBAT_TUNING.rangedProjectileLifetimeMs,
+        now: this.time.now,
+      });
+    };
+
+    // Triple Shot: chance to fire 3 projectiles (aimed, -15°, +15°)
+    if (combatRng.chance(runState.getStat("tripleShotChance"))) {
+      const spread = Phaser.Math.DegToRad(15);
+      fire(angle - spread);
+      fire(angle);
+      fire(angle + spread);
+    } else {
+      fire(angle);
+    }
+
+    // Omnidirectional Burst: chance to add 8 projectiles in a circle
+    if (combatRng.chance(runState.getStat("burstShotChance"))) {
+      const burstCount = 8;
+      for (let index = 0; index < burstCount; index += 1) {
+        fire((index / burstCount) * Math.PI * 2);
+      }
+    }
+  }
+
+  // ---- Damage --------------------------------------------------------------
+
+  private damageEnemy(
+    enemy: Enemy,
+    baseDamage: number,
+    source: HitSource,
+    knockback: number,
+    origin: { readonly x: number; readonly y: number }
+  ): void {
+    const runState = RunState.get();
+    if (this.debugFlags.oneHitKills) {
+      enemy.takeDamage(enemy.currentHp);
+      if (enemy instanceof Boss) EventBus.emit("boss-health", enemy.definition.id, 0, enemy.maxHp);
+      this.killEnemy(enemy);
+      return;
+    }
+    if (source !== "effect" && enemy.tryBlock()) {
+      this.damageNumbers.show(enemy.x, enemy.y - enemy.displayHeight / 2, 0, "normal");
+      getAudioManager(this)?.playSfx("hit");
+      return;
+    }
+    // Effects (DoTs, explosions) never crit, so they cannot chain into crit-triggered augments.
+    const critStats = source === "effect" ? { critChance: 0, critMultiplier: 1 } : runState.getStats();
+    const roll = rollDamage(baseDamage, critStats, runState.rng.stream("combat"));
+    const now = this.time.now;
+
+    enemy.takeDamage(roll.amount);
+    if (enemy instanceof Monster) enemy.alert(now);
+    this.damageNumbers.show(enemy.x, enemy.y - enemy.displayHeight / 2, roll.amount, roll.isCrit ? "crit" : "normal");
+    if (source !== "effect") {
+      const push = knockbackVelocity(origin, enemy, knockback);
+      enemy.applyKnockback(push.x, push.y, now, COMBAT_TUNING.enemyKnockbackMs);
+      this.feedback.flash(enemy);
+      this.feedback.hitStop(roll.isCrit ? COMBAT_TUNING.critHitStopMs : COMBAT_TUNING.hitStopMs);
+      if (roll.isCrit) {
+        this.feedback.shake(COMBAT_TUNING.shakeOnCrit.durationMs, COMBAT_TUNING.shakeOnCrit.intensity);
+      }
+      getAudioManager(this)?.playSfx(roll.isCrit ? "critHit" : "hit");
+    }
+
+    runState.incrementCounter("damageDealt", roll.amount);
+    runState.hooks.emit("onHit", {
+      targetId: enemy.enemyId,
+      damage: roll.amount,
+      isCrit: roll.isCrit,
+      source,
+      x: enemy.x,
+      y: enemy.y,
+    });
+
+    if (enemy instanceof Boss) EventBus.emit("boss-health", enemy.definition.id, enemy.currentHp, enemy.maxHp);
+    if (enemy.isDead()) this.killEnemy(enemy);
+  }
+
+  private killEnemy(enemy: Enemy): void {
+    const runState = RunState.get();
+    getAudioManager(this)?.playSfx("enemyDeath");
+
+    // Disable the body right away so it can't deal or take more damage; fade the sprite out.
+    enemy.disableBody(true, false);
+    this.enemies.remove(enemy);
+    this.tweens.add({
+      targets: enemy,
+      alpha: 0,
+      scale: enemy.scale * 1.4,
+      duration: 180,
+      onComplete: () => enemy.destroy(),
+    });
+
+    const lootRng = runState.rng.stream("loot");
+    this.dropPickups(enemy.x, enemy.y, "gold", lootRng.int(enemy.profile.goldDrop.min, enemy.profile.goldDrop.max));
+    const isBoss = enemy instanceof Boss;
+    const xp = enemy.profile.xp * (enemy.rank === "elite" ? BALANCE.rewards.eliteXpMultiplier : 1);
+    this.dropPickups(enemy.x, enemy.y, "xp", xp);
+    if (lootRng.chance(HEART_DROP_CHANCE)) this.dropPickups(enemy.x, enemy.y, "heart", 1);
+    if (isBoss) {
+      runState.recordBossKill();
+      EventBus.emit("boss-defeated", enemy.profile.id);
+      this.enemyProjectiles.despawnAll();
+      this.cameras.main.flash(300, 255, 255, 255);
+    }
+    if (enemy.affix === "explosive") {
+      const { x, y } = enemy;
+      this.telegraphCircle(x, y, 60, 450);
+      this.time.delayedCall(450, () => this.damagePlayerInRadius(x, y, 60, 1, "explosive"));
+    }
+    runState.recordKill(enemy.rank === "elite");
+    runState.hooks.emit("onKill", { targetId: enemy.enemyId, enemyId: enemy.profile.id, x: enemy.x, y: enemy.y });
+  }
+
+  private damagePlayer(amount: number, sourceId: string, from: { readonly x: number; readonly y: number }): void {
+    if (this.gameOverTriggered || this.debugFlags.godMode) return;
+    const now = this.time.now;
+    if (this.player.isInvulnerable(now)) return;
+
+    const runState = RunState.get();
+    const before = runState.getHealth();
+    runState.takeDamage(amount, sourceId);
+    this.player.grantInvulnerability(now, PLAYER_INVINCIBILITY_MS);
+
+    const push = knockbackVelocity(from, this.player, 180);
+    this.player.setVelocity(push.x, push.y);
+    this.feedback.flash(this.player, 0xff4466, 120);
+    this.feedback.hitStop(COMBAT_TUNING.playerHurtHitStopMs);
+    this.feedback.shake(COMBAT_TUNING.shakeOnHurt.durationMs, COMBAT_TUNING.shakeOnHurt.intensity);
+    this.damageNumbers.show(this.player.x, this.player.y - 16, before - runState.getHealth(), "player");
+    getAudioManager(this)?.playSfx("playerHurt");
+
+    if (runState.isDead()) this.onPlayerDied();
+  }
+
+  private onPlayerDied(): void {
+    const runState = RunState.get();
+    if (runState.getRevives() === 0 && getPlatform().canShowRewarded("revive")) {
+      this.offerRevive();
+      return;
+    }
+    runState.incrementCounter("deaths", 1);
+    this.gameOverTriggered = true;
+    this.player.setVelocity(0, 0);
+    this.player.setTint(0x555566);
+    this.tweens.add({ targets: this.player, alpha: 0.2, angle: 90, duration: COMBAT_TUNING.playerDeathDelayMs });
+    this.time.delayedCall(COMBAT_TUNING.playerDeathDelayMs, () => void this.handleGameOver(false));
+  }
+
+  private despawnProjectile(projectileBody: Parameters<Phaser.Types.Physics.Arcade.ArcadePhysicsCallback>[0]): void {
+    const projectile = toGameObject(projectileBody);
+    if (projectile instanceof Projectile) projectile.despawn();
+  }
+
+  private onPlayerProjectileHit(
+    projectileBody: Parameters<Phaser.Types.Physics.Arcade.ArcadePhysicsCallback>[0],
+    enemyBody: Parameters<Phaser.Types.Physics.Arcade.ArcadePhysicsCallback>[1]
+  ): void {
+    const projectile = toGameObject(projectileBody);
+    const enemy = toGameObject(enemyBody);
+    if (!(projectile instanceof Projectile) || !projectile.active) return;
+    if (!(enemy instanceof Enemy) || !enemy.active) return;
+    projectile.despawn();
+    this.damageEnemy(enemy, projectile.damage, "ranged", 90, projectile);
+  }
+
+  private onEnemyContact(enemyBody: Parameters<Phaser.Types.Physics.Arcade.ArcadePhysicsCallback>[0]): void {
+    const enemy = toGameObject(enemyBody);
+    if (!(enemy instanceof Enemy) || !enemy.active || enemy.alpha < 0.9) return;
+    this.damagePlayer(getEnemyDamage(RunState.get().getFloor(), enemy.getDamage()), enemy.profile.id, enemy);
+  }
+
+  private onEnemyProjectileHit(projectileBody: Parameters<Phaser.Types.Physics.Arcade.ArcadePhysicsCallback>[0]): void {
+    const projectile = toGameObject(projectileBody);
+    if (!(projectile instanceof Projectile) || !projectile.active) return;
+    if (this.player.isInvulnerable(this.time.now)) return;
+    projectile.despawn();
+    this.damagePlayer(projectile.damage, "projectile", projectile);
+  }
+
+  // ---- CombatScene (used by Monster AI) --------------------------------------
+
+  telegraphCircle(x: number, y: number, radius: number, durationMs: number): void {
+    const color = this.settings.highContrastTelegraphs ? 0xffffff : 0xff4466;
+    const circle = this.add
+      .circle(x, y, radius, color, 0.12)
+      .setStrokeStyle(this.settings.highContrastTelegraphs ? 4 : 2, color, 0.9)
+      .setDepth(3);
+    this.tweens.add({ targets: circle, fillAlpha: 0.35, duration: durationMs, onComplete: () => circle.destroy() });
+  }
+
+  telegraphLine(x: number, y: number, angle: number, length: number, durationMs: number): void {
+    const line = this.add
+      .rectangle(x, y, length, 18, 0xff4466, 0.18)
+      .setOrigin(0, 0.5)
+      .setRotation(angle)
+      .setStrokeStyle(1, 0xff4466, 0.8)
+      .setDepth(3);
+    this.tweens.add({ targets: line, fillAlpha: 0.4, duration: durationMs, onComplete: () => line.destroy() });
+  }
+
+  damagePlayerInRadius(x: number, y: number, radius: number, damage: number, sourceId: string): void {
+    this.flashRingOnce(x, y, radius);
+    if (Phaser.Math.Distance.Between(x, y, this.player.x, this.player.y) <= radius) {
+      this.damagePlayer(damage, sourceId, { x, y });
+    }
+  }
+
+  private flashRingOnce(x: number, y: number, radius: number): void {
+    const ring = this.add.circle(x, y, radius, 0xff4466, 0.25).setDepth(11);
+    this.tweens.add({ targets: ring, alpha: 0, duration: 220, onComplete: () => ring.destroy() });
+  }
+
+  fireEnemyProjectile(from: Enemy, angle: number, config: EnemyProjectileConfig): void {
+    getAudioManager(this)?.playSfx("enemyShoot");
+    this.enemyProjectiles.fire({
+      x: from.x,
+      y: from.y,
+      angle,
+      speed: config.speed,
+      damage: config.damage,
+      textureKey: config.textureKey,
+      lifetimeMs: COMBAT_TUNING.enemyProjectileLifetimeMs,
+      now: this.time.now,
+      rotate: false,
+    });
+  }
+
+  summonEnemies(summoner: Enemy, enemyId: string, count: number): void {
+    const spawnRng = RunState.get().rng.stream("spawns");
+    for (let index = 0; index < count; index += 1) {
+      const angle = spawnRng.float(0, Math.PI * 2);
+      const minion = this.spawnEnemy(
+        enemyId,
+        summoner.x + Math.cos(angle) * 24,
+        summoner.y + Math.sin(angle) * 24,
+        "normal"
+      );
+      if (minion !== null) minion.summonerId = summoner.enemyId;
+    }
+  }
+
+  countSummons(summoner: Enemy): number {
+    let alive = 0;
+    for (const child of this.enemies.getChildren()) {
+      if (child instanceof Enemy && child.active && child.summonerId === summoner.enemyId) alive += 1;
+    }
+    return alive;
+  }
+
+  // ---- Builds: drafts, pickups, statuses, augment effects -------------------
+
+  private openModal(): void {
+    this.modalOpen = true;
+    this.player.setVelocity(0, 0);
+    this.physics.pause();
+  }
+
+  private onModalClosed = (): void => {
+    this.modalOpen = false;
+    this.physics.resume();
+    this.showNextDraft();
+  };
+
+  /** Queue a draft; several sources can fire at once (e.g. boss clear and treasure). */
+  private offerDraft(source: DraftSource, title: string): void {
+    const runState = RunState.get();
+    const unlocks = MetaState.get().getUnlocks();
+    const offers = rollDraft(runState.rng.stream("draft"), runState.getAugments(), {
+      count: draftChoiceCount(unlocks),
+      minRarity: SOURCE_MIN_RARITY[source],
+      pool: availableAugments(unlocks),
+    });
+    if (offers.length === 0) return;
+    this.pendingDrafts.push({ ids: offers.map((augment) => augment.id), title, source });
+    if (!this.modalOpen) this.showNextDraft();
+  }
+
+  private showNextDraft(): void {
+    const next = this.pendingDrafts.shift();
+    if (next === undefined || this.gameOverTriggered) return;
+    this.openModal();
+    this.currentDraft = { ...next, rerolled: false };
+    EventBus.emit("draft-offered", next.ids, next.title, getPlatform().canShowRewarded("rerollDraft"));
+  }
+
+  /** Rewarded ad: replace the current offers with a fresh roll (once per draft). */
+  private onDraftReroll = (): void => {
+    const draft = this.currentDraft;
+    if (draft === null || draft.rerolled) return;
+    draft.rerolled = true;
+    Analytics.track("ad_shown", { placement: "rerollDraft" });
+    void getPlatform()
+      .showRewardedAd("rerollDraft")
+      .then((result) => {
+        if (this.currentDraft !== draft) return;
+        if (result === "completed") Analytics.track("ad_completed", { placement: "rerollDraft" });
+        const runState = RunState.get();
+        const unlocks = MetaState.get().getUnlocks();
+        const offers =
+          result === "completed"
+            ? rollDraft(runState.rng.stream("draft"), runState.getAugments(), {
+                count: draftChoiceCount(unlocks),
+                minRarity: SOURCE_MIN_RARITY[draft.source],
+                pool: availableAugments(unlocks),
+              }).map((augment) => augment.id)
+            : draft.ids;
+        EventBus.emit("draft-offered", offers, draft.title, false);
+      });
+  };
+
+  private onDraftPicked = (augmentId: string | null): void => {
+    this.currentDraft = null;
+    if (augmentId !== null && RunState.get().addAugment(augmentId)) {
+      Analytics.track("augment_pick", { augment: augmentId, floor: RunState.get().getFloor() });
+    }
+    this.onModalClosed();
+  };
+
+  private onAugmentsChanged = (): void => {
+    this.augmentRuntime?.sync(RunState.get().getAugments());
+  };
+
+  /** Split an amount into a few pickups scattered around a point. */
+  private dropPickups(x: number, y: number, kind: PickupKind, amount: number): void {
+    if (amount <= 0) return;
+    const pieces = kind === "heart" || kind === "potion" ? 1 : Math.min(5, amount);
+    const spawnRng = RunState.get().rng.stream("loot");
+    let remaining = amount;
+    for (let index = 0; index < pieces; index += 1) {
+      const value = index === pieces - 1 ? remaining : Math.floor(amount / pieces);
+      remaining -= value;
+      const angle = spawnRng.float(0, Math.PI * 2);
+      const distance = spawnRng.float(4, 18);
+      this.pickups.spawn(x + Math.cos(angle) * distance, y + Math.sin(angle) * distance, kind, value);
+    }
+  }
+
+  private updatePickups(deltaMs: number): void {
+    const radius = RunState.get().getStat("pickupRadius");
+    this.pickups.update((pickup) => {
+      const pull = pickup.kind === "xp" ? Math.max(radius, XP_BASE_MAGNET) : radius;
+      if (!pickup.pullToward(this.player.x, this.player.y, pull, deltaMs)) return false;
+      this.collectPickup(pickup);
+      return true;
+    });
+  }
+
+  private collectPickup(pickup: Pickup): void {
+    const runState = RunState.get();
+    switch (pickup.kind) {
+      case "gold":
+        runState.addGold(pickup.amount);
+        getAudioManager(this)?.playSfx("coin");
+        break;
+      case "xp": {
+        const levels = runState.addXp(pickup.amount);
+        if (levels > 0) this.announceLevelUp();
+        break;
+      }
+      case "heart":
+        runState.heal(pickup.amount);
+        getAudioManager(this)?.playSfx("heal");
+        break;
+      case "potion":
+        runState.heal(pickup.amount * 2);
+        break;
+      default: {
+        const exhaustiveCheck: never = pickup.kind;
+        throw new Error(`Unhandled pickup: ${String(exhaustiveCheck)}`);
+      }
+    }
+    runState.incrementCounter("pickupsCollected", 1);
+    runState.hooks.emit("onPickup", { kind: pickup.kind, amount: pickup.amount });
+  }
+
+  private announceLevelUp(): void {
+    getAudioManager(this)?.playSfx("levelUp");
+    const text = this.add
+      .text(this.player.x, this.player.y - 28, "LEVEL UP!  [T] talents", {
+        fontFamily: "monospace",
+        fontSize: "11px",
+        color: "#00d4aa",
+        stroke: "#000000",
+        strokeThickness: 3,
+      })
+      .setOrigin(0.5, 1)
+      .setDepth(210);
+    this.tweens.add({ targets: text, y: text.y - 24, alpha: 0, duration: 1400, onComplete: () => text.destroy() });
+  }
+
+  private updateStatuses(deltaMs: number): void {
+    for (const child of [...this.enemies.getChildren()]) {
+      if (!(child instanceof Enemy) || !child.active) continue;
+      for (const tick of child.statuses.tick(deltaMs)) {
+        this.damageEnemy(child, tick.damage, "effect", 0, child);
+        if (!child.active) break;
+      }
+      if (!child.active || child.tintFill) continue;
+      const tinted = STATUS_KINDS_BY_PRIORITY.find((kind) => child.statuses.has(kind));
+      if (tinted !== undefined) child.setTint(STATUS_TINTS[tinted]);
+      else if (child.isTinted && child.rank === "normal") child.clearTint();
+    }
+  }
+
+  private enemiesNear(x: number, y: number, radius: number): Enemy[] {
+    return this.enemies
+      .getChildren()
+      .filter((child): child is Enemy => child instanceof Enemy && child.active)
+      .filter((enemy) => Phaser.Math.Distance.Between(x, y, enemy.x, enemy.y) <= radius);
+  }
+
+  private findEnemy(enemyId: string): Enemy | undefined {
+    return this.enemies.getChildren().find((child): child is Enemy => child instanceof Enemy && child.enemyId === enemyId);
+  }
+
+  private createAugmentEffects(): AugmentEffects {
+    return {
+      rng: RunState.get().rng.stream("combat"),
+      damageInRadius: (x, y, radius, amount) => {
+        this.flashRing(x, y, radius, 0xff8a3d);
+        for (const enemy of this.enemiesNear(x, y, radius)) this.damageEnemy(enemy, amount, "effect", 0, { x, y });
+      },
+      applyStatus: (targetId, kind, stacks) => this.findEnemy(targetId)?.statuses.apply(kind, stacks),
+      applyStatusInRadius: (x, y, radius, kind, stacks) => {
+        this.flashRing(x, y, radius, STATUS_TINTS[kind]);
+        for (const enemy of this.enemiesNear(x, y, radius)) enemy.statuses.apply(kind, stacks);
+      },
+      chainLightning: (fromTargetId, jumps, damage) => {
+        let from = this.findEnemy(fromTargetId);
+        const hit = new Set<string>([fromTargetId]);
+        for (let jump = 0; jump < jumps && from !== undefined; jump += 1) {
+          const origin = from;
+          const next = this.enemiesNear(origin.x, origin.y, 140).find((enemy) => !hit.has(enemy.enemyId));
+          if (next === undefined) break;
+          hit.add(next.enemyId);
+          this.drawBolt(origin.x, origin.y, next.x, next.y);
+          this.damageEnemy(next, damage, "effect", 0, origin);
+          from = next;
+        }
+      },
+      healPlayer: (amount) => RunState.get().heal(amount),
+      addShield: (amount) => RunState.get().addShield(amount),
+      addGold: (amount) => RunState.get().addGold(amount),
+      resetRangedCooldown: () => this.player.resetRangedCooldown(),
+      playerPosition: () => ({ x: this.player.x, y: this.player.y }),
+    };
+  }
+
+  private flashRing(x: number, y: number, radius: number, color: number): void {
+    const ring = this.add.circle(x, y, radius, color, 0.18).setStrokeStyle(2, color, 0.8).setDepth(11);
+    this.tweens.add({ targets: ring, alpha: 0, duration: 260, onComplete: () => ring.destroy() });
+  }
+
+  private drawBolt(fromX: number, fromY: number, toX: number, toY: number): void {
+    const bolt = this.add.line(0, 0, fromX, fromY, toX, toY, 0x8ad4ff).setOrigin(0, 0).setLineWidth(2).setDepth(11);
+    this.tweens.add({ targets: bolt, alpha: 0, duration: 180, onComplete: () => bolt.destroy() });
+  }
+
+  // ---- Tutorial (first run only) ---------------------------------------------------
+
+  private tutorialProgress(step: TutorialStep): void {
+    EventBus.emit("tutorial-progress", step);
+  }
+
+  private updateTutorial(actions: readonly PlayerAction[]): void {
+    if (Phaser.Math.Distance.Between(this.player.x, this.player.y, this.tutorialStart.x, this.tutorialStart.y) > 60) {
+      this.tutorialProgress("move");
+    }
+    for (const action of actions) {
+      if (action.kind === "melee") this.tutorialProgress("slash");
+      else if (action.kind === "ranged") this.tutorialProgress("throw");
+      else if (action.kind === "dodge") this.tutorialProgress("dodge");
+    }
+    if (RunState.get().getGold() > 0) this.tutorialProgress("pickup");
+    if (RunState.get().getCurrentRoomId() !== RunState.get().getFloorPlan().startRoomId) this.tutorialProgress("door");
+  }
+
+  private onTutorialFinished = (): void => {
+    this.tutorialActive = false;
+    MetaState.get().setTutorialDone(true);
+  };
+
+  // ---- Rewarded revive ------------------------------------------------------------
+
+  private offerRevive(): void {
+    this.openModal();
+    this.player.setTint(0x555566);
+    getPlatform().gameplayStop();
+    EventBus.emit("revive-offered");
+  }
+
+  private onReviveChosen = (accepted: boolean): void => {
+    if (!accepted) {
+      this.finishDeath();
+      return;
+    }
+    EventBus.emit("revive-ad-playing");
+    Analytics.track("ad_shown", { placement: "revive" });
+    void getPlatform()
+      .showRewardedAd("revive")
+      .then((result) => {
+        if (result !== "completed" || !RunState.get().revive()) {
+          this.finishDeath();
+          return;
+        }
+        Analytics.track("ad_completed", { placement: "revive" });
+        this.player.clearTint();
+        this.player.grantInvulnerability(this.time.now, 2500);
+        this.enemyProjectiles.despawnAll();
+        getPlatform().gameplayStart();
+        EventBus.emit("revive-resolved");
+        this.onModalClosed();
+      });
+  };
+
+  private finishDeath(): void {
+    const runState = RunState.get();
+    EventBus.emit("revive-resolved");
+    this.modalOpen = false;
+    this.physics.resume();
+    runState.incrementCounter("deaths", 1);
+    this.gameOverTriggered = true;
+    this.player.setVelocity(0, 0);
+    this.tweens.add({ targets: this.player, alpha: 0.2, angle: 90, duration: COMBAT_TUNING.playerDeathDelayMs });
+    this.time.delayedCall(COMBAT_TUNING.playerDeathDelayMs, () => void this.handleGameOver(false));
+  }
+
+  // ---- Debug (dev and e2e builds only: debug overlay and window.__TEST__) ----
+  // Every command marks the run as a debug run, so it is never submitted.
+
+  private debugFlags = { godMode: false, oneHitKills: false };
+
+  private debugTouch(): RunState {
+    const runState = RunState.get();
+    runState.markDebugUsed();
+    return runState;
+  }
+
+  debugInfo(): {
+    readonly godMode: boolean;
+    readonly oneHitKills: boolean;
+    readonly physicsDebug: boolean;
+    readonly enemies: number;
+    readonly entities: number;
+  } {
+    return {
+      ...this.debugFlags,
+      physicsDebug: this.physics.world.drawDebug,
+      enemies: this.aliveEnemies(),
+      entities: this.children.length,
+    };
+  }
+
+  debugPlayerPosition(): { readonly x: number; readonly y: number } {
+    return { x: this.player.x, y: this.player.y };
+  }
+
+  debugSetGodMode(enabled: boolean): void {
+    this.debugTouch();
+    this.debugFlags.godMode = enabled;
+  }
+
+  debugSetOneHitKills(enabled: boolean): void {
+    this.debugTouch();
+    this.debugFlags.oneHitKills = enabled;
+  }
+
+  /** Show Arcade bodies (hitboxes) and velocities. Returns the new state. */
+  debugTogglePhysicsDebug(): boolean {
+    const world = this.physics.world;
+    world.drawDebug = !world.drawDebug;
+    if (world.drawDebug && !world.debugGraphic) world.createDebugGraphic();
+    world.debugGraphic?.clear();
+    world.debugGraphic?.setVisible(world.drawDebug);
+    return world.drawDebug;
+  }
+
+  /** Move the player to the centre of a room. Returns false if the room does not exist. */
+  debugTeleport(roomId: string): boolean {
+    const room = RunState.get().getFloorPlan().rooms.find((candidate) => candidate.id === roomId);
+    if (room === undefined) return false;
+    this.debugTouch();
+    const center = this.floor.roomCenter(room);
+    this.player.setPosition(center.x, center.y);
+    return true;
+  }
+
+  /** Kill every active enemy through the normal kill path (score, loot, hooks). */
+  debugKillAll(): number {
+    this.debugTouch();
+    const targets = this.enemies.getChildren().filter((child): child is Enemy => child instanceof Enemy && child.active);
+    for (const enemy of targets) {
+      enemy.takeDamage(enemy.currentHp);
+      this.killEnemy(enemy);
+    }
+    return targets.length;
+  }
+
+  /** Spawn an enemy or boss next to the player. Bosses from other floors are loaded first. */
+  async debugSpawn(id: string): Promise<boolean> {
+    this.debugTouch();
+    const x = this.player.x + 80;
+    const y = this.player.y;
+    if (ALL_ENEMY_PROFILES[id] !== undefined) return this.spawnEnemy(id, x, y, "normal") !== null;
+    const boss = getBoss(id);
+    if (boss === undefined) return false;
+    await new Promise<void>((resolve) => {
+      preloadBoss(this, boss);
+      this.load.once(Phaser.Loader.Events.COMPLETE, () => resolve());
+      this.load.start();
+    });
+    createBossAnimations(this);
+    this.spawnBoss(id, x, y - 40);
+    return true;
+  }
+
+  debugGrantGold(amount: number): void {
+    this.debugTouch().addGold(amount);
+  }
+
+  debugGrantXp(amount: number): void {
+    if (this.debugTouch().addXp(amount) > 0) this.announceLevelUp();
+  }
+
+  debugGrantTalentPoints(count: number): void {
+    const runState = this.debugTouch();
+    for (let point = 0; point < count; point += 1) runState.addTalentPoint();
+  }
+
+  debugGrantAugment(augmentId: string): boolean {
+    return this.debugTouch().addAugment(augmentId);
+  }
+
+  /** Jump forward to a later floor of the same run (floors are generated from the run seed). */
+  debugJumpToFloor(floor: number): boolean {
+    const runState = this.debugTouch();
+    if (!Number.isInteger(floor) || floor <= runState.getFloor() || floor > FLOOR_COUNT) return false;
+    while (runState.getFloor() < floor) runState.advanceFloor();
+    const data: DungeonSceneData = { runId: this.runId, continueRun: true };
+    this.scene.restart(data);
+    return true;
+  }
+
+  /** Start a fresh offline run on a chosen seed with the same hero (no submission). */
+  debugRestartWithSeed(seed: string): void {
+    const data: DungeonSceneData = { runId: null, seed, heroId: RunState.get().hero.id, mode: "standard" };
+    this.scene.restart(data);
+  }
+
+  /** Drop the player to 0 HP through the normal death path (revive offer, then game over). */
+  debugKillPlayer(): void {
+    const runState = this.debugTouch();
+    if (this.gameOverTriggered) return;
+    this.debugFlags.godMode = false;
+    runState.takeDamage(runState.getHealth() + runState.getShield(), "debug");
+    if (runState.isDead()) this.onPlayerDied();
+  }
+
+  /** Internal flags for debugging stuck states. */
+  debugState(): Record<string, unknown> {
+    return {
+      modalOpen: this.modalOpen,
+      paused: this.paused,
+      physicsPaused: this.physics.world.isPaused,
+      floorOverlayVisible: this.floorOverlayVisible,
+      gameOverTriggered: this.gameOverTriggered,
+      encounter:
+        this.encounter === null
+          ? null
+          : { room: this.encounter.room.id, wave: this.encounter.waveIndex, spawning: this.encounter.spawningNextWave },
+      pendingDrafts: this.pendingDrafts.length,
+      pickups: this.pickups.liveCount,
+      debugRun: RunState.get().isDebugRun(),
+      ...this.debugFlags,
+    };
+  }
+
+  /** Trigger every interactable in the current room (chest, shop, portal). */
+  debugInteract(): void {
+    this.debugTouch();
+    for (const interactable of [...this.interactables]) interactable.onInteract();
+  }
+
+  // ---- Run end ---------------------------------------------------------------
+
+  private async handleGameOver(victory: boolean): Promise<void> {
+    if (this.scene.isActive("GameOverScene")) return;
+    this.gameOverTriggered = true;
+    getAudioManager(this)?.stopMusic();
+
+    const runState = RunState.get();
+    let rank: number | null = null;
+
+    let soulsEarned = 0;
+    let officialScore = runState.getScore();
+    const runId = runState.getRunId();
+    // Runs touched by debug tools would fail validation anyway; never submit them.
+    if (runId !== null && !runState.isDebugRun()) {
+      try {
+        const response = await getPlatform().submitRun(runId, runState.toRunLog());
+        if (response !== null) {
+          rank = response.rank;
+          officialScore = response.score;
+          soulsEarned = response.soulsEarned;
+          MetaState.get().setSouls(response.souls);
+        }
+      } catch (error) {
+        // Never block the transition on a failed submission.
+        console.warn("Run submission failed", error);
+      }
+    }
+    MetaState.get().recordRunEnd(officialScore, 0);
+
+    Analytics.track(victory ? "run_end" : "death", {
+      floor: runState.getFloor(),
+      room: runState.getCurrentRoomId(),
+      score: officialScore,
+      hero: runState.hero.id,
+    });
+    if (!victory) Analytics.track("run_end", { floor: runState.getFloor(), score: officialScore, durationMs: Math.round(runState.getElapsedMs()), victory: false });
+    Analytics.flush();
+    getPlatform().gameplayStop();
+    EventBus.emit("game-over", officialScore, rank);
+    const data: GameOverData = { score: officialScore, rank, victory, soulsEarned, runId };
+    this.scene.start("GameOverScene", data);
+  }
+
+  private onPauseResume = (): void => {
+    this.paused = false;
+    this.physics.resume();
+  };
+
+  private onPauseQuit = (): void => {
+    this.gameOverTriggered = true;
+    void this.handleGameOver(false);
+  };
+
+  update(time: number, delta: number) {
+    this.actions = mergeActionFrames([this.readKeyboardFrame(), this.gamepad.read(this.input.gamepad), touchInput.frame()]);
+    if (this.floorOverlayVisible || this.gameOverTriggered || this.modalOpen) return;
+
+    if (this.actions.pausePressed) {
+      this.paused = true;
+      this.physics.pause();
+      EventBus.emit("pause-requested");
+      return;
+    }
+
+    if (this.actions.talentsPressed) {
+      this.openModal();
+      EventBus.emit("talents-opened");
+      return;
+    }
+    if (this.paused) return;
+
+    const input = this.readInput();
+    const actions = this.player.step(time, input, RunState.get().getStats());
+    for (const action of actions) this.resolveAction(action);
+    if (this.tutorialActive) this.updateTutorial(actions);
+
+    this.updateRooms();
+    this.updateInteractables();
+    this.updatePickups(delta);
+    this.updateStatuses(delta);
+
+    const bounds = this.physics.world.bounds;
+    this.playerProjectiles.cull(bounds);
+    this.enemyProjectiles.cull(bounds);
+  }
+}
+

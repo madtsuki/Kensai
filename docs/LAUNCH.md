@@ -7,18 +7,18 @@ preparation is done in the repo; each item says what is already in place.
 
 - [ ] **Balance pass** from a closed playtest. Use `/admin/analytics` (set
       `ADMIN_EMAILS`) for D1 retention, median floor, run length and deaths by
-      floor; tune `game/content/balance.ts`.
+      floor; tune `packages/game/content/balance.ts`.
 - [ ] **Trailer GIF / screenshots** for the landing page and store pages
       (record a run on floor 1 and a boss fight; 10–15 s, under 5 MB).
-- [ ] **Privacy page review** (`app/privacy/page.tsx`): describes what the code
+- [ ] **Privacy page review** (`apps/web/app/privacy/page.tsx`): describes what the code
       collects today; have it reviewed before ads go live.
 - [ ] **Performance check** on a mid-range laptop: 60 fps with ~40 enemies on
       screen (projectiles, damage numbers and pickups are pooled).
 
 ## itch.io
 
-1. `KENSAI_PLATFORM=itch pnpm build:game` → `dist-game/` (offline, no ads).
-2. Zip the contents of `dist-game/` and upload as an HTML5 game
+1. `KENSAI_PLATFORM=itch pnpm build:game` → `apps/game-standalone/dist/` (offline, no ads).
+2. Zip the contents of `apps/game-standalone/dist/` and upload as an HTML5 game
    (viewport 1280×800, "fullscreen button" on).
 3. Credits: link `/credits` text (Ninja Adventure pack by Pixel-boy & AAA, CC0).
 

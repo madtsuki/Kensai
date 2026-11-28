@@ -9,7 +9,7 @@ pnpm build        # Uses webpack (Turbopack build has known issues with /game)
 pnpm start        # Production server
 ```
 
-Add `.env.local` with `DATABASE_URL` for the health API. See [API_AND_DATABASE.md](API_AND_DATABASE.md).
+Add `apps/web/.env.local` with `DATABASE_URL` for the health API. See [API_AND_DATABASE.md](API_AND_DATABASE.md).
 
 ## Overview
 
@@ -37,7 +37,7 @@ The `PhaserGame` component:
 
 ### EventBus
 
-`game/EventBus.ts` provides a simple pub/sub for communication between React and Phaser:
+`packages/game/EventBus.ts` provides a simple pub/sub for communication between React and Phaser:
 
 - **`current-scene-ready`** – Emitted when the main game scene is ready. React can use this to get a reference to the scene (e.g., for UI updates, score display).
 
@@ -53,7 +53,7 @@ User visits /game
 
 API routes (e.g. /api/health)
     → Next.js Route Handler
-    → lib/db.ts (Neon serverless)
+    → packages/db (Drizzle + postgres-js)
     → PostgreSQL
 ```
 
