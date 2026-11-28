@@ -125,7 +125,7 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `packages/game/content/` | Data-only content: heroes, enemies, talents, types |
 | `packages/game/state/RunState.ts` | Per-run state: health, score, gold, talents, stats, seed, RNG, hooks |
 | `packages/game/state/MetaState.ts` | Persistent progression mirror: souls, unlocks (from the server profile), selected hero and skins |
-| `packages/game/shared/runLog.ts`, `packages/game/shared/validation/` | Run log schema, server-side run validation against the floor seeds, live checkpoint checks (`checkpoints.ts`), behavior signals for valid runs (`suspicion.ts`: pace, damage, accuracy, kill caps, score share → `runs.suspicion`) |
+| `packages/game/shared/runLog.ts`, `packages/game/shared/validation/` | Run log schema, server-side run validation against the floor seeds, live checkpoint checks (`checkpoints.ts`), behavior signals for valid runs (`suspicion.ts`: pace, damage, accuracy, kill caps, score share, medal rates → `runs.suspicion`), medal cross-checks (`medals.ts`: each medal against its room's stats and clear checkpoint; a mismatch flags the run as `impossible_medal` instead of rejecting it) |
 | `apps/website/lib/runSeeds.ts` | Client and per-floor seeds derived from the stored run seed with `AUTH_SECRET`; next floor revealed on boss-clear checkpoints |
 | `apps/website/lib/boards.ts` | UTC days, ISO weeks, HMAC daily seeds |
 | `packages/game/ui/LeaderboardPanel.ts` | In-game leaderboard (daily run, week, all time) |

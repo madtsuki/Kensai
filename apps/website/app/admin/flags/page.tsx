@@ -23,6 +23,7 @@ const rowSchema = z.object({
   score: z.coerce.number(),
   suspicion_score: z.coerce.number().nullable(),
   flags: z.array(z.string()).nullable(),
+  medal_issue: z.string().nullable(),
   ended_at: z.union([z.string(), z.date()]).nullable(),
 });
 
@@ -33,6 +34,7 @@ async function loadRows(): Promise<FlaggedRow[]> {
     SELECT r.id, r.user_id, u.display_name, u.email, u.is_guest, u.shadowbanned, r.flagged, r.mode, r.score,
       (r.suspicion->>'score')::int AS suspicion_score,
       ARRAY(SELECT jsonb_array_elements_text(COALESCE(r.suspicion->'flags', '[]'::jsonb))) AS flags,
+      r.suspicion->>'medalIssue' AS medal_issue,
       r.ended_at
     FROM runs r JOIN users u ON u.id = r.user_id
     WHERE r.status = 'submitted' AND (r.flagged OR u.shadowbanned OR (r.suspicion->>'score')::int > 0)
@@ -97,7 +99,10 @@ export default async function FlagsPage() {
                   <td>{row.mode}</td>
                   <td className="text-right pr-4">{row.score}</td>
                   <td className="text-right pr-4">{row.suspicion_score ?? "–"}</td>
-                  <td className="text-xs">{(row.flags ?? []).join(", ") || "–"}</td>
+                  <td className="text-xs">
+                    {(row.flags ?? []).join(", ") || "–"}
+                    {row.medal_issue !== null && <div className="text-muted-foreground">{row.medal_issue}</div>}
+                  </td>
                   <td className="text-xs">{row.ended_at === null ? "–" : new Date(row.ended_at).toISOString().slice(0, 16).replace("T", " ")}</td>
                   <td>
                     <Toggle action={setRunFlagged} id={row.id} value={!row.flagged} label={row.flagged ? "Unflag" : "Flag"} />

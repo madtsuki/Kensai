@@ -14,6 +14,7 @@ import { assessRun, isSuspicious, type SuspicionReport } from "@kensai/game/shar
 import { recordFlaggedRun, visibleToViewer } from "@/lib/shadowban";
 import { checkLogAgainstCheckpoints, CheckpointTracker, type RecordedCheckpoint } from "@kensai/game/shared/validation/checkpoints";
 import { floorPlanner, floorSeedFor } from "@/lib/runSeeds";
+import { checkMedals } from "@kensai/game/shared/validation/medals";
 
 const idSchema = z.uuid();
 const countSchema = z.object({ value: z.coerce.number() });
@@ -38,7 +39,10 @@ function validateSubmission(run: StoredRun, log: RunLog, serverElapsedMs: number
   if (mismatch !== null) return { ok: false, reason: mismatch };
   const validation = validateRun((floor) => floorSeedFor(run.seed, floor), log, unlocks);
   if (!validation.ok) return validation;
-  return { ok: true, score: validation.score, suspicion: assessRun(log, replayed.tracker.timings(), validation.score, planFor) };
+  // Medals that don't add up flag the run instead of rejecting it, so the reply tells a forger nothing.
+  const tracker = replayed.tracker;
+  const medalIssue = checkMedals(log, (floor, roomId) => tracker.medalsFor(floor, roomId), planFor);
+  return { ok: true, score: validation.score, suspicion: assessRun(log, tracker.timings(), validation.score, planFor, medalIssue) };
 }
 
 /**

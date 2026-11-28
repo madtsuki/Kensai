@@ -80,6 +80,50 @@ describe("assessRun", () => {
   });
 });
 
+describe("assessRun medal signals", () => {
+  const human = (index: number, planned: number) => ({
+    kills: planned,
+    damageTaken: 4 + index,
+    attacks: planned * 4,
+    hits: planned * 3,
+    dodges: 2,
+  });
+
+  it("flags medals that don't add up and keeps the reason", () => {
+    const { log, timings, score } = run((index, planned) => ({ room: human(index, planned), clearRatio: 2 + index * 0.4 }));
+    const report = assessRun(log, timings, score, planFor, "room medal despite damage in room 1,0 on floor 1");
+    expect(report.flags).toContain("impossible_medal");
+    expect(report.score).toBeGreaterThanOrEqual(SUSPICION_THRESHOLDS.flagScore);
+    expect(report.medalIssue).toMatch(/despite damage/);
+  });
+
+  it("flags too many rare medals and the same kill medal in every room", () => {
+    const { log, timings, score } = run((index, planned) => ({
+      room: {
+        ...human(index, planned),
+        medals: [
+          { medal: "quad_slash", atMs: index * 60_000 + 10 },
+          { medal: "last_breath", atMs: index * 60_000 + 11 },
+        ],
+      },
+      clearRatio: 2 + index * 0.4,
+    }));
+    const report = assessRun(log, timings, score, planFor);
+    expect(report.features.rareMedalsPerRoom).toBe(2);
+    expect(report.features.uniformMedalShare).toBe(1);
+    expect(report.flags).toEqual(expect.arrayContaining(["medal_rate", "uniform_medals"]));
+    expect(report.medalIssue).toBeUndefined();
+  });
+
+  it("leaves an occasional medal alone", () => {
+    const { log, timings, score } = run((index, planned) => ({
+      room: { ...human(index, planned), medals: index % 3 === 0 ? [{ medal: "double_slash", atMs: index * 60_000 + 10 }] : [] },
+      clearRatio: 2 + ((index * 7) % 5) * 0.6,
+    }));
+    expect(assessRun(log, timings, score, planFor).flags).toEqual([]);
+  });
+});
+
 describe("maxScoreForRun", () => {
   it("is at least the score of any valid run on the same floors", () => {
     const { log, score } = run((_index, _planned, cap) => ({ room: { kills: cap }, clearRatio: 3 }));
