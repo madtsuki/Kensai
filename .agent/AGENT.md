@@ -158,7 +158,7 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `game/debug/` | Dev-only debug overlay (`DebugOverlayScene`, F9) and `DEBUG_TOOLS_ENABLED` |
 | `e2e/` | Playwright smoke tests (`playwright.config.ts`) |
 | `**/*.test.ts` | Vitest unit tests (`vitest.config.ts`) |
-| `.github/workflows/ci.yml` | CI: lint, typecheck, unit tests, build, e2e |
+| `.github/workflows/ci.yml` | CI: lint, typecheck, unit tests, build, e2e. Manual only for now (`workflow_dispatch`) |
 | `docs/ROADMAP.md` | v1 phases, stacked PR branches, glossary |
 
 **Important:** If you change the file structure (new folders, moved files, renamed modules), update this section to reflect the new structure.
