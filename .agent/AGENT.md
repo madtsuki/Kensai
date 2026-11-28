@@ -387,7 +387,7 @@ Run everything from the repo root. Root scripts call `turbo run <task>` (cached 
 
 ```bash
 pnpm install
-pnpm dev          # Web app, http://localhost:3000
+pnpm dev          # Applies pending migrations (warns if the DB is down), then web app at http://localhost:3000
 pnpm build        # Web app; uses webpack (Turbopack build has known issues with /game)
 pnpm start        # Production server
 pnpm lint         # ESLint in every package (no default exports outside Next.js files)
@@ -400,7 +400,7 @@ pnpm db:migrate   # Also db:create (generate a migration), db:studio, db:reset
 
 One package only: `pnpm turbo run test --filter=@kensai/game`. Add a dependency: `pnpm --filter @kensai/website add <name>`.
 
-Add `apps/website/.env.local` with `DATABASE_URL` and `AUTH_SECRET` (Next reads it from the app folder). `pnpm db:migrate` reads `DATABASE_URL` from the shell environment.
+Add `apps/website/.env.local` with `DATABASE_URL` and `AUTH_SECRET` (Next reads it from the app folder). `pnpm db:migrate` reads `DATABASE_URL` from the shell environment, falling back to `apps/website/.env.local` (never on Vercel).
 
 **Deploys:** the Vercel project's Root Directory is `apps/website`. Vercel runs `pnpm vercel-build` (`apps/website/vercel.json`), which applies migrations (`packages/db/migrate.mjs`) before `next build`. PRs get preview deploys on their own Neon branch; `main` deploys production. `/api/health` reports DB status, `VERCEL_ENV` and commit. Setup steps: `docs/API_AND_DATABASE.md`.
 

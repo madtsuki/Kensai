@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "turbo run dev --filter=@kensai/website --env-mode=loose",
+    "dev": "pnpm --filter @kensai/db migrate:dev && turbo run dev --filter=@kensai/website --env-mode=loose",
     "build": "turbo run build --filter=@kensai/website",
     "start": "pnpm --filter @kensai/website start",
     "lint": "turbo run lint",
