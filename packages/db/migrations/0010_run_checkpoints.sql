@@ -1,0 +1,1 @@
+ALTER TABLE "runs" ADD COLUMN "checkpoints" jsonb DEFAULT '[]'::jsonb NOT NULL;

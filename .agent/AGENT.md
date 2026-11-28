@@ -125,7 +125,8 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `packages/game/content/` | Data-only content: heroes, enemies, talents, types |
 | `packages/game/state/RunState.ts` | Per-run state: health, score, gold, talents, stats, seed, RNG, hooks |
 | `packages/game/state/MetaState.ts` | Persistent progression mirror: souls, unlocks (from the server profile), selected hero and skins |
-| `packages/game/shared/runLog.ts`, `packages/game/shared/validation/` | Run log schema and server-side run validation against the seed |
+| `packages/game/shared/runLog.ts`, `packages/game/shared/validation/` | Run log schema, server-side run validation against the floor seeds, live checkpoint checks (`checkpoints.ts`), behavior signals for valid runs (`suspicion.ts`: pace, damage, accuracy, kill caps, score share → `runs.suspicion`) |
+| `apps/website/lib/runSeeds.ts` | Client and per-floor seeds derived from the stored run seed with `AUTH_SECRET`; next floor revealed on boss-clear checkpoints |
 | `apps/website/lib/boards.ts` | UTC days, ISO weeks, HMAC daily seeds |
 | `packages/game/ui/LeaderboardPanel.ts` | In-game leaderboard (daily run, week, all time) |
 | `packages/game/platform/` | PlatformAdapter + web/itch/crazygames implementations, rewarded/interstitial ads, interstitial pacing |
@@ -143,7 +144,8 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `packages/settings/consent.ts`, `apps/website/components/ConsentBanner.tsx`, `apps/website/components/LegalLinks.tsx` | Consent (analytics, ads; off until chosen, GPC honored), banner, footer and legal links; see `docs/CONSENT.md` |
 | `apps/website/lib/legal.ts`, `apps/website/lib/retention.ts` | Minimum age; data retention (analytics events pruned after 13 months) |
 | `docs/LAUNCH.md` | Manual launch checklist (itch.io, CrazyGames, domain, balance pass) |
-| `apps/website/app/admin/analytics` | Dashboard (D1 retention, median floor/run length, ad completion, deaths by floor) for ADMIN_EMAILS |
+| `apps/website/app/admin/analytics` | Dashboard (D1 retention, median floor/run length, ad completion, deaths by floor, cheat-signal flags and distributions) for ADMIN_EMAILS |
+| `apps/website/app/admin/flags`, `apps/website/lib/shadowban.ts`, `apps/website/lib/admin.ts` | Shadowbans: suspicious runs are flagged on submit, players with 3 flagged runs are shadowbanned; both are hidden from everyone else's leaderboards but still shown to the player. Admin review page (flag/unflag, ban/unban) via server actions; `currentAdmin()` guards admin pages |
 | `packages/game/shared/meta.ts` | Souls formula and unlock catalog (heroes, wider drafts, augment pools, skins), shared with the API |
 | `apps/website/lib/auth.ts` | Better Auth server config (`getAuth()`, built lazily): email + password, guests (anonymous plugin), Google/Discord, bearer tokens, email links, rate limits; served by `apps/website/app/api/auth/[...all]` |
 | `apps/website/lib/authClient.ts`, `apps/website/lib/authLinks.ts`, `apps/website/lib/oauthProviders.ts` | Browser auth client; email-link callback paths, error messages and the sign-up terms header; configured OAuth providers |
@@ -334,26 +336,27 @@ The project uses:
 
 | Event | API Call |
 |-------|----------|
-| Hero picked in HeroSelectScene | `POST /api/runs` `{ heroId, mode }` → `{ runId, seed, boardDate }`; standard = random seed, daily = the UTC day's seed |
-| Run ends (death, quit, victory) | `POST /api/runs/:id/complete` with `RunState.toRunLog()`; the server regenerates floors, validates (`packages/game/shared/validation/validateRun.ts`) and computes the score → rank, score, souls |
+| Hero picked in HeroSelectScene | `POST /api/runs` `{ heroId, mode }` → `{ runId, seed, floorSeed, boardDate }`; standard = random seed, daily = the UTC day's seed. The stored seed stays on the server: `seed` drives the client's random streams, `floorSeed` is floor 1 (`apps/website/lib/runSeeds.ts`) |
+| Room entered or cleared (ranked runs) | `POST /api/runs/:id/checkpoint` `{ seq, kind, floor, roomId }`, queued in order by `RunState` (`packages/game/state/CheckpointQueue.ts`); the server stamps its own time and checks it (`packages/game/shared/validation/checkpoints.ts`). A boss clear returns `nextFloorSeed`. A checkpoint that can't be delivered makes the run unranked (never submitted) |
+| Run ends (death, quit, victory) | `POST /api/runs/:id/complete` with `RunState.toRunLog()`; the server regenerates floors, checks the log against the stored checkpoints, validates (`packages/game/shared/validation/validateRun.ts`) and computes the score → rank, score, souls |
 | Page load (/kensai) | `GET /api/profile` → souls and unlocks into `MetaState` |
 | Unlock bought (hero select or profile page) | `POST /api/profile/unlock` |
 | Account (auth pages, profile page) | Better Auth through `authClient`: `signUp.email`, `signIn.email`, `signIn.social`, `signIn.anonymous`, `requestPasswordReset`, `resetPassword`, `sendVerificationEmail`, `revokeOtherSessions`, `signOut`. Ours: `PATCH /api/account` (rename), `DELETE /api/account` (`{ confirm: "DELETE" }`), `GET /api/account/export` |
-| Stats page, menu leaderboard | `GET /api/runs` (history), `GET /api/leaderboard?board=daily|weekly|alltime&mode=standard|daily&date=&limit=` (best per player) |
+| Stats page, menu leaderboard | `GET /api/runs` (history), `GET /api/leaderboard?board=daily|weekly|alltime&mode=standard|daily&date=&limit=` (best per player; flagged runs and shadowbanned players only show to themselves) |
 
 ### Database
 
 | Table | Purpose |
 |-------|---------|
-| `users` | Accounts and guests. Better Auth's user: `display_name` is its `name`, `is_guest` its `isAnonymous`. Guests have a placeholder email on `guest.kensai.invalid`. Names show on boards only once `email_verified` |
+| `users` | Accounts and guests. Better Auth's user: `display_name` is its `name`, `is_guest` its `isAnonymous`. Guests have a placeholder email on `guest.kensai.invalid`. Names show on boards only once `email_verified`. `shadowbanned` hides all their runs from others |
 | `sessions` | Better Auth sessions (1 year); deleting a row signs that device out |
 | `accounts` | Sign-in methods per user: `credential` (scrypt password hash), `google`, `discord` |
 | `verifications` | Email verification and password reset values |
 | `auth_rate_limits` | Better Auth's per-IP limits on `/api/auth/*` |
-| `runs` | One row per run: seed, mode, hero, status (active → submitted/rejected), result, score, souls |
+| `runs` | One row per run: seed (server only), mode, hero, status (active → submitted/rejected), result, score, souls, server-timestamped `checkpoints`, `suspicion` report, `flagged` (hidden from others' boards) |
 | `player_profiles` | Souls, unlocks, stat totals per user |
 | `user_settings` | Game settings JSON |
-| `rate_limits` | Token buckets (`apps/website/lib/rateLimit.ts`) for run start/complete, per-email sign-in and password reset, unlocks, account changes and export |
+| `rate_limits` | Token buckets (`apps/website/lib/rateLimit.ts`) for run start/checkpoint/complete, per-email sign-in and password reset, unlocks, account changes and export |
 
 The client never sends a score: `packages/game/shared/scoring.ts` (`computeScore`) is the single score formula, used for the HUD and recomputed by the server from the validated run log.
 

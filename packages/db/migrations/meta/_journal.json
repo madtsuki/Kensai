@@ -71,6 +71,27 @@
       "when": 1795832356105,
       "tag": "0009_better_auth",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795845649216,
+      "tag": "0010_run_checkpoints",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795846415300,
+      "tag": "0011_run_suspicion",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795846550339,
+      "tag": "0012_shadowbans",
+      "breakpoints": true
     }
   ]
 }

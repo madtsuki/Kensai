@@ -30,13 +30,21 @@ import {
   createInitialCounters,
   type RunCounterKey,
 } from "./types";
+import { CheckpointQueue, type SendCheckpoint } from "./CheckpointQueue";
 
 export interface StartRunOptions {
   readonly hero: HeroProfile;
   readonly runId: string | null;
   /** Omit for a fresh random seed. */
   readonly seed?: string;
+  /** Floor 1's seed from the server. Offline runs generate floors from `seed`. */
+  readonly floorSeed?: string;
+  /** Reports room enters and clears to the server (ranked runs only). */
+  readonly sendCheckpoint?: SendCheckpoint;
 }
+
+/** Longest the next floor or the run submission waits for pending checkpoints. */
+export const CHECKPOINT_FLUSH_TIMEOUT_MS = 8000;
 
 export function heroBaseStats(hero: HeroProfile): StatBlock {
   return makeBaseStats({
@@ -94,6 +102,10 @@ export class RunState {
   private victory = false;
   /** Debug tools touched this run: it is never submitted for a score. */
   private debugUsed = false;
+  /** A checkpoint or floor seed went missing: the run plays on but is never submitted. */
+  private unranked = false;
+  private readonly floorSeeds = new Map<number, string>();
+  private readonly checkpoints: CheckpointQueue | null;
 
   private constructor(options: StartRunOptions, now: number) {
     this.hero = options.hero;
@@ -102,7 +114,19 @@ export class RunState {
     this.talentTree = getTalentTree(options.hero.talentTreeId ?? DEFAULT_TALENT_TREE_ID);
     this.startedAt = now;
     this.floorStartedAt = now;
-    this.floorPlan = generateFloor(this.rng.seed, 1);
+    if (options.floorSeed !== undefined) this.floorSeeds.set(1, options.floorSeed);
+    else if (options.runId !== null) this.unranked = true;
+    this.checkpoints =
+      options.runId !== null && options.sendCheckpoint !== undefined
+        ? new CheckpointQueue({
+            send: options.sendCheckpoint,
+            onFloorSeed: (floor, seed) => this.floorSeeds.set(floor, seed),
+            onFailure: () => {
+              this.unranked = true;
+            },
+          })
+        : null;
+    this.floorPlan = generateFloor(this.floorSeedFor(1), 1);
     this.currentRoomId = this.floorPlan.startRoomId;
     this.visitedRooms.add(this.currentRoomId);
     this.clearedRooms.add(this.currentRoomId);
@@ -139,6 +163,28 @@ export class RunState {
 
   get seed(): string {
     return this.rng.seed;
+  }
+
+  /**
+   * Seed a floor is generated from: the server's floor seed on ranked runs,
+   * the run seed offline. A ranked run missing one falls back and is unranked.
+   */
+  private floorSeedFor(floor: number): string {
+    const seed = this.floorSeeds.get(floor);
+    if (seed !== undefined) return seed;
+    if (this.runId !== null) this.unranked = true;
+    return this.rng.seed;
+  }
+
+  /** Wait (bounded) for queued checkpoints, e.g. the boss clear that reveals the next floor. */
+  async flushCheckpoints(timeoutMs: number = CHECKPOINT_FLUSH_TIMEOUT_MS): Promise<void> {
+    if (this.checkpoints === null) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, timeoutMs);
+    });
+    await Promise.race([this.checkpoints.flush(), timeout]);
+    clearTimeout(timer);
   }
 
   // ---- Stats -------------------------------------------------------------
@@ -197,6 +243,8 @@ export class RunState {
     }
     const reduced = amount * (1 - this.stats.armor);
     this.damageTaken += reduced;
+    const entry = this.currentLogEntry();
+    if (entry !== undefined) entry.damageTaken = Math.round((entry.damageTaken + reduced) * 10) / 10;
     this.health = Math.max(0, this.health - reduced);
     this.hooks.emit("onDamaged", { amount: reduced, sourceId });
     EventBus.emit("game-state-changed");
@@ -422,9 +470,37 @@ export class RunState {
     EventBus.emit("game-state-changed");
   }
 
+  /** Melee swing or shot fired, for the run log's behavior signals. */
+  recordAttack(): void {
+    const entry = this.currentLogEntry();
+    if (entry !== undefined) entry.attacks += 1;
+  }
+
+  /** A direct hit on an enemy (not a burn or poison tick). */
+  recordHit(): void {
+    const entry = this.currentLogEntry();
+    if (entry !== undefined) entry.hits += 1;
+  }
+
+  recordDodge(): void {
+    const entry = this.currentLogEntry();
+    if (entry !== undefined) entry.dodges += 1;
+  }
+
   private logRoomEntry(roomId: string, cleared: boolean): void {
     const now = Math.max(0, Math.round(this.getElapsedMs()));
-    this.roomLog.push({ floor: this.floor, roomId, enteredAtMs: now, clearedAtMs: cleared ? now : null, kills: 0, eliteKills: 0 });
+    this.roomLog.push({
+      floor: this.floor,
+      roomId,
+      enteredAtMs: now,
+      clearedAtMs: cleared ? now : null,
+      kills: 0,
+      eliteKills: 0,
+      damageTaken: 0,
+      attacks: 0,
+      hits: 0,
+      dodges: 0,
+    });
   }
 
   private currentLogEntry(): { -readonly [K in keyof RoomLog]: RoomLog[K] } | undefined {
@@ -443,7 +519,10 @@ export class RunState {
     if (this.currentRoomId === roomId) return;
     this.currentRoomId = roomId;
     // Log only the first visit; backtracking through cleared rooms adds nothing.
-    if (!this.visitedRooms.has(roomId)) this.logRoomEntry(roomId, false);
+    if (!this.visitedRooms.has(roomId)) {
+      this.logRoomEntry(roomId, false);
+      this.checkpoints?.push("enter", this.floor, roomId);
+    }
     this.visitedRooms.add(roomId);
     EventBus.emit("game-state-changed");
   }
@@ -462,6 +541,7 @@ export class RunState {
         break;
       }
     }
+    this.checkpoints?.push("clear", this.floor, roomId);
     EventBus.emit("game-state-changed");
     return true;
   }
@@ -470,11 +550,11 @@ export class RunState {
     return this.floor >= FLOOR_COUNT;
   }
 
-  /** Move to the next floor: generate its plan from the run seed and reset room tracking. */
+  /** Move to the next floor: generate its plan from its seed and reset room tracking. */
   advanceFloor(): void {
     this.floorsCleared += 1;
     this.floor += 1;
-    this.floorPlan = generateFloor(this.rng.seed, this.floor);
+    this.floorPlan = generateFloor(this.floorSeedFor(this.floor), this.floor);
     this.currentRoomId = this.floorPlan.startRoomId;
     this.visitedRooms = new Set([this.currentRoomId]);
     this.clearedRooms = new Set([this.currentRoomId]);
@@ -491,6 +571,11 @@ export class RunState {
 
   isDebugRun(): boolean {
     return this.debugUsed;
+  }
+
+  /** A server run that can still be submitted: no debug tools, no lost checkpoints or floor seeds. */
+  isRanked(): boolean {
+    return this.runId !== null && !this.debugUsed && !this.unranked;
   }
 
   /** Counts the last floor as cleared on victory. */

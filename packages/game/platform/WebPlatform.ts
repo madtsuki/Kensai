@@ -1,5 +1,6 @@
 import { ApiService, type LeaderboardBoard, type RunMode } from "../services/ApiService";
 import type { RunLog } from "../shared/runLog";
+import type { CheckpointRequest } from "../shared/validation/checkpoints";
 import { consentAllows } from "@kensai/settings/consent";
 import { AD_PLACEMENTS, InterstitialPacer, type AdPlacement, type AdResult, type AnalyticsEvent, type PlatformAdapter } from "./PlatformAdapter";
 
@@ -83,6 +84,10 @@ export class WebPlatform implements PlatformAdapter {
 
   async startRun(heroId: string, mode: RunMode) {
     return this.online ? ApiService.startRun(heroId, mode) : null;
+  }
+
+  async sendCheckpoint(runId: string, checkpoint: CheckpointRequest) {
+    return this.online ? ApiService.sendCheckpoint(runId, checkpoint) : null;
   }
 
   async submitRun(runId: string, log: RunLog) {

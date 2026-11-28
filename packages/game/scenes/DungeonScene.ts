@@ -49,6 +49,7 @@ import { draftChoiceCount, isAugmentAvailable } from "../shared/meta";
 import type { StatusKind } from "../combat/StatusEffects";
 import { getAudioManager } from "../services/AudioManager";
 import { getPlatform } from "../platform";
+import type { CheckpointRequest } from "../shared/validation/checkpoints";
 import { Analytics } from "../services/Analytics";
 import { GamepadReader } from "../input/gamepad";
 import { EMPTY_ACTION_FRAME, mergeActionFrames, type ActionFrame } from "../input/actions";
@@ -144,6 +145,8 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
   private paused = false;
   private runId: string | null = null;
   private seed: string | undefined = undefined;
+  private floorSeed: string | undefined = undefined;
+  private advancingFloor = false;
   private heroId: string | undefined = undefined;
   private readonly gamepad = new GamepadReader();
   /** This frame's merged keyboard/mouse, gamepad and touch actions. */
@@ -160,6 +163,8 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
   init(data: Partial<DungeonSceneData>) {
     this.runId = data.runId ?? null;
     this.seed = data.seed;
+    this.floorSeed = data.floorSeed;
+    this.advancingFloor = false;
     this.continueRun = data.continueRun ?? false;
     this.heroId = data.heroId;
     this.mode = data.mode ?? this.mode;
@@ -212,7 +217,14 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
 
     this.heroProfile = this.continueRun ? RunState.get().hero : resolveV1Hero(this.heroId);
     if (!this.continueRun) {
-      RunState.start({ hero: this.heroProfile, runId: this.runId, ...(this.seed !== undefined && { seed: this.seed }) });
+      const runId = this.runId;
+      RunState.start({
+        hero: this.heroProfile,
+        runId,
+        ...(this.seed !== undefined && { seed: this.seed }),
+        ...(this.floorSeed !== undefined && { floorSeed: this.floorSeed }),
+        ...(runId !== null && { sendCheckpoint: (checkpoint: CheckpointRequest) => getPlatform().sendCheckpoint(runId, checkpoint) }),
+      });
     }
     const runState = RunState.get();
     const plan = runState.getFloorPlan();
@@ -678,23 +690,36 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
   }
 
   private onFloorContinue = (): void => {
-    RunState.get().advanceFloor();
+    if (this.advancingFloor) return;
+    this.advancingFloor = true;
+    void this.continueToNextFloor();
+  };
+
+  /** The boss-clear checkpoint carries the next floor's seed; wait for it (bounded) first. */
+  private async continueToNextFloor(): Promise<void> {
+    const runState = RunState.get();
+    await runState.flushCheckpoints();
+    if (!this.scene.isActive()) return;
+    runState.advanceFloor();
     const data: DungeonSceneData = { runId: this.runId, continueRun: true };
     this.scene.restart(data);
-  };
+  }
 
   // ---- Player actions ------------------------------------------------------
 
   private resolveAction(action: PlayerAction): void {
     switch (action.kind) {
       case "melee":
+        RunState.get().recordAttack();
         this.performMelee(action.step, action.angle);
         return;
       case "ranged":
+        RunState.get().recordAttack();
         this.performRanged(action.angle);
         return;
       case "dodge":
         getAudioManager(this)?.playSfx("dodge");
+        RunState.get().recordDodge();
         RunState.get().hooks.emit("onDodge", { x: this.player.x, y: this.player.y });
         return;
       default: {
@@ -802,6 +827,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     }
 
     runState.incrementCounter("damageDealt", roll.amount);
+    if (source !== "effect") runState.recordHit();
     runState.hooks.emit("onHit", {
       targetId: enemy.enemyId,
       damage: roll.amount,
@@ -1434,8 +1460,10 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     let soulsEarned = 0;
     let officialScore = runState.getScore();
     const runId = runState.getRunId();
-    // Runs touched by debug tools would fail validation anyway; never submit them.
-    if (runId !== null && !runState.isDebugRun()) {
+    // The last clear has to reach the server before the log that claims it.
+    await runState.flushCheckpoints();
+    // Debug runs and runs that lost a checkpoint would fail validation; never submit them.
+    if (runId !== null && runState.isRanked()) {
       try {
         const response = await getPlatform().submitRun(runId, runState.toRunLog());
         if (response !== null) {

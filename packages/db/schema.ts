@@ -15,6 +15,8 @@ import {
 } from "drizzle-orm/pg-core";
 import type { GameSettings } from "@kensai/settings/settings";
 import type { RunLog } from "@kensai/game/shared/runLog";
+import type { RecordedCheckpoint } from "@kensai/game/shared/validation/checkpoints";
+import type { SuspicionReport } from "@kensai/game/shared/validation/suspicion";
 
 export const users = pgTable(
   "users",
@@ -31,6 +33,8 @@ export const users = pgTable(
     isGuest: boolean("is_guest").notNull().default(false),
     /** Set once the player proves they own the email (link, reset or OAuth). Names show on boards only after this. */
     emailVerified: boolean("email_verified").notNull().default(false),
+    /** Hidden from everyone else's leaderboards (lib/shadowban.ts). The player is never told. */
+    shadowbanned: boolean("shadowbanned").notNull().default(false),
     image: text("image"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -135,6 +139,12 @@ export const runs = pgTable(
     soulsEarned: integer("souls_earned").notNull().default(0),
     /** A rewarded ad doubled this run's souls (at most once). */
     soulsDoubled: boolean("souls_doubled").notNull().default(false),
+    /** Room enters and clears stamped with the server clock while the run is played (validation/checkpoints.ts). */
+    checkpoints: jsonb("checkpoints").$type<RecordedCheckpoint[]>().notNull().default([]),
+    /** Behavior signals for submitted runs (validation/suspicion.ts); null for runs before they existed. */
+    suspicion: jsonb("suspicion").$type<SuspicionReport>(),
+    /** Suspicion score reached the flag score, or an admin flagged it: hidden from others' boards. */
+    flagged: boolean("flagged").notNull().default(false),
   },
   (table) => [
     index("runs_user_id_idx").on(table.userId),

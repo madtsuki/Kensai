@@ -7,6 +7,8 @@ import type {
   StartRunResponse,
 } from "../services/ApiService";
 import type { RunLog } from "../shared/runLog";
+import type { CheckpointRequest } from "../shared/validation/checkpoints";
+import type { CheckpointReply } from "../state/CheckpointQueue";
 
 export const AD_PLACEMENTS = ["revive", "rerollDraft", "doubleSouls"] as const;
 export type AdPlacement = (typeof AD_PLACEMENTS)[number];
@@ -38,6 +40,8 @@ export interface PlatformAdapter {
   showInterstitial(): Promise<void>;
 
   startRun(heroId: string, mode: RunMode): Promise<StartRunResponse | null>;
+  /** Live room enter/clear report for ranked runs; null when offline or signed out. */
+  sendCheckpoint(runId: string, checkpoint: CheckpointRequest): Promise<CheckpointReply | null>;
   submitRun(runId: string, log: RunLog): Promise<CompleteRunResponse | null>;
   claimDoubleSouls(runId: string): Promise<{ readonly souls: number } | null>;
   getLeaderboard(board: LeaderboardBoard, mode: RunMode, limit: number): Promise<LeaderboardEntry[] | null>;

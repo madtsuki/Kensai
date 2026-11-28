@@ -1,5 +1,7 @@
 import { z } from "zod";
 import type { RunLog } from "../shared/runLog";
+import type { CheckpointRequest } from "../shared/validation/checkpoints";
+import type { CheckpointReply } from "../state/CheckpointQueue";
 import { apiFetch, clearAuthToken, readAuthToken, storeAuthToken } from "@kensai/api-client/apiFetch";
 
 const leaderboardEntrySchema = z.object({
@@ -14,7 +16,16 @@ const leaderboardEntrySchema = z.object({
 const doubleSoulsResponseSchema = z.object({ souls: z.number(), bonus: z.number() });
 const eventsResponseSchema = z.object({ ok: z.boolean() });
 
-const startRunResponseSchema = z.object({ runId: z.string(), seed: z.string(), mode: z.string(), boardDate: z.string().nullable() });
+const startRunResponseSchema = z.object({
+  runId: z.string(),
+  /** Seed for the client's random streams. */
+  seed: z.string(),
+  /** Floor 1's seed; later floors arrive with the boss-clear checkpoint. */
+  floorSeed: z.string(),
+  mode: z.string(),
+  boardDate: z.string().nullable(),
+});
+const checkpointResponseSchema = z.object({ ok: z.boolean(), nextFloorSeed: z.string().optional() });
 const completeRunResponseSchema = z.object({ rank: z.number(), score: z.number(), soulsEarned: z.number(), souls: z.number() });
 const leaderboardResponseSchema = z.object({ leaderboard: z.array(leaderboardEntrySchema) });
 
@@ -130,6 +141,23 @@ export class ApiService {
       method: "POST",
       body: JSON.stringify({ heroId, mode }),
     });
+  }
+
+  /**
+   * Report a room enter or clear; the server stamps the time. A boss clear
+   * returns the next floor's seed. A 4xx other than 429 means the server
+   * will never accept this checkpoint (e.g. the run was rejected): `refused`.
+   */
+  static async sendCheckpoint(runId: string, checkpoint: CheckpointRequest): Promise<CheckpointReply | null> {
+    try {
+      return await fetchApi(`/api/runs/${encodeURIComponent(runId)}/checkpoint`, checkpointResponseSchema, {
+        method: "POST",
+        body: JSON.stringify(checkpoint),
+      });
+    } catch (error) {
+      if (error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 429) return { refused: true };
+      throw error;
+    }
   }
 
   /** Send the run log; the server validates it against the seed and returns the official score. */

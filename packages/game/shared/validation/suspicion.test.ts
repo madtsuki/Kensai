@@ -1,0 +1,87 @@
+import { describe, expect, it } from "vitest";
+import { generateFloor } from "../dungeon/generateFloor";
+import type { FloorPlan } from "../dungeon/types";
+import type { RoomLog, RunLog } from "../runLog";
+import type { RoomClearTiming } from "./checkpoints";
+import { walkOrder } from "./fixtures";
+import { assessRun, maxScoreForRun, SUSPICION_THRESHOLDS } from "./suspicion";
+import { maxKillsForRoom, MIN_MS_PER_WAVE, validateRun } from "./validateRun";
+
+const planFor = (floor: number): FloorPlan => generateFloor(`SUSPECT-${floor}`, floor);
+const fighting = walkOrder(planFor(1)).filter((room) => room.waves.length > 0);
+
+/** A floor-1 run; `shape` decides the per-room numbers and clear times. */
+function run(shape: (index: number, plannedKills: number, cap: number) => { room: Partial<RoomLog>; clearRatio: number }) {
+  const timings: RoomClearTiming[] = [];
+  const rooms: RoomLog[] = fighting.map((room, index) => {
+    const planned = room.waves.reduce((sum, wave) => sum + wave.length, 0);
+    const { room: overrides, clearRatio } = shape(index, planned, maxKillsForRoom(room));
+    const clearMs = Math.round(room.waves.length * MIN_MS_PER_WAVE * clearRatio);
+    timings.push({ floor: 1, roomId: room.id, waves: room.waves.length, clearMs });
+    return {
+      floor: 1,
+      roomId: room.id,
+      enteredAtMs: index * 60_000,
+      clearedAtMs: index * 60_000 + clearMs,
+      kills: planned,
+      eliteKills: 0,
+      damageTaken: 0,
+      attacks: 0,
+      hits: 0,
+      dodges: 0,
+      ...overrides,
+    };
+  });
+  const log: RunLog = {
+    rooms,
+    augments: [],
+    bossesKilled: 1,
+    floorReached: 2,
+    floorsCleared: 1,
+    victory: false,
+    damageTaken: 0,
+    revives: 0,
+    level: 5,
+    durationMs: fighting.length * 60_000,
+    clientScore: 0,
+  };
+  const validated = validateRun((floor) => `SUSPECT-${floor}`, log);
+  const score = validated.ok ? validated.score : 0;
+  return { log, timings, score };
+}
+
+describe("assessRun", () => {
+  it("raises nothing for a messy human run", () => {
+    const { log, timings, score } = run((index, planned) => ({
+      room: { kills: planned, damageTaken: index % 3 === 0 ? 0 : 4 + index, attacks: planned * 4 + index, hits: planned * 3, dodges: index % 4 },
+      clearRatio: 2 + ((index * 7) % 5) * 0.6,
+    }));
+    const report = assessRun(log, timings, score, planFor);
+    expect(report.flags).toEqual([]);
+    expect(report.score).toBe(0);
+  });
+
+  it("flags a forged run: minimum times, no damage, no attacks, kill caps", () => {
+    const { log, timings, score } = run((_index, _planned, cap) => ({ room: { kills: cap }, clearRatio: 1 }));
+    const report = assessRun(log, timings, score, planFor);
+    expect(report.flags).toEqual(expect.arrayContaining(["fast_clears", "uniform_pace", "kills_without_attacks"]));
+    expect(report.score).toBeGreaterThanOrEqual(SUSPICION_THRESHOLDS.flagScore);
+    expect(report.features.fastClearShare).toBe(1);
+  });
+
+  it("flags superhuman accuracy only with enough attacks", () => {
+    const perRoom = Math.ceil(SUSPICION_THRESHOLDS.minAttacksForAccuracy / fighting.length);
+    const accurate = run((index) => ({ room: { attacks: perRoom, hits: perRoom * 4, damageTaken: 3 }, clearRatio: 2 + index * 0.4 }));
+    expect(assessRun(accurate.log, accurate.timings, accurate.score, planFor).flags).toContain("superhuman_accuracy");
+
+    const few = run((index) => ({ room: { attacks: 1, hits: 4, damageTaken: 3 }, clearRatio: 2 + index * 0.4 }));
+    expect(assessRun(few.log, few.timings, few.score, planFor).flags).not.toContain("superhuman_accuracy");
+  });
+});
+
+describe("maxScoreForRun", () => {
+  it("is at least the score of any valid run on the same floors", () => {
+    const { log, score } = run((_index, _planned, cap) => ({ room: { kills: cap }, clearRatio: 3 }));
+    expect(maxScoreForRun(log, planFor)).toBeGreaterThanOrEqual(score);
+  });
+});

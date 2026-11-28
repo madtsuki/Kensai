@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "@kensai/db";
+import { SUSPICION_THRESHOLDS } from "@kensai/game/shared/validation/suspicion";
 
 const numberish = z.coerce.number().nullable();
 
@@ -12,6 +13,56 @@ export interface Dashboard {
   readonly runsLast7Days: number;
   readonly adCompletion: ReadonlyArray<{ readonly placement: string; readonly shown: number; readonly completed: number }>;
   readonly deathsByFloor: ReadonlyArray<{ readonly floor: number; readonly deaths: number }>;
+  readonly suspicion: SuspicionSummary;
+}
+
+/** Behavior signals of submitted runs (validation/suspicion.ts), to tune the thresholds. */
+export interface SuspicionSummary {
+  readonly assessed: number;
+  /** Runs at or above the flag score. */
+  readonly flagged: number;
+  readonly flagCounts: ReadonlyArray<{ readonly flag: string; readonly runs: number }>;
+  readonly features: ReadonlyArray<{ readonly feature: string; readonly p10: number | null; readonly p50: number | null; readonly p90: number | null }>;
+}
+
+/** Features worth a distribution; keys of SuspicionFeatures, so safe to inline. */
+const SUSPICION_FEATURE_KEYS = ["fastClearShare", "paceVariation", "scoreShare", "damageTaken", "maxKillRooms"] as const;
+
+async function loadSuspicion(db: Database): Promise<SuspicionSummary> {
+  const recent = sql`status = 'submitted' AND suspicion IS NOT NULL AND started_at > now() - interval '30 days'`;
+  const totals = await single(
+    db,
+    sql`SELECT count(*) AS assessed, count(*) FILTER (WHERE (suspicion->>'score')::int >= ${SUSPICION_THRESHOLDS.flagScore}) AS flagged
+      FROM runs WHERE ${recent}`,
+    z.object({ assessed: numberish, flagged: numberish })
+  );
+  const flagRows = await db.execute(sql`
+    SELECT flag, count(*) AS runs FROM runs, jsonb_array_elements_text(suspicion->'flags') AS flag
+    WHERE ${recent} GROUP BY flag ORDER BY runs DESC`);
+  const flagSchema = z.object({ flag: z.string(), runs: z.coerce.number() });
+  const percentileSchema = z.object({ p10: numberish, p50: numberish, p90: numberish });
+  const features: Array<SuspicionSummary["features"][number]> = [];
+  for (const feature of SUSPICION_FEATURE_KEYS) {
+    const value = sql.raw(`(suspicion->'features'->>'${feature}')::float`);
+    const row = await single(
+      db,
+      sql`SELECT percentile_cont(0.1) WITHIN GROUP (ORDER BY ${value}) AS p10,
+        percentile_cont(0.5) WITHIN GROUP (ORDER BY ${value}) AS p50,
+        percentile_cont(0.9) WITHIN GROUP (ORDER BY ${value}) AS p90
+        FROM runs WHERE ${recent}`,
+      percentileSchema
+    );
+    features.push({ feature, p10: row?.p10 ?? null, p50: row?.p50 ?? null, p90: row?.p90 ?? null });
+  }
+  return {
+    assessed: totals?.assessed ?? 0,
+    flagged: totals?.flagged ?? 0,
+    flagCounts: [...flagRows].flatMap((row) => {
+      const parsed = flagSchema.safeParse(row);
+      return parsed.success ? [parsed.data] : [];
+    }),
+    features,
+  };
 }
 
 async function single<T extends z.ZodTypeAny>(db: Database, query: ReturnType<typeof sql>, schema: T): Promise<z.infer<T> | null> {
@@ -76,6 +127,7 @@ export async function loadDashboard(db: Database): Promise<Dashboard> {
       const parsed = deathSchema.safeParse(row);
       return parsed.success ? [parsed.data] : [];
     }),
+    suspicion: await loadSuspicion(db),
   };
 }
 

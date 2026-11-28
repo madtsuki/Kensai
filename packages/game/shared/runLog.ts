@@ -13,6 +13,13 @@ export const roomLogSchema = z.object({
   clearedAtMs: z.number().int().min(0).nullable(),
   kills: z.number().int().min(0).max(500),
   eliteKills: z.number().int().min(0).max(100),
+  /** Behavior signals (validation/suspicion.ts). Default 0 for logs from older clients. */
+  damageTaken: z.number().min(0).max(10_000).default(0),
+  /** Melee swings and shots fired. */
+  attacks: z.number().int().min(0).max(10_000).default(0),
+  /** Direct hits on enemies (a sweep that hits three enemies counts three). */
+  hits: z.number().int().min(0).max(10_000).default(0),
+  dodges: z.number().int().min(0).max(10_000).default(0),
 });
 
 export const augmentPickSchema = z.object({
