@@ -10,6 +10,7 @@ import { DungeonScene } from "../scenes/DungeonScene";
 import { UIScene } from "../scenes/UIScene";
 import { touchInput, type TouchButton } from "../input/touch";
 import type { FloorPlan } from "../shared/dungeon/types";
+import type { MedalCounts } from "../shared/medals";
 
 /** Hooks and debug commands for Playwright and developers. Only installed in development or when NEXT_PUBLIC_E2E=1. */
 export interface KensaiTestHook {
@@ -20,6 +21,8 @@ export interface KensaiTestHook {
   getFloor: () => number;
   getCurrentRoomId: () => string;
   getGold: () => number;
+  /** Medals earned this run (medal id → count). */
+  getMedals: () => MedalCounts;
   getEnemyCount: () => number;
   getEnemyPositions: () => Array<{ readonly id: string; readonly x: number; readonly y: number }>;
   /** Start a run from whichever scene is active (menu or game over). */
@@ -87,6 +90,7 @@ export function installTestHook(game: Phaser.Game): void {
     getFloor: () => RunState.get().getFloor(),
     getCurrentRoomId: () => RunState.get().getCurrentRoomId(),
     getGold: () => RunState.get().getGold(),
+    getMedals: () => RunState.get().getMedals(),
     getEnemyCount: () => activeEnemies(game).length,
     getEnemyPositions: () => activeEnemies(game).map((enemy) => ({ id: enemy.enemyId, x: enemy.x, y: enemy.y })),
     getFloorPlan: () => RunState.get().getFloorPlan(),

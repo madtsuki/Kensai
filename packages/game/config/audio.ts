@@ -260,6 +260,9 @@ export const AUDIO_BINDINGS = {
     gameOver: JINGLE_CATALOG.gameOver,
     menuAccept: SOUND_CATALOG.menu.accept,
     menuCancel: SOUND_CATALOG.menu.cancel,
+    medal: SOUND_CATALOG.bonus.bonus,
+    medalRare: SOUND_CATALOG.bonus.bonus3,
+    medalLegendary: JINGLE_CATALOG.success3,
   },
 } as const;
 
@@ -290,6 +293,9 @@ export const AUDIO_MIX = {
     slash: 0.85,
     victory: 0.8,
     gameOver: 0.8,
+    medal: 0.6,
+    medalRare: 0.7,
+    medalLegendary: 0.75,
   } satisfies Partial<Record<SfxKey, number>>,
   /** The same effect never plays twice within this many milliseconds. */
   sfxMinIntervalMs: 60,

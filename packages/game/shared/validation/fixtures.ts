@@ -1,4 +1,5 @@
 import { DIRECTION_OFFSETS, type FloorPlan, type RoomPlan } from "../dungeon/types";
+import type { RoomLog } from "../runLog";
 
 /** Test helper: rooms in breadth-first order from the start, so every room is adjacent to an earlier one. */
 export function walkOrder(plan: FloorPlan): RoomPlan[] {
@@ -19,4 +20,10 @@ export function walkOrder(plan: FloorPlan): RoomPlan[] {
 }
 
 /** Test helper: per-room behavior counters for a log entry that doesn't care about them. */
-export const NO_BEHAVIOR = { damageTaken: 0, attacks: 0, hits: 0, dodges: 0 } as const;
+export const NO_BEHAVIOR: Pick<RoomLog, "damageTaken" | "attacks" | "hits" | "dodges" | "medals"> = {
+  damageTaken: 0,
+  attacks: 0,
+  hits: 0,
+  dodges: 0,
+  medals: [],
+};

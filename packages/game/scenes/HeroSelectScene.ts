@@ -6,7 +6,8 @@ import { getPlatform } from "../platform";
 import { MetaState } from "../state/MetaState";
 import { HERO_PROFILES, heroFacesetKey, PLAYER_CHARACTER_ID, V1_HERO_IDS } from "../content/heroes";
 import { getTalentTree } from "../content/talents";
-import { getUnlock, isHeroUnlocked, UNLOCKS } from "../shared/meta";
+import { getUnlock, isHeroUnlocked, requirementLabel, UNLOCKS } from "../shared/meta";
+import { medalCount } from "../shared/medals";
 import { HUD_ACCENT_COLOR, HUD_FONT_FAMILY, HUD_LABEL_COLOR, HUD_SCORE_COLOR, HUD_VALUE_COLOR } from "../config/ui";
 
 export interface HeroSelectData {
@@ -100,6 +101,17 @@ export class HeroSelectScene extends Phaser.Scene {
             meta.selectSkin(heroId, next);
             this.render();
           });
+        }
+        const exclusive = UNLOCKS.find((unlock) => unlock.heroId === heroId && unlock.requirement !== undefined && !unlocks.includes(unlock.id));
+        if (exclusive?.requirement !== undefined) {
+          const progress = Math.min(medalCount(meta.getMedalTotals(), exclusive.requirement.medal), exclusive.requirement.count);
+          this.add
+            .text(x, centerY + 168, `Exclusive ${exclusive.name}: ${requirementLabel(exclusive) ?? ""} (${progress}/${exclusive.requirement.count})`, {
+              fontSize: "9px",
+              color: HUD_LABEL_COLOR,
+              fontFamily: HUD_FONT_FAMILY,
+            })
+            .setOrigin(0.5, 0.5);
         }
         card.on("pointerdown", () => this.choose(heroId));
       } else {

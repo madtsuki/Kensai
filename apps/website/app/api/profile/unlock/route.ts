@@ -2,7 +2,7 @@ import { z } from "zod";
 import { getDb } from "@kensai/db";
 import { handleRoute, jsonError, readJson } from "@/lib/api";
 import { currentUser, ensureProfile, loadProfileView, spendSouls } from "@/lib/profiles";
-import { getUnlock } from "@kensai/game/shared/meta";
+import { getUnlock, isPurchasable } from "@kensai/game/shared/meta";
 import { RATE_LIMITS, rateLimited } from "@/lib/rateLimit";
 
 const unlockSchema = z.object({ unlockId: z.string().min(1).max(60) });
@@ -20,6 +20,7 @@ export async function POST(request: Request) {
 
     const unlock = getUnlock(parsed.data.unlockId);
     if (unlock === undefined) return jsonError(404, "Unknown unlock");
+    if (!isPurchasable(unlock)) return jsonError(403, "Exclusive unlocks are earned with medals, not bought");
 
     const db = getDb();
     const limited = await rateLimited(db, `unlock:${user.id}`, RATE_LIMITS.unlock);

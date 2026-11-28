@@ -3,6 +3,8 @@ import { headers } from "next/headers";
 import { getAuth, isGuestEmail } from "@/lib/auth";
 import type { Database } from "@kensai/db";
 import { accounts, playerProfiles, users, type PlayerProfile, type StatsTotals } from "@kensai/db/schema";
+import type { MedalCounts } from "@kensai/game/shared/medals";
+import { loadPendingRewards, settleDueRewards, type PendingRewardView } from "@/lib/rewards";
 
 export const EMPTY_TOTALS: StatsTotals = { runs: 0, kills: 0, victories: 0, bestScore: 0, deepestFloor: 0 };
 
@@ -46,6 +48,10 @@ export interface ProfileView {
   readonly souls: number;
   readonly unlocks: readonly string[];
   readonly totals: StatsTotals;
+  /** Lifetime medals from unflagged runs. */
+  readonly medalTotals: MedalCounts;
+  /** Exclusive unlocks earned but still on hold. */
+  readonly pendingRewards: readonly PendingRewardView[];
 }
 
 export async function loadProfileView(db: Database, userId: string): Promise<ProfileView | null> {
@@ -60,6 +66,8 @@ export async function loadProfileView(db: Database, userId: string): Promise<Pro
     .where(eq(users.id, userId))
     .limit(1);
   if (!user) return null;
+  await ensureProfile(db, userId);
+  await settleDueRewards(db, userId);
   const profile = await ensureProfile(db, userId);
   const signInMethods = await db.select({ providerId: accounts.providerId }).from(accounts).where(eq(accounts.userId, userId));
   return {
@@ -72,13 +80,22 @@ export async function loadProfileView(db: Database, userId: string): Promise<Pro
     souls: profile.souls,
     unlocks: profile.unlocks,
     totals: profile.statsTotals ?? EMPTY_TOTALS,
+    medalTotals: profile.medalTotals,
+    pendingRewards: await loadPendingRewards(db, userId),
   };
 }
 
 /** Add one finished run's numbers to the running totals. */
 export function addRunToTotals(
   totals: StatsTotals,
-  run: { readonly score: number; readonly kills: number; readonly floorReached: number; readonly victory: boolean }
+  run: {
+    readonly score: number;
+    readonly kills: number;
+    readonly floorReached: number;
+    readonly victory: boolean;
+    /** Counted only for unflagged runs (pass 0 otherwise), like medal totals. */
+    readonly fightingRoomsCleared: number;
+  }
 ): StatsTotals {
   return {
     runs: totals.runs + 1,
@@ -86,6 +103,7 @@ export function addRunToTotals(
     victories: totals.victories + (run.victory ? 1 : 0),
     bestScore: Math.max(totals.bestScore, run.score),
     deepestFloor: Math.max(totals.deepestFloor, run.floorReached),
+    fightingRoomsCleared: (totals.fightingRoomsCleared ?? 0) + run.fightingRoomsCleared,
   };
 }
 

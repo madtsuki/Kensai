@@ -37,6 +37,21 @@ describe("CheckpointTracker", () => {
     expect(tracker.timings().length).toBeGreaterThan(0);
   });
 
+  it("keeps the medal counts of clear checkpoints and refuses medals on an enter", () => {
+    const history = playFloor(1, 0, 1000);
+    const clear = history.find((checkpoint) => checkpoint.kind === "clear");
+    if (clear === undefined) throw new Error("no clear");
+    const withMedals = history.map((checkpoint) => (checkpoint === clear ? { ...checkpoint, medals: { untouchable: 1 } } : checkpoint));
+    const replayed = replay(withMedals);
+    expect(replayed.ok).toBe(true);
+    expect(replayed.tracker.medalsFor(1, clear.roomId)).toEqual({ untouchable: 1 });
+
+    const enter = history[0];
+    if (enter === undefined) throw new Error("no enter");
+    const tracker = new CheckpointTracker(planFor);
+    expect(tracker.apply({ ...enter, medals: { double_slash: 1 } })).toEqual({ ok: false, reason: "medals on a room enter" });
+  });
+
   it("moves to the next floor only after the boss", () => {
     const floorOne = playFloor(1, 0, 0);
     const floorTwo = playFloor(2, floorOne.length, 600_000);

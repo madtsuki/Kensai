@@ -17,6 +17,7 @@ import type { GameSettings } from "@kensai/settings/settings";
 import type { RunLog } from "@kensai/game/shared/runLog";
 import type { RecordedCheckpoint } from "@kensai/game/shared/validation/checkpoints";
 import type { SuspicionReport } from "@kensai/game/shared/validation/suspicion";
+import type { MedalCounts } from "@kensai/game/shared/medals";
 
 export const users = pgTable(
   "users",
@@ -158,6 +159,8 @@ export interface StatsTotals {
   readonly victories: number;
   readonly bestScore: number;
   readonly deepestFloor: number;
+  /** Fighting rooms cleared in unflagged runs: the denominator of lifetime medal rates. Missing on older rows. */
+  readonly fightingRoomsCleared?: number;
 }
 
 /** Persistent meta progression per user. */
@@ -168,8 +171,35 @@ export const playerProfiles = pgTable("player_profiles", {
   souls: integer("souls").notNull().default(0),
   unlocks: jsonb("unlocks").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
   statsTotals: jsonb("stats_totals").$type<StatsTotals>(),
+  /** Lifetime medals from unflagged runs (checkpointed rooms only). */
+  medalTotals: jsonb("medal_totals").$type<MedalCounts>().notNull().default(sql`'{}'::jsonb`),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * Exclusive unlocks earned with medals, held until `grantAt` so a run flagged
+ * after the fact (admin review, later signals) never pays out. Granted on the
+ * next profile load after the hold; voided if the run or player is flagged by then.
+ */
+export const pendingRewards = pgTable(
+  "pending_rewards",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    unlockId: text("unlock_id").notNull(),
+    runId: uuid("run_id")
+      .notNull()
+      .references(() => runs.id, { onDelete: "cascade" }),
+    grantAt: timestamp("grant_at", { withTimezone: true }).notNull(),
+    /** Set once granted or voided; `voided` tells which. */
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+    voided: boolean("voided").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("pending_rewards_user_unlock_idx").on(table.userId, table.unlockId)]
+);
 
 export const userSettings = pgTable("user_settings", {
   userId: uuid("user_id")
@@ -189,6 +219,7 @@ export type NewUser = typeof users.$inferInsert;
 export type Run = typeof runs.$inferSelect;
 export type NewRun = typeof runs.$inferInsert;
 export type PlayerProfile = typeof playerProfiles.$inferSelect;
+export type PendingReward = typeof pendingRewards.$inferSelect;
 /** Product analytics events (run_start, room_clear, death, ad_completed, ...). */
 export const events = pgTable(
   "events",

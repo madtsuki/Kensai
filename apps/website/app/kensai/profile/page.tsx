@@ -6,7 +6,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { ApiService, type Profile } from "@kensai/game/services/ApiService";
 import { MetaState } from "@kensai/game/state/MetaState";
-import { UNLOCKS } from "@kensai/game/shared/meta";
+import { isPurchasable, requirementLabel, UNLOCKS } from "@kensai/game/shared/meta";
+import { MEDAL_IDS, MEDALS, medalCount } from "@kensai/game/shared/medals";
 import { AccountCard } from "@/components/AccountCard";
 
 type LoadState =
@@ -102,7 +103,7 @@ export default function ProfilePage() {
         </CardHeader>
         <CardContent className="space-y-3">
           {message && <p className="text-sm text-destructive">{message}</p>}
-          {UNLOCKS.map((unlock) => {
+          {UNLOCKS.filter(isPurchasable).map((unlock) => {
             const owned = profile.unlocks.includes(unlock.id);
             const affordable = profile.souls >= unlock.cost;
             return (
@@ -118,6 +119,48 @@ export default function ProfilePage() {
                     {unlock.cost} souls
                   </Button>
                 )}
+              </div>
+            );
+          })}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Medals</CardTitle>
+          <CardDescription>Earned in runs. Rare medals unlock exclusive skins that can&apos;t be bought.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <dl className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-center">
+            {MEDAL_IDS.map((id) => (
+              <div key={id} className="rounded-md bg-muted/40 p-2" title={MEDALS[id].description}>
+                <dt className="text-xs text-muted-foreground">{MEDALS[id].name}</dt>
+                <dd className="text-lg font-bold">{medalCount(profile.medalTotals, id)}</dd>
+              </div>
+            ))}
+          </dl>
+          {UNLOCKS.filter((unlock) => !isPurchasable(unlock)).map((unlock) => {
+            const owned = profile.unlocks.includes(unlock.id);
+            const pending = profile.pendingRewards.find((reward) => reward.unlockId === unlock.id);
+            const requirement = unlock.requirement;
+            const progress = requirement === undefined ? 0 : Math.min(medalCount(profile.medalTotals, requirement.medal), requirement.count);
+            return (
+              <div key={unlock.id} className="flex items-center justify-between gap-4 rounded-md border border-border p-3">
+                <div>
+                  <p className="font-medium">{unlock.name}</p>
+                  <p className="text-sm text-muted-foreground">{unlock.description}</p>
+                </div>
+                <span className="text-sm text-right shrink-0">
+                  {owned ? (
+                    <span className="text-primary">Owned</span>
+                  ) : pending !== undefined ? (
+                    <span>Earned · arrives {new Date(pending.grantAt).toLocaleString()}</span>
+                  ) : (
+                    <span className="text-muted-foreground">
+                      {requirementLabel(unlock)} ({progress}/{requirement?.count ?? 0})
+                    </span>
+                  )}
+                </span>
               </div>
             );
           })}

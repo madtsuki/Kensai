@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "@kensai/db";
-import { SUSPICION_THRESHOLDS } from "@kensai/game/shared/validation/suspicion";
+import { SUSPICION_THRESHOLDS, type SuspicionFeatures } from "@kensai/game/shared/validation/suspicion";
 
 const numberish = z.coerce.number().nullable();
 
@@ -26,7 +26,15 @@ export interface SuspicionSummary {
 }
 
 /** Features worth a distribution; keys of SuspicionFeatures, so safe to inline. */
-const SUSPICION_FEATURE_KEYS = ["fastClearShare", "paceVariation", "scoreShare", "damageTaken", "maxKillRooms"] as const;
+const SUSPICION_FEATURE_KEYS = [
+  "fastClearShare",
+  "paceVariation",
+  "scoreShare",
+  "damageTaken",
+  "maxKillRooms",
+  "rareMedalsPerRoom",
+  "uniformMedalShare",
+] as const satisfies readonly (keyof SuspicionFeatures)[];
 
 async function loadSuspicion(db: Database): Promise<SuspicionSummary> {
   const recent = sql`status = 'submitted' AND suspicion IS NOT NULL AND started_at > now() - interval '30 days'`;

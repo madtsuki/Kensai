@@ -2,6 +2,7 @@
  * Meta progression rules shared by client and server: souls earned per run and
  * the unlock catalog. Unlocks never add permanent stat power, so leaderboards stay fair.
  */
+import { MEDALS, medalCount, type MedalCounts, type MedalId } from "./medals";
 
 export interface RunSummary {
   readonly floorsCleared: number;
@@ -36,6 +37,11 @@ export interface UnlockDefinition {
   readonly characterId?: string;
   /** For augment pools: augment ids added to the draft pool. */
   readonly augments?: readonly string[];
+  /**
+   * Exclusive unlocks are never sold: earning this many of the medal (lifetime,
+   * unflagged runs) grants it after a hold (apps/website/lib/rewards.ts). `cost` is unused.
+   */
+  readonly requirement?: { readonly medal: MedalId; readonly count: number };
 }
 
 export const UNLOCKS: readonly UnlockDefinition[] = [
@@ -60,7 +66,43 @@ export const UNLOCKS: readonly UnlockDefinition[] = [
   { id: "skin:NinjaRed", kind: "skin", name: "Red Ninja", description: "Shadow Ninja skin.", cost: 30, heroId: "NinjaDark", characterId: "NinjaRed" },
   { id: "skin:NinjaBlue", kind: "skin", name: "Blue Ninja", description: "Shadow Ninja skin.", cost: 30, heroId: "NinjaDark", characterId: "NinjaBlue" },
   { id: "skin:EggBoy", kind: "skin", name: "Egg Boy", description: "Cavegirl skin.", cost: 30, heroId: "Cavegirl", characterId: "EggBoy" },
+  {
+    id: "skin:NinjaMasked",
+    kind: "skin",
+    name: "Masked Ninja",
+    description: "Exclusive Shadow Ninja skin. Defeat a boss without taking damage.",
+    cost: 0,
+    heroId: "NinjaDark",
+    characterId: "NinjaMasked",
+    requirement: { medal: "flawless_boss", count: 1 },
+  },
+  {
+    id: "skin:LionYellow",
+    kind: "skin",
+    name: "Lion Hunter",
+    description: "Exclusive Cavegirl skin. Earn Untouchable 100 times.",
+    cost: 0,
+    heroId: "Cavegirl",
+    characterId: "LionYellow",
+    requirement: { medal: "untouchable", count: 100 },
+  },
 ];
+
+/** Bought with souls; exclusives (with a medal requirement) never are. */
+export function isPurchasable(unlock: UnlockDefinition): boolean {
+  return unlock.requirement === undefined;
+}
+
+/** Exclusive unlocks whose medal requirement `totals` meets. */
+export function earnedExclusives(totals: MedalCounts): UnlockDefinition[] {
+  return UNLOCKS.filter((unlock) => unlock.requirement !== undefined && medalCount(totals, unlock.requirement.medal) >= unlock.requirement.count);
+}
+
+/** "Flawless Boss ×1" for an exclusive's requirement. */
+export function requirementLabel(unlock: UnlockDefinition): string | null {
+  if (unlock.requirement === undefined) return null;
+  return `${MEDALS[unlock.requirement.medal].name} ×${unlock.requirement.count}`;
+}
 
 const UNLOCKS_BY_ID = new Map(UNLOCKS.map((unlock) => [unlock.id, unlock]));
 

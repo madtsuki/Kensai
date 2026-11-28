@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { EventBus } from "../EventBus";
+import { medalCountsSchema, type MedalCounts } from "../shared/medals";
 
 /** Storage abstraction so MetaState runs in tests and on the server without localStorage. */
 export interface KeyValueStorage {
@@ -20,6 +21,8 @@ export const metaSnapshotSchema = z.object({
   skins: z.record(z.string(), z.string()).default({}),
   /** First-run tutorial completed. */
   tutorialDone: z.boolean().default(false),
+  /** Lifetime medals from the server profile (progress toward exclusive unlocks). */
+  medalTotals: medalCountsSchema.default({}),
 });
 
 export type MetaSnapshot = z.infer<typeof metaSnapshotSchema>;
@@ -34,6 +37,7 @@ export function createEmptyMeta(): MetaSnapshot {
     bestScore: 0,
     skins: {},
     tutorialDone: false,
+    medalTotals: {},
   };
 }
 
@@ -136,15 +140,20 @@ export class MetaState {
   }
 
   /** Replace souls and unlocks with the server profile. */
-  applyServerProfile(profile: { readonly souls: number; readonly unlocks: readonly string[] }): void {
+  applyServerProfile(profile: { readonly souls: number; readonly unlocks: readonly string[]; readonly medalTotals?: MedalCounts }): void {
     this.snapshot.souls = Math.max(0, Math.floor(profile.souls));
     this.snapshot.unlocks = [...profile.unlocks];
+    if (profile.medalTotals !== undefined) this.snapshot.medalTotals = { ...profile.medalTotals };
     this.persist();
   }
 
   addSouls(amount: number): void {
     this.snapshot.souls += Math.max(0, Math.floor(amount));
     this.persist();
+  }
+
+  getMedalTotals(): MedalCounts {
+    return this.snapshot.medalTotals;
   }
 
   isUnlocked(unlockId: string): boolean {

@@ -1,3 +1,4 @@
+import type { MedalCounts } from "../shared/medals";
 import type { CheckpointKind, CheckpointRequest } from "../shared/validation/checkpoints";
 
 export interface CheckpointReply {
@@ -45,9 +46,10 @@ export class CheckpointQueue {
     return this.failed;
   }
 
-  push(kind: CheckpointKind, floor: number, roomId: string): void {
+  push(kind: CheckpointKind, floor: number, roomId: string, medals?: MedalCounts): void {
     if (this.failed) return;
-    const checkpoint: CheckpointRequest = { seq: this.seq, kind, floor, roomId };
+    const checkpoint: CheckpointRequest =
+      medals === undefined ? { seq: this.seq, kind, floor, roomId } : { seq: this.seq, kind, floor, roomId, medals };
     this.seq += 1;
     this.chain = this.chain.then(() => this.deliver(checkpoint));
   }

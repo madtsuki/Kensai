@@ -1,6 +1,7 @@
 import type { FloorPlan } from "../dungeon/types";
 import type { RunLog } from "../runLog";
 import { computeScore } from "../scoring";
+import { isRareMedal, MEDAL_IDS, type MedalId } from "../medals";
 import type { RoomClearTiming } from "./checkpoints";
 import { maxKillsForRoom, MIN_MS_PER_WAVE } from "./validateRun";
 
@@ -29,6 +30,12 @@ export const SUSPICION_THRESHOLDS = {
   killsWithoutAttacks: 5,
   /** Score as a share of the most the reached floors allow. */
   nearMaxScoreShare: 0.9,
+  /** Fighting rooms needed before the medal-rate flags count. */
+  minRoomsForMedals: 8,
+  /** Rare or legendary medals per fighting room. */
+  maxRareMedalsPerRoom: 1.5,
+  /** Share of fighting rooms that all earned the same kill medal. */
+  uniformMedalShare: 0.9,
   /** Suspicion score at which a run counts as flagged. */
   flagScore: 3,
 } as const;
@@ -41,6 +48,9 @@ export const SUSPICION_FLAGS = [
   "superhuman_accuracy",
   "kills_without_attacks",
   "near_max_score",
+  "impossible_medal",
+  "medal_rate",
+  "uniform_medals",
 ] as const;
 export type SuspicionFlag = (typeof SUSPICION_FLAGS)[number];
 
@@ -53,6 +63,9 @@ const FLAG_WEIGHTS: Readonly<Record<SuspicionFlag, number>> = {
   superhuman_accuracy: 1,
   kills_without_attacks: 3,
   near_max_score: 1,
+  impossible_medal: 3,
+  medal_rate: 1,
+  uniform_medals: 1,
 };
 
 export interface SuspicionFeatures {
@@ -70,6 +83,10 @@ export interface SuspicionFeatures {
   readonly kills: number;
   /** Score / most the reached floors allow. */
   readonly scoreShare: number;
+  /** Rare and legendary medals per fighting room cleared. */
+  readonly rareMedalsPerRoom: number;
+  /** Largest share of fighting rooms that earned one kill medal (room medals left out). */
+  readonly uniformMedalShare: number;
 }
 
 export interface SuspicionReport {
@@ -77,7 +94,12 @@ export interface SuspicionReport {
   readonly score: number;
   readonly flags: readonly SuspicionFlag[];
   readonly features: SuspicionFeatures;
+  /** Why the medals don't add up (validation/medals.ts), when they don't. */
+  readonly medalIssue?: string;
 }
+
+/** Medals a room earns at most once (untouchable, flawless boss): the no_damage flag already covers them. */
+const ROOM_MEDALS: ReadonlySet<MedalId> = new Set(["untouchable", "flawless_boss"]);
 
 function round(value: number): number {
   return Math.round(value * 1000) / 1000;
@@ -123,7 +145,13 @@ function paceFeatures(timings: readonly RoomClearTiming[]): { fastClearShare: nu
  * Score how unlike a human this run looks. `timings` are the server-measured
  * clear times from the checkpoints; `score` is the validated score.
  */
-export function assessRun(log: RunLog, timings: readonly RoomClearTiming[], score: number, planFor: (floor: number) => FloorPlan): SuspicionReport {
+export function assessRun(
+  log: RunLog,
+  timings: readonly RoomClearTiming[],
+  score: number,
+  planFor: (floor: number) => FloorPlan,
+  medalIssue: string | null = null
+): SuspicionReport {
   const pace = paceFeatures(timings);
   let fightingRoomsCleared = 0;
   let flawlessRooms = 0;
@@ -133,7 +161,13 @@ export function assessRun(log: RunLog, timings: readonly RoomClearTiming[], scor
   let dodges = 0;
   let kills = 0;
   let damageTaken = 0;
+  let rareMedals = 0;
+  const roomsWithMedal = new Map<MedalId, number>();
   for (const entry of log.rooms) {
+    rareMedals += entry.medals.filter((event) => isRareMedal(event.medal)).length;
+    for (const medal of new Set(entry.medals.map((event) => event.medal))) {
+      if (!ROOM_MEDALS.has(medal)) roomsWithMedal.set(medal, (roomsWithMedal.get(medal) ?? 0) + 1);
+    }
     attacks += entry.attacks;
     hits += entry.hits;
     dodges += entry.dodges;
@@ -160,6 +194,9 @@ export function assessRun(log: RunLog, timings: readonly RoomClearTiming[], scor
     dodges,
     kills,
     scoreShare: maxScore > 0 ? round(score / maxScore) : 0,
+    rareMedalsPerRoom: fightingRoomsCleared > 0 ? round(rareMedals / fightingRoomsCleared) : 0,
+    uniformMedalShare:
+      fightingRoomsCleared > 0 ? round(Math.max(0, ...MEDAL_IDS.map((id) => roomsWithMedal.get(id) ?? 0)) / fightingRoomsCleared) : 0,
   };
 
   const limits = SUSPICION_THRESHOLDS;
@@ -171,8 +208,13 @@ export function assessRun(log: RunLog, timings: readonly RoomClearTiming[], scor
   if (attacks >= limits.minAttacksForAccuracy && hits / attacks > limits.maxAccuracy) flags.push("superhuman_accuracy");
   if (attacks === 0 && kills > limits.killsWithoutAttacks) flags.push("kills_without_attacks");
   if (features.scoreShare >= limits.nearMaxScoreShare) flags.push("near_max_score");
+  if (medalIssue !== null) flags.push("impossible_medal");
+  const enoughRooms = fightingRoomsCleared >= limits.minRoomsForMedals;
+  if (enoughRooms && features.rareMedalsPerRoom > limits.maxRareMedalsPerRoom) flags.push("medal_rate");
+  if (enoughRooms && features.uniformMedalShare >= limits.uniformMedalShare) flags.push("uniform_medals");
 
-  return { score: flags.reduce((sum, flag) => sum + FLAG_WEIGHTS[flag], 0), flags, features };
+  const report = { score: flags.reduce((sum, flag) => sum + FLAG_WEIGHTS[flag], 0), flags, features };
+  return medalIssue === null ? report : { ...report, medalIssue };
 }
 
 /** A run this suspicious is hidden from everyone else's leaderboards. */
