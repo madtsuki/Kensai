@@ -9,7 +9,8 @@ import { RATE_LIMITS, rateLimited } from "@/lib/rateLimit";
 import { soulsForRun } from "@kensai/game/shared/meta";
 import { MIN_SESSION_DURATION_MS } from "@kensai/game/shared/scoring";
 import type { RunLog } from "@kensai/game/shared/runLog";
-import { validateRun, type ValidationResult } from "@kensai/game/shared/validation/validateRun";
+import { validateRun } from "@kensai/game/shared/validation/validateRun";
+import { assessRun, type SuspicionReport } from "@kensai/game/shared/validation/suspicion";
 import { checkLogAgainstCheckpoints, CheckpointTracker, type RecordedCheckpoint } from "@kensai/game/shared/validation/checkpoints";
 import { floorPlanner, floorSeedFor } from "@/lib/runSeeds";
 
@@ -20,8 +21,12 @@ interface StoredRun {
   readonly checkpoints: readonly RecordedCheckpoint[];
 }
 
-/** Real-time, checkpoint and seed checks, in that order. */
-function validateSubmission(run: StoredRun, log: RunLog, serverElapsedMs: number, unlocks: readonly string[]): ValidationResult {
+type Submission =
+  | { readonly ok: false; readonly reason: string }
+  | { readonly ok: true; readonly score: number; readonly suspicion: SuspicionReport };
+
+/** Real-time, checkpoint and seed checks, in that order; then behavior signals for a valid run. */
+function validateSubmission(run: StoredRun, log: RunLog, serverElapsedMs: number, unlocks: readonly string[]): Submission {
   if (serverElapsedMs < MIN_SESSION_DURATION_MS) return { ok: false, reason: "run too short" };
   if (log.durationMs > serverElapsedMs + 5000) return { ok: false, reason: "run log longer than the real run" };
   const planFor = floorPlanner(run.seed);
@@ -29,14 +34,17 @@ function validateSubmission(run: StoredRun, log: RunLog, serverElapsedMs: number
   if (!replayed.ok) return { ok: false, reason: replayed.reason };
   const mismatch = checkLogAgainstCheckpoints(log, replayed.tracker, planFor);
   if (mismatch !== null) return { ok: false, reason: mismatch };
-  return validateRun((floor) => floorSeedFor(run.seed, floor), log, unlocks);
+  const validation = validateRun((floor) => floorSeedFor(run.seed, floor), log, unlocks);
+  if (!validation.ok) return validation;
+  return { ok: true, score: validation.score, suspicion: assessRun(log, replayed.tracker.timings(), validation.score, planFor) };
 }
 
 /**
  * Finish a run. The server regenerates the floors from the run's floor seeds,
  * checks the log against them and against the checkpoints it stamped while the
  * run was played, and computes the score itself. Valid runs go active -> submitted
- * (atomically) and earn souls; invalid ones are kept as rejected.
+ * (atomically) and earn souls; invalid ones are kept as rejected. Valid runs also
+ * get a suspicion report (behavior signals), stored for review only.
  */
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
   return handleRoute(async () => {
@@ -87,7 +95,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const submitted = await db.transaction(async (transaction) => {
       const [claimed] = await transaction
         .update(runs)
-        .set({ status: "submitted", endedAt: new Date(), score, result: log, soulsEarned })
+        .set({ status: "submitted", endedAt: new Date(), score, result: log, soulsEarned, suspicion: validation.suspicion })
         .where(and(eq(runs.id, id), eq(runs.userId, user.id), eq(runs.status, "active")))
         .returning({ id: runs.id });
       if (!claimed) return false;

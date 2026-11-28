@@ -10,7 +10,11 @@ function percent(value: number | null): string {
   return value === null ? "–" : `${Math.round(value * 100)}%`;
 }
 
-/** Internal dashboard: retention, run depth and length, ad completion. Admins only (ADMIN_EMAILS). */
+function decimal(value: number | null): string {
+  return value === null ? "–" : value.toFixed(2);
+}
+
+/** Internal dashboard: retention, run depth and length, ad completion, cheat signals. Admins only (ADMIN_EMAILS). */
 export default async function AnalyticsPage() {
   if (!isDatabaseConfigured()) notFound();
   // Admins must have verified the email, so an unverified sign-up can't claim an admin address.
@@ -18,6 +22,8 @@ export default async function AnalyticsPage() {
   if (user === null || !user.emailVerified || !isAdminEmail(user.email)) notFound();
 
   const dashboard = await loadDashboard(getDb());
+  const suspicion = dashboard.suspicion;
+  const flaggedShare = suspicion.assessed > 0 ? suspicion.flagged / suspicion.assessed : null;
   const tiles: ReadonlyArray<readonly [string, string, string]> = [
     ["D1 retention", percent(dashboard.d1Retention), `${dashboard.d1Cohort} new players (30 days)`],
     ["Median floor reached", dashboard.medianFloor === null ? "–" : dashboard.medianFloor.toFixed(1), "submitted runs, 30 days"],
@@ -80,6 +86,62 @@ export default async function AnalyticsPage() {
                   <tr key={row.floor} className="border-t border-border">
                     <td className="py-1">Floor {row.floor}</td>
                     <td className="text-right">{row.deaths}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </CardContent>
+        </Card>
+      </div>
+      <div className="grid md:grid-cols-2 gap-4">
+        <Card>
+          <CardHeader>
+            <CardTitle>Cheat signals</CardTitle>
+            <CardDescription>
+              {suspicion.flagged} of {suspicion.assessed} submitted runs flagged ({percent(flaggedShare)}), 30 days
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <table className="w-full text-sm">
+              <thead className="text-left text-muted-foreground">
+                <tr>
+                  <th>Flag</th>
+                  <th className="text-right">Runs</th>
+                </tr>
+              </thead>
+              <tbody>
+                {suspicion.flagCounts.map((row) => (
+                  <tr key={row.flag} className="border-t border-border">
+                    <td className="py-1">{row.flag}</td>
+                    <td className="text-right">{row.runs}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Signal distributions</CardTitle>
+            <CardDescription>Tune SUSPICION_THRESHOLDS from these</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <table className="w-full text-sm">
+              <thead className="text-left text-muted-foreground">
+                <tr>
+                  <th>Feature</th>
+                  <th className="text-right">p10</th>
+                  <th className="text-right">p50</th>
+                  <th className="text-right">p90</th>
+                </tr>
+              </thead>
+              <tbody>
+                {suspicion.features.map((row) => (
+                  <tr key={row.feature} className="border-t border-border">
+                    <td className="py-1">{row.feature}</td>
+                    <td className="text-right">{decimal(row.p10)}</td>
+                    <td className="text-right">{decimal(row.p50)}</td>
+                    <td className="text-right">{decimal(row.p90)}</td>
                   </tr>
                 ))}
               </tbody>

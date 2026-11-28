@@ -17,3 +17,6 @@ export function walkOrder(plan: FloorPlan): RoomPlan[] {
   }
   return order;
 }
+
+/** Test helper: per-room behavior counters for a log entry that doesn't care about them. */
+export const NO_BEHAVIOR = { damageTaken: 0, attacks: 0, hits: 0, dodges: 0 } as const;

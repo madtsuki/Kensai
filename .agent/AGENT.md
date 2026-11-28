@@ -125,7 +125,7 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `packages/game/content/` | Data-only content: heroes, enemies, talents, types |
 | `packages/game/state/RunState.ts` | Per-run state: health, score, gold, talents, stats, seed, RNG, hooks |
 | `packages/game/state/MetaState.ts` | Persistent progression mirror: souls, unlocks (from the server profile), selected hero and skins |
-| `packages/game/shared/runLog.ts`, `packages/game/shared/validation/` | Run log schema, server-side run validation against the floor seeds, live checkpoint checks (`checkpoints.ts`) |
+| `packages/game/shared/runLog.ts`, `packages/game/shared/validation/` | Run log schema, server-side run validation against the floor seeds, live checkpoint checks (`checkpoints.ts`), behavior signals for valid runs (`suspicion.ts`: pace, damage, accuracy, kill caps, score share → `runs.suspicion`) |
 | `apps/website/lib/runSeeds.ts` | Client and per-floor seeds derived from the stored run seed with `AUTH_SECRET`; next floor revealed on boss-clear checkpoints |
 | `apps/website/lib/boards.ts` | UTC days, ISO weeks, HMAC daily seeds |
 | `packages/game/ui/LeaderboardPanel.ts` | In-game leaderboard (daily run, week, all time) |
@@ -144,7 +144,7 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `packages/settings/consent.ts`, `apps/website/components/ConsentBanner.tsx`, `apps/website/components/LegalLinks.tsx` | Consent (analytics, ads; off until chosen, GPC honored), banner, footer and legal links; see `docs/CONSENT.md` |
 | `apps/website/lib/legal.ts`, `apps/website/lib/retention.ts` | Minimum age; data retention (analytics events pruned after 13 months) |
 | `docs/LAUNCH.md` | Manual launch checklist (itch.io, CrazyGames, domain, balance pass) |
-| `apps/website/app/admin/analytics` | Dashboard (D1 retention, median floor/run length, ad completion, deaths by floor) for ADMIN_EMAILS |
+| `apps/website/app/admin/analytics` | Dashboard (D1 retention, median floor/run length, ad completion, deaths by floor, cheat-signal flags and distributions) for ADMIN_EMAILS |
 | `packages/game/shared/meta.ts` | Souls formula and unlock catalog (heroes, wider drafts, augment pools, skins), shared with the API |
 | `apps/website/lib/auth.ts` | Better Auth server config (`getAuth()`, built lazily): email + password, guests (anonymous plugin), Google/Discord, bearer tokens, email links, rate limits; served by `apps/website/app/api/auth/[...all]` |
 | `apps/website/lib/authClient.ts`, `apps/website/lib/authLinks.ts`, `apps/website/lib/oauthProviders.ts` | Browser auth client; email-link callback paths, error messages and the sign-up terms header; configured OAuth providers |
@@ -351,7 +351,7 @@ The project uses:
 | `accounts` | Sign-in methods per user: `credential` (scrypt password hash), `google`, `discord` |
 | `verifications` | Email verification and password reset values |
 | `auth_rate_limits` | Better Auth's per-IP limits on `/api/auth/*` |
-| `runs` | One row per run: seed (server only), mode, hero, status (active → submitted/rejected), result, score, souls, server-timestamped `checkpoints` |
+| `runs` | One row per run: seed (server only), mode, hero, status (active → submitted/rejected), result, score, souls, server-timestamped `checkpoints`, `suspicion` report |
 | `player_profiles` | Souls, unlocks, stat totals per user |
 | `user_settings` | Game settings JSON |
 | `rate_limits` | Token buckets (`apps/website/lib/rateLimit.ts`) for run start/checkpoint/complete, per-email sign-in and password reset, unlocks, account changes and export |

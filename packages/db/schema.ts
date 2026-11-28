@@ -16,6 +16,7 @@ import {
 import type { GameSettings } from "@kensai/settings/settings";
 import type { RunLog } from "@kensai/game/shared/runLog";
 import type { RecordedCheckpoint } from "@kensai/game/shared/validation/checkpoints";
+import type { SuspicionReport } from "@kensai/game/shared/validation/suspicion";
 
 export const users = pgTable(
   "users",
@@ -138,6 +139,8 @@ export const runs = pgTable(
     soulsDoubled: boolean("souls_doubled").notNull().default(false),
     /** Room enters and clears stamped with the server clock while the run is played (validation/checkpoints.ts). */
     checkpoints: jsonb("checkpoints").$type<RecordedCheckpoint[]>().notNull().default([]),
+    /** Behavior signals for submitted runs (validation/suspicion.ts); null for runs before they existed. */
+    suspicion: jsonb("suspicion").$type<SuspicionReport>(),
   },
   (table) => [
     index("runs_user_id_idx").on(table.userId),

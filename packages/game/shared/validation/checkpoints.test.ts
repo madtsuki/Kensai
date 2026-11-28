@@ -3,7 +3,7 @@ import { generateFloor } from "../dungeon/generateFloor";
 import type { FloorPlan } from "../dungeon/types";
 import type { RunLog } from "../runLog";
 import { CHECKPOINT_CLOCK_SLACK_MS, checkLogAgainstCheckpoints, CheckpointTracker, type RecordedCheckpoint } from "./checkpoints";
-import { walkOrder } from "./fixtures";
+import { NO_BEHAVIOR, walkOrder } from "./fixtures";
 import { MIN_MS_PER_WAVE } from "./validateRun";
 
 const planFor = (floor: number): FloorPlan => generateFloor(`SEED-${floor}`, floor);
@@ -92,6 +92,7 @@ describe("checkLogAgainstCheckpoints", () => {
     clearedAtMs: 1,
     kills: 0,
     eliteKills: 0,
+    ...NO_BEHAVIOR,
   }));
   const log: RunLog = {
     rooms,
@@ -112,7 +113,7 @@ describe("checkLogAgainstCheckpoints", () => {
   });
 
   it("accepts dying in the next floor's start room before any checkpoint there", () => {
-    const nextStart = { floor: 2, roomId: planFor(2).startRoomId, enteredAtMs: 2, clearedAtMs: 2, kills: 0, eliteKills: 0 };
+    const nextStart = { floor: 2, roomId: planFor(2).startRoomId, enteredAtMs: 2, clearedAtMs: 2, kills: 0, eliteKills: 0, ...NO_BEHAVIOR };
     expect(checkLogAgainstCheckpoints({ ...log, rooms: [...rooms, nextStart] }, tracker, planFor)).toBeNull();
   });
 

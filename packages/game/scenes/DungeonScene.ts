@@ -710,13 +710,16 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
   private resolveAction(action: PlayerAction): void {
     switch (action.kind) {
       case "melee":
+        RunState.get().recordAttack();
         this.performMelee(action.step, action.angle);
         return;
       case "ranged":
+        RunState.get().recordAttack();
         this.performRanged(action.angle);
         return;
       case "dodge":
         getAudioManager(this)?.playSfx("dodge");
+        RunState.get().recordDodge();
         RunState.get().hooks.emit("onDodge", { x: this.player.x, y: this.player.y });
         return;
       default: {
@@ -824,6 +827,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     }
 
     runState.incrementCounter("damageDealt", roll.amount);
+    if (source !== "effect") runState.recordHit();
     runState.hooks.emit("onHit", {
       targetId: enemy.enemyId,
       damage: roll.amount,

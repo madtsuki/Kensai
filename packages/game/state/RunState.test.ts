@@ -184,3 +184,24 @@ describe("RunState floor seeds and checkpoints", () => {
     expect(run.isRanked()).toBe(false);
   });
 });
+
+describe("RunState behavior counters", () => {
+  beforeEach(() => {
+    RunState.clearForTests();
+  });
+
+  it("counts attacks, hits, dodges and damage in the current room's log entry", () => {
+    const run = startRun();
+    const room = run.getFloorPlan().rooms.find((candidate) => candidate.id !== run.getFloorPlan().startRoomId);
+    if (room === undefined) throw new Error("floor too small");
+    run.enterRoom(room.id);
+    run.recordAttack();
+    run.recordAttack();
+    run.recordHit();
+    run.recordDodge();
+    run.takeDamage(2);
+    const entry = run.toRunLog().rooms.find((candidate) => candidate.roomId === room.id);
+    expect(entry).toMatchObject({ attacks: 2, hits: 1, dodges: 1 });
+    expect(entry?.damageTaken).toBeGreaterThan(0);
+  });
+});

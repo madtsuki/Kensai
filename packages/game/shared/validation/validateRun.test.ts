@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { maxKillsForRoom, MIN_MS_PER_WAVE, validateRun } from "./validateRun";
 import { generateFloor } from "../dungeon/generateFloor";
 import type { FloorPlan, RoomPlan } from "../dungeon/types";
-import { walkOrder } from "./fixtures";
+import { NO_BEHAVIOR, walkOrder } from "./fixtures";
 import type { RoomLog, RunLog } from "../runLog";
 import { computeScore } from "../scoring";
 
@@ -25,6 +25,7 @@ function honestLog(): RunLog {
       clearedAtMs: enteredAtMs + clearTime,
       kills,
       eliteKills: room.type === "elite" ? kills : 0,
+      ...NO_BEHAVIOR,
     };
   });
   return {
@@ -64,7 +65,7 @@ describe("validateRun", () => {
 
   it("rejects rooms that do not exist for the seed", () => {
     const log = honestLog();
-    const result = validateRun(SEEDS, { ...log, rooms: [...log.rooms, { floor: 1, roomId: "r99_99", enteredAtMs: 999_999, clearedAtMs: null, kills: 0, eliteKills: 0 }] });
+    const result = validateRun(SEEDS, { ...log, rooms: [...log.rooms, { floor: 1, roomId: "r99_99", enteredAtMs: 999_999, clearedAtMs: null, kills: 0, eliteKills: 0, ...NO_BEHAVIOR }] });
     expect(result).toMatchObject({ ok: false });
   });
 

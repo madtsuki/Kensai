@@ -243,6 +243,8 @@ export class RunState {
     }
     const reduced = amount * (1 - this.stats.armor);
     this.damageTaken += reduced;
+    const entry = this.currentLogEntry();
+    if (entry !== undefined) entry.damageTaken = Math.round((entry.damageTaken + reduced) * 10) / 10;
     this.health = Math.max(0, this.health - reduced);
     this.hooks.emit("onDamaged", { amount: reduced, sourceId });
     EventBus.emit("game-state-changed");
@@ -468,9 +470,37 @@ export class RunState {
     EventBus.emit("game-state-changed");
   }
 
+  /** Melee swing or shot fired, for the run log's behavior signals. */
+  recordAttack(): void {
+    const entry = this.currentLogEntry();
+    if (entry !== undefined) entry.attacks += 1;
+  }
+
+  /** A direct hit on an enemy (not a burn or poison tick). */
+  recordHit(): void {
+    const entry = this.currentLogEntry();
+    if (entry !== undefined) entry.hits += 1;
+  }
+
+  recordDodge(): void {
+    const entry = this.currentLogEntry();
+    if (entry !== undefined) entry.dodges += 1;
+  }
+
   private logRoomEntry(roomId: string, cleared: boolean): void {
     const now = Math.max(0, Math.round(this.getElapsedMs()));
-    this.roomLog.push({ floor: this.floor, roomId, enteredAtMs: now, clearedAtMs: cleared ? now : null, kills: 0, eliteKills: 0 });
+    this.roomLog.push({
+      floor: this.floor,
+      roomId,
+      enteredAtMs: now,
+      clearedAtMs: cleared ? now : null,
+      kills: 0,
+      eliteKills: 0,
+      damageTaken: 0,
+      attacks: 0,
+      hits: 0,
+      dodges: 0,
+    });
   }
 
   private currentLogEntry(): { -readonly [K in keyof RoomLog]: RoomLog[K] } | undefined {
