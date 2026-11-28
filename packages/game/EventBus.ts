@@ -23,6 +23,8 @@ export interface EventMap {
   "talents-closed": [];
   "boss-health": [bossId: string, hp: number, maxHp: number];
   "boss-defeated": [bossId: string];
+  /** A medal was earned (RunState → UIScene toast). */
+  "medal-earned": [medal: import("./shared/medals").MedalId];
   "pause-requested": [];
   "pause-resume": [];
   "pause-quit": [];

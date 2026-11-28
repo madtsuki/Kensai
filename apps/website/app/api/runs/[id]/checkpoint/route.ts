@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getDb } from "@kensai/db";
 import { runs } from "@kensai/db/schema";
 import { FLOOR_COUNT } from "@kensai/game/shared/dungeon/generateFloor";
+import { sameMedalCounts } from "@kensai/game/shared/medals";
 import {
   checkpointRequestSchema,
   CheckpointTracker,
@@ -17,7 +18,12 @@ import { floorPlanner, floorSeedFor } from "@/lib/runSeeds";
 const idSchema = z.uuid();
 
 function sameCheckpoint(stored: RecordedCheckpoint, request: CheckpointRequest): boolean {
-  return stored.kind === request.kind && stored.floor === request.floor && stored.roomId === request.roomId;
+  return (
+    stored.kind === request.kind &&
+    stored.floor === request.floor &&
+    stored.roomId === request.roomId &&
+    sameMedalCounts(stored.medals ?? {}, request.medals ?? {})
+  );
 }
 
 /** Clearing a boss reveals the next floor's seed (none after the last floor). */

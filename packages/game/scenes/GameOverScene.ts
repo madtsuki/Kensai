@@ -9,7 +9,9 @@ import {
   HUD_SCORE_COLOR,
   HUD_FONT_FAMILY,
   HUD_LABEL_COLOR,
+  HUD_ACCENT_COLOR,
 } from "../config/ui";
+import { formatMedalSummary } from "../shared/medals";
 
 export interface GameOverData {
   score?: number;
@@ -59,6 +61,13 @@ export class GameOverScene extends Phaser.Scene {
         fontFamily: HUD_FONT_FAMILY,
       })
       .setOrigin(0.5, 0.5);
+
+    const medals = formatMedalSummary(gameState.getMedals(), 5);
+    if (medals !== "") {
+      this.add
+        .text(centerX, centerY - 100, medals, { fontSize: "13px", color: HUD_ACCENT_COLOR, fontFamily: HUD_FONT_FAMILY })
+        .setOrigin(0.5, 0.5);
+    }
 
     const soulsEarned = data.soulsEarned ?? 0;
     if (soulsEarned > 0) {

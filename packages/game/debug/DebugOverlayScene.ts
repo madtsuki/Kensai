@@ -5,6 +5,7 @@ import { AUGMENTS } from "../content/augments";
 import { BOSSES } from "../content/bosses";
 import { ALL_ENEMY_PROFILES } from "../content/enemies";
 import { DEBUG_OVERLAY_STYLE, HUD_FONT_FAMILY } from "../config/ui";
+import { totalMedals } from "../shared/medals";
 
 export const DEBUG_OVERLAY_KEY = "DebugOverlay";
 
@@ -133,7 +134,7 @@ export class DebugOverlayScene extends Phaser.Scene {
         `seed ${run.seed}`,
         `floor ${run.getFloor()}  room ${run.getCurrentRoomId()}`,
         `HP ${run.getHealth()}/${run.getMaxHealth()}  gold ${run.getGold()}  lvl ${run.getLevel()}`,
-        `talent pts ${run.getTalentPoints()}  augments ${run.getAugments().size}`,
+        `talent pts ${run.getTalentPoints()}  augments ${run.getAugments().size}  medals ${totalMedals(run.getMedals())}`,
         run.isDebugRun() ? "debug run: will not be submitted" : "clean run",
         "F9 to hide",
       ]);

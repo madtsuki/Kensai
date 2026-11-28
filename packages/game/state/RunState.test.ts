@@ -205,3 +205,47 @@ describe("RunState behavior counters", () => {
     expect(entry?.damageTaken).toBeGreaterThan(0);
   });
 });
+
+describe("RunState medals", () => {
+  beforeEach(() => {
+    RunState.clearForTests();
+  });
+
+  it("logs medals in the room and sends their counts with the clear checkpoint", async () => {
+    const sent: CheckpointRequest[] = [];
+    const run = RunState.start({
+      hero: DEFAULT_HERO_PROFILE,
+      runId: "run-1",
+      seed: "RNGSEED",
+      floorSeed: "FLOOR1",
+      sendCheckpoint: async (checkpoint) => {
+        sent.push(checkpoint);
+        return {};
+      },
+    });
+    const room = run.getFloorPlan().rooms.find((candidate) => candidate.waves.length > 0 && candidate.type !== "boss");
+    if (room === undefined) throw new Error("no combat room");
+    run.enterRoom(room.id);
+    run.recordKill(false);
+    run.recordKill(false);
+    run.clearRoom(room.id);
+    await run.flushCheckpoints();
+
+    const entry = run.toRunLog().rooms.find((candidate) => candidate.roomId === room.id);
+    expect(entry?.medals.map((event) => event.medal)).toEqual(["double_slash", "untouchable"]);
+    expect(run.getMedals()).toEqual({ double_slash: 1, untouchable: 1 });
+    expect(sent[0]?.medals).toBeUndefined();
+    expect(sent[1]).toMatchObject({ kind: "clear", medals: { double_slash: 1, untouchable: 1 } });
+  });
+
+  it("a shield-absorbed hit keeps the room untouchable", () => {
+    const run = startRun();
+    const room = run.getFloorPlan().rooms.find((candidate) => candidate.waves.length > 0 && candidate.type !== "boss");
+    if (room === undefined) throw new Error("no combat room");
+    run.enterRoom(room.id);
+    run.addShield(1);
+    run.takeDamage(5);
+    run.clearRoom(room.id);
+    expect(run.getMedals()).toEqual({ untouchable: 1 });
+  });
+});

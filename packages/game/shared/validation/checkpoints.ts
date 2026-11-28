@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { FLOOR_COUNT, findRoom } from "../dungeon/generateFloor";
 import type { FloorPlan, RoomPlan } from "../dungeon/types";
+import { medalCountsSchema, type MedalCounts } from "../medals";
 import type { RunLog } from "../runLog";
 import { areAdjacent, MIN_MS_PER_WAVE } from "./validateRun";
 
@@ -19,6 +20,8 @@ export const checkpointRequestSchema = z.object({
   kind: z.enum(CHECKPOINT_KINDS),
   floor: z.number().int().min(1).max(10),
   roomId: z.string().min(1).max(20),
+  /** Medals earned in the room, sent with its clear so they carry the server's time. */
+  medals: medalCountsSchema.optional(),
 });
 
 export type CheckpointRequest = z.infer<typeof checkpointRequestSchema>;
@@ -63,6 +66,7 @@ export class CheckpointTracker {
   private readonly cleared = new Set<string>();
   private readonly bossCleared = new Set<number>();
   private readonly clearTimings: RoomClearTiming[] = [];
+  private readonly clearMedals = new Map<string, MedalCounts>();
 
   constructor(private readonly planFor: (floor: number) => FloorPlan) {
     this.startFloor(1, 0);
@@ -98,6 +102,11 @@ export class CheckpointTracker {
     return this.cleared.has(roomKey(floor, roomId));
   }
 
+  /** Medals the clear checkpoint of a room reported (none if it reported none). */
+  medalsFor(floor: number, roomId: string): MedalCounts {
+    return this.clearMedals.get(roomKey(floor, roomId)) ?? {};
+  }
+
   /** Clear times of fighting rooms, in the order they were cleared. */
   timings(): readonly RoomClearTiming[] {
     return this.clearTimings;
@@ -120,8 +129,12 @@ export class CheckpointTracker {
     if (room === undefined) return { ok: false, reason: `room ${checkpoint.roomId} does not exist on floor ${this.floor}` };
     const key = roomKey(this.floor, room.id);
 
+    if (checkpoint.kind === "enter" && checkpoint.medals !== undefined) return { ok: false, reason: "medals on a room enter" };
     const result = checkpoint.kind === "enter" ? this.enter(room, key, checkpoint.atMs) : this.clear(room, key, checkpoint.atMs);
-    if (result.ok) this.count += 1;
+    if (result.ok) {
+      this.count += 1;
+      if (checkpoint.kind === "clear" && checkpoint.medals !== undefined) this.clearMedals.set(key, checkpoint.medals);
+    }
     return result;
   }
 

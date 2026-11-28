@@ -157,7 +157,8 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `apps/website/components/GuestSession.tsx` | Guest sign-in (cookie on web, bearer token on CrazyGames), settings and profile sync for /kensai pages |
 | `packages/game/state/types.ts` | Run counters, initial talent ranks |
 | `packages/game/services/ApiService.ts`, `packages/api-client/apiFetch.ts` | All API calls go through here; `apiFetch` adds the API base URL (`NEXT_PUBLIC_API_BASE_URL`) and the bearer token |
-| `packages/game/ui/` | HUD (HP, level/XP, shield, gold), Minimap, TalentTreeOverlay (also the floor-complete screen), DraftOverlay, PauseOverlay, DamageNumbers, OverlayKit |
+| `packages/game/ui/` | HUD (HP, level/XP, shield, gold), Minimap, TalentTreeOverlay (also the floor-complete screen), DraftOverlay, PauseOverlay, DamageNumbers, MedalToast, OverlayKit |
+| `packages/game/shared/medals.ts`, `packages/game/state/MedalTracker.ts` | Medals (multi-kill chains, rampage streaks, untouchable/flawless rooms, last breath, shadow strike): ids, rarity, rules (`MEDAL_RULES`); the tracker turns kills, damage, dodges and room clears into medals. RunState logs them per room (`RoomLog.medals`), emits `"medal-earned"` and sends each room's counts with its clear checkpoint |
 | `packages/game/builds/` | Augment drafting (`draft.ts`), `AugmentRuntime` (subscribes augment hooks), `AugmentEffects` interface the scene implements |
 | `packages/game/content/augments.ts` | ~27 augments: rarity, tags, stacks, stat bonuses and/or hook behaviors; shop prices |
 | `packages/game/content/talents.ts` | Per-hero talent trees (ninja, hunter; 3 tiers, prerequisites) and the XP curve |
@@ -339,7 +340,7 @@ The project uses:
 | Event | API Call |
 |-------|----------|
 | Hero picked in HeroSelectScene | `POST /api/runs` `{ heroId, mode }` → `{ runId, seed, floorSeed, boardDate }`; standard = random seed, daily = the UTC day's seed. The stored seed stays on the server: `seed` drives the client's random streams, `floorSeed` is floor 1 (`apps/website/lib/runSeeds.ts`) |
-| Room entered or cleared (ranked runs) | `POST /api/runs/:id/checkpoint` `{ seq, kind, floor, roomId }`, queued in order by `RunState` (`packages/game/state/CheckpointQueue.ts`); the server stamps its own time and checks it (`packages/game/shared/validation/checkpoints.ts`). A boss clear returns `nextFloorSeed`. A checkpoint that can't be delivered makes the run unranked (never submitted) |
+| Room entered or cleared (ranked runs) | `POST /api/runs/:id/checkpoint` `{ seq, kind, floor, roomId, medals? }` (medal counts only on clears), queued in order by `RunState` (`packages/game/state/CheckpointQueue.ts`); the server stamps its own time and checks it (`packages/game/shared/validation/checkpoints.ts`). A boss clear returns `nextFloorSeed`. A checkpoint that can't be delivered makes the run unranked (never submitted) |
 | Run ends (death, quit, victory) | `POST /api/runs/:id/complete` with `RunState.toRunLog()`; the server regenerates floors, checks the log against the stored checkpoints, validates (`packages/game/shared/validation/validateRun.ts`) and computes the score → rank, score, souls |
 | Page load (/kensai) | `GET /api/profile` → souls and unlocks into `MetaState` |
 | Unlock bought (hero select or profile page) | `POST /api/profile/unlock` |

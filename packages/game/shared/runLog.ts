@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { medalEventSchema } from "./medals";
 
 /**
  * What the client reports at the end of a run. The server regenerates every
@@ -20,6 +21,8 @@ export const roomLogSchema = z.object({
   /** Direct hits on enemies (a sweep that hits three enemies counts three). */
   hits: z.number().int().min(0).max(10_000).default(0),
   dodges: z.number().int().min(0).max(10_000).default(0),
+  /** Medals earned in this room, in order (shared/medals.ts). */
+  medals: z.array(medalEventSchema).max(100).default([]),
 });
 
 export const augmentPickSchema = z.object({

@@ -31,6 +31,8 @@ import {
   type RunCounterKey,
 } from "./types";
 import { CheckpointQueue, type SendCheckpoint } from "./CheckpointQueue";
+import { MedalTracker } from "./MedalTracker";
+import { countMedals, type MedalCounts, type MedalEvent } from "../shared/medals";
 
 export interface StartRunOptions {
   readonly hero: HeroProfile;
@@ -54,6 +56,8 @@ export function heroBaseStats(hero: HeroProfile): StatBlock {
     ...hero.baseStats,
   });
 }
+
+type MutableRoomLog = { -readonly [K in keyof RoomLog]: RoomLog[K] };
 
 /**
  * State for one run (floor 1 until death or victory). Reset on every new run.
@@ -96,7 +100,7 @@ export class RunState {
   private revives = 0;
   private fightingRoomsCleared = 0;
   private damageTaken = 0;
-  private readonly roomLog: RoomLog[] = [];
+  private readonly roomLog: MutableRoomLog[] = [];
   private readonly augmentPicks: AugmentPick[] = [];
   private bossesKilled = 0;
   private victory = false;
@@ -106,6 +110,7 @@ export class RunState {
   private unranked = false;
   private readonly floorSeeds = new Map<number, string>();
   private readonly checkpoints: CheckpointQueue | null;
+  private readonly medals = new MedalTracker();
 
   private constructor(options: StartRunOptions, now: number) {
     this.hero = options.hero;
@@ -246,6 +251,7 @@ export class RunState {
     const entry = this.currentLogEntry();
     if (entry !== undefined) entry.damageTaken = Math.round((entry.damageTaken + reduced) * 10) / 10;
     this.health = Math.max(0, this.health - reduced);
+    if (reduced > 0) this.medals.onDamaged();
     this.hooks.emit("onDamaged", { amount: reduced, sourceId });
     EventBus.emit("game-state-changed");
   }
@@ -467,6 +473,8 @@ export class RunState {
       entry.kills += 1;
       if (isElite) entry.eliteKills += 1;
     }
+    const healthRatio = this.stats.maxHealth > 0 ? this.health / this.stats.maxHealth : 0;
+    this.awardMedals(entry, this.medals.onKill({ atMs: this.medalClock(), healthRatio }));
     EventBus.emit("game-state-changed");
   }
 
@@ -485,6 +493,29 @@ export class RunState {
   recordDodge(): void {
     const entry = this.currentLogEntry();
     if (entry !== undefined) entry.dodges += 1;
+    this.medals.onDodge(this.medalClock());
+  }
+
+  private medalClock(): number {
+    return Math.max(0, Math.round(this.getElapsedMs()));
+  }
+
+  private awardMedals(entry: MutableRoomLog | undefined, earned: readonly MedalEvent[]): void {
+    if (entry === undefined) return;
+    for (const event of earned) {
+      entry.medals.push(event);
+      EventBus.emit("medal-earned", event.medal);
+    }
+  }
+
+  /** Medals earned so far this run. */
+  getMedals(): MedalCounts {
+    return countMedals(this.roomLog.flatMap((entry) => entry.medals));
+  }
+
+  /** Medals earned on the current floor. */
+  getFloorMedals(): MedalCounts {
+    return countMedals(this.roomLog.filter((entry) => entry.floor === this.floor).flatMap((entry) => entry.medals));
   }
 
   private logRoomEntry(roomId: string, cleared: boolean): void {
@@ -500,10 +531,11 @@ export class RunState {
       attacks: 0,
       hits: 0,
       dodges: 0,
+      medals: [],
     });
   }
 
-  private currentLogEntry(): { -readonly [K in keyof RoomLog]: RoomLog[K] } | undefined {
+  private currentLogEntry(): MutableRoomLog | undefined {
     for (let index = this.roomLog.length - 1; index >= 0; index -= 1) {
       const entry = this.roomLog[index];
       if (entry !== undefined && entry.floor === this.floor && entry.roomId === this.currentRoomId) return entry;
@@ -534,14 +566,24 @@ export class RunState {
     this.roomsCleared += 1;
     const room = findRoom(this.floorPlan, roomId);
     if (room !== undefined && room.waves.length > 0) this.fightingRoomsCleared += 1;
+    let medals: MedalCounts | undefined;
     for (let index = this.roomLog.length - 1; index >= 0; index -= 1) {
       const entry = this.roomLog[index];
       if (entry !== undefined && entry.floor === this.floor && entry.roomId === roomId) {
-        this.roomLog[index] = { ...entry, clearedAtMs: Math.max(entry.enteredAtMs, Math.round(this.getElapsedMs())) };
+        entry.clearedAtMs = Math.max(entry.enteredAtMs, Math.round(this.getElapsedMs()));
+        const earned = this.medals.onRoomClear({
+          atMs: entry.clearedAtMs,
+          roomType: room?.type ?? "combat",
+          fighting: room !== undefined && room.waves.length > 0,
+          damageTaken: entry.damageTaken,
+        });
+        this.awardMedals(entry, earned);
+        if (entry.medals.length > 0) medals = countMedals(entry.medals);
         break;
       }
     }
-    this.checkpoints?.push("clear", this.floor, roomId);
+    // Medals ride on the clear checkpoint so the server holds them before the run ends.
+    this.checkpoints?.push("clear", this.floor, roomId, medals);
     EventBus.emit("game-state-changed");
     return true;
   }
@@ -612,7 +654,7 @@ export class RunState {
   /** Full log sent to the server when the run ends (validated against the seed). */
   toRunLog(): RunLog {
     return {
-      rooms: this.roomLog.map((entry) => ({ ...entry })),
+      rooms: this.roomLog.map((entry) => ({ ...entry, medals: [...entry.medals] })),
       augments: [...this.augmentPicks],
       bossesKilled: this.bossesKilled,
       floorReached: this.floor,

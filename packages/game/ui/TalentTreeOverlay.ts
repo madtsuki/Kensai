@@ -4,6 +4,7 @@ import { getAudioManager } from "../services/AudioManager";
 import { HUD_ACCENT_COLOR, HUD_FONT_FAMILY, HUD_LABEL_COLOR, HUD_VALUE_COLOR } from "../config/ui";
 import { getTalentValue, isTalentUnlocked, type TalentNode } from "../content/talents";
 import { OverlayKit } from "./OverlayKit";
+import { formatMedalSummary } from "../shared/medals";
 
 export type TalentOverlayMode =
   | { readonly kind: "browse" }
@@ -63,6 +64,10 @@ export class TalentTreeOverlay {
       "14px",
       HUD_VALUE_COLOR
     );
+    if (this.mode.kind === "floorComplete") {
+      const medals = formatMedalSummary(runState.getFloorMedals());
+      if (medals !== "") this.kit.label(centerX, top + 78, medals, "10px", HUD_LABEL_COLOR);
+    }
 
     const gridTop = top + 100;
     for (const tier of [1, 2, 3] as const) {

@@ -105,3 +105,26 @@ export const TOUCH_CONTROLS_STYLE = {
   labelColor: "#e8e8ff",
   depth: 150,
 } as const;
+
+/** Medal popups (UIScene, top-center under the HUD bar). */
+export const MEDAL_TOAST_STYLE = {
+  top: 72,
+  /** Vertical step between stacked toasts. */
+  spacing: 30,
+  /** Most toasts on screen at once; a new one pushes out the oldest. */
+  maxVisible: 3,
+  paddingX: 14,
+  height: 24,
+  fontFamily: HUD_FONT_FAMILY,
+  fontSize: "14px",
+  background: 0x0a0a12,
+  backgroundAlpha: 0.85,
+  textColor: "#e8e8ff",
+  rarityColors: { common: 0x00d4aa, rare: 0x4aa3ff, legendary: 0xffd23f },
+  rarityTextColors: { common: "#00d4aa", rare: "#4aa3ff", legendary: "#ffd23f" },
+  /** Pop-in, hold and fade-out durations. */
+  inMs: 140,
+  holdMs: 1400,
+  outMs: 300,
+  depth: 180,
+} as const;

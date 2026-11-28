@@ -29,6 +29,7 @@ function run(shape: (index: number, plannedKills: number, cap: number) => { room
       attacks: 0,
       hits: 0,
       dodges: 0,
+      medals: [],
       ...overrides,
     };
   });
