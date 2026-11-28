@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import type { Database } from "@kensai/db";
-import { events, playerProfiles, runs, userSettings } from "@kensai/db/schema";
+import { events, playerProfiles, runs, users, userSettings } from "@kensai/db/schema";
 
 export interface GuestTransferInput {
   readonly guestId: string;
@@ -20,7 +20,8 @@ export function shouldTransferGuest(input: GuestTransferInput): boolean {
 
 /**
  * Called from the anonymous plugin's onLinkAccount, before Better Auth deletes
- * the guest row. Moves runs, souls, unlocks, settings and analytics events.
+ * the guest row. Moves runs, souls, unlocks, settings and analytics events,
+ * and a shadowban (signing up must not clear one).
  * Returns true when data moved.
  */
 export async function transferGuestData(db: Database, guestId: string, newUserId: string): Promise<boolean> {
@@ -44,6 +45,8 @@ export async function transferGuestData(db: Database, guestId: string, newUserId
       await transaction.update(userSettings).set({ userId: newUserId }).where(eq(userSettings.userId, guestId));
     }
     await transaction.update(events).set({ userId: newUserId }).where(eq(events.userId, guestId));
+    const [guest] = await transaction.select({ shadowbanned: users.shadowbanned }).from(users).where(eq(users.id, guestId)).limit(1);
+    if (guest?.shadowbanned === true) await transaction.update(users).set({ shadowbanned: true }).where(eq(users.id, newUserId));
     return true;
   });
 }

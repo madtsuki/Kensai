@@ -174,3 +174,8 @@ export function assessRun(log: RunLog, timings: readonly RoomClearTiming[], scor
 
   return { score: flags.reduce((sum, flag) => sum + FLAG_WEIGHTS[flag], 0), flags, features };
 }
+
+/** A run this suspicious is hidden from everyone else's leaderboards. */
+export function isSuspicious(report: SuspicionReport): boolean {
+  return report.score >= SUSPICION_THRESHOLDS.flagScore;
+}

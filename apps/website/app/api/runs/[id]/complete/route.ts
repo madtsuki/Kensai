@@ -1,4 +1,4 @@
-import { and, count, eq, gt } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@kensai/db";
 import { playerProfiles, runs } from "@kensai/db/schema";
@@ -10,11 +10,13 @@ import { soulsForRun } from "@kensai/game/shared/meta";
 import { MIN_SESSION_DURATION_MS } from "@kensai/game/shared/scoring";
 import type { RunLog } from "@kensai/game/shared/runLog";
 import { validateRun } from "@kensai/game/shared/validation/validateRun";
-import { assessRun, type SuspicionReport } from "@kensai/game/shared/validation/suspicion";
+import { assessRun, isSuspicious, type SuspicionReport } from "@kensai/game/shared/validation/suspicion";
+import { recordFlaggedRun, visibleToViewer } from "@/lib/shadowban";
 import { checkLogAgainstCheckpoints, CheckpointTracker, type RecordedCheckpoint } from "@kensai/game/shared/validation/checkpoints";
 import { floorPlanner, floorSeedFor } from "@/lib/runSeeds";
 
 const idSchema = z.uuid();
+const countSchema = z.object({ value: z.coerce.number() });
 
 interface StoredRun {
   readonly seed: string;
@@ -92,10 +94,12 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       victory: log.victory,
     });
 
+    // Flagged runs still count for the player (souls, own board view); others never see them.
+    const flagged = isSuspicious(validation.suspicion);
     const submitted = await db.transaction(async (transaction) => {
       const [claimed] = await transaction
         .update(runs)
-        .set({ status: "submitted", endedAt: new Date(), score, result: log, soulsEarned, suspicion: validation.suspicion })
+        .set({ status: "submitted", endedAt: new Date(), score, result: log, soulsEarned, suspicion: validation.suspicion, flagged })
         .where(and(eq(runs.id, id), eq(runs.userId, user.id), eq(runs.status, "active")))
         .returning({ id: runs.id });
       if (!claimed) return false;
@@ -116,13 +120,15 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       return true;
     });
     if (!submitted) return jsonError(403, "Run already finished");
+    if (flagged) await recordFlaggedRun(db, user.id);
 
-    const [higher] = await db
-      .select({ value: count() })
-      .from(runs)
-      .where(and(eq(runs.status, "submitted"), gt(runs.score, score)));
+    // Rank among the runs this player can see, so a flagged run ranks as it looks to them.
+    const higherRows = await db.execute(sql`
+      SELECT count(*) AS value FROM runs r JOIN users u ON u.id = r.user_id
+      WHERE r.status = 'submitted' AND r.score > ${score} AND ${visibleToViewer(user.id)}`);
+    const higher = countSchema.safeParse([...higherRows][0]);
     const updated = await ensureProfile(db, user.id);
 
-    return Response.json({ rank: (higher?.value ?? 0) + 1, score, soulsEarned, souls: updated.souls });
+    return Response.json({ rank: (higher.success ? higher.data.value : 0) + 1, score, soulsEarned, souls: updated.souls });
   });
 }

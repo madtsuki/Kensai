@@ -85,6 +85,13 @@
       "when": 1795846415300,
       "tag": "0011_run_suspicion",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795846550339,
+      "tag": "0012_shadowbans",
+      "breakpoints": true
     }
   ]
 }

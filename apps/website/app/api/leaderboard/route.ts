@@ -4,6 +4,8 @@ import { getDb } from "@kensai/db";
 import { RUN_MODES } from "@kensai/db/schema";
 import { handleRoute, jsonError } from "@/lib/api";
 import { BOARDS, isValidDay, utcDate, weekRange } from "@/lib/boards";
+import { currentUser } from "@/lib/profiles";
+import { visibleToViewer } from "@/lib/shadowban";
 
 const querySchema = z.object({
   board: z.enum(BOARDS).default("alltime"),
@@ -25,6 +27,7 @@ const rowSchema = z.object({
  * all-time, per mode. Display names only, never emails. An account's chosen
  * name shows once its email is verified (masked until then, matching
  * maskedDisplayName in lib/displayName.ts); guest names are generated.
+ * Flagged runs and shadowbanned players show only to themselves (lib/shadowban.ts).
  */
 export async function GET(request: Request) {
   return handleRoute(async () => {
@@ -33,6 +36,7 @@ export async function GET(request: Request) {
     if (!parsed.success) return jsonError(400, "Invalid query: board, mode, date (YYYY-MM-DD), limit");
     const { board, mode, limit } = parsed.data;
     const day = parsed.data.date ?? utcDate();
+    const viewer = await currentUser();
 
     const dateFilter =
       board === "daily"
@@ -50,7 +54,7 @@ export async function GET(request: Request) {
           COALESCE((r.result->>'revives')::int, 0) > 0 AS revived
         FROM runs r
         JOIN users u ON u.id = r.user_id
-        WHERE r.status = 'submitted' AND r.mode = ${mode} ${dateFilter}
+        WHERE r.status = 'submitted' AND r.mode = ${mode} ${dateFilter} AND ${visibleToViewer(viewer?.id ?? null)}
         ORDER BY r.user_id, r.score DESC, r.ended_at ASC
       ) best
       ORDER BY best.score DESC, best.ended_at ASC

@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
 import { getDb, isDatabaseConfigured } from "@kensai/db";
-import { currentUser } from "@/lib/profiles";
-import { isAdminEmail, loadDashboard } from "@/lib/analyticsQueries";
+import Link from "next/link";
+import { currentAdmin } from "@/lib/admin";
+import { loadDashboard } from "@/lib/analyticsQueries";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 export const dynamic = "force-dynamic";
@@ -17,9 +18,7 @@ function decimal(value: number | null): string {
 /** Internal dashboard: retention, run depth and length, ad completion, cheat signals. Admins only (ADMIN_EMAILS). */
 export default async function AnalyticsPage() {
   if (!isDatabaseConfigured()) notFound();
-  // Admins must have verified the email, so an unverified sign-up can't claim an admin address.
-  const user = await currentUser();
-  if (user === null || !user.emailVerified || !isAdminEmail(user.email)) notFound();
+  if ((await currentAdmin()) === null) notFound();
 
   const dashboard = await loadDashboard(getDb());
   const suspicion = dashboard.suspicion;
@@ -123,7 +122,12 @@ export default async function AnalyticsPage() {
         <Card>
           <CardHeader>
             <CardTitle>Signal distributions</CardTitle>
-            <CardDescription>Tune SUSPICION_THRESHOLDS from these</CardDescription>
+            <CardDescription>
+              Tune SUSPICION_THRESHOLDS from these. Review runs on{" "}
+              <Link href="/admin/flags" className="underline">
+                flagged runs
+              </Link>
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <table className="w-full text-sm">
