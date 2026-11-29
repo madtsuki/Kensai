@@ -129,7 +129,7 @@ export class MenuScene extends Phaser.Scene {
   private addHero(characterId: string, x: number, y: number, scale: number, delayMs: number): void {
     const prefix = heroAnimationPrefix(characterId);
     if (!this.textures.exists(`${prefix}-walk`)) return;
-    const hero = this.add.sprite(x, y, `${prefix}-walk`).setScale(scale).setDepth(y);
+    const hero = this.add.sprite(x, y, `${prefix}-walk`).setScale(scale).setDepth(STYLE.showcase.depth + y / this.scale.height);
     if (this.anims.exists(`${prefix}-walk-down`)) hero.play({ key: `${prefix}-walk-down`, frameRate: 5 });
     this.tweens.add({ targets: hero, y: y - 6, duration: 900, yoyo: true, repeat: -1, ease: "Sine.easeInOut", delay: delayMs });
   }
