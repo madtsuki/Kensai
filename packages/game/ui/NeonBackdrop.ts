@@ -40,6 +40,12 @@ interface Ember {
  * horizon, a perspective grid floor scrolling toward the viewer, drifting
  * embers and a vignette. Call update() from the scene's update().
  */
+/** Draws a Graphics into a render texture shown in its place (same depth order), then frees the Graphics. */
+function bake(scene: Phaser.Scene, graphics: Phaser.GameObjects.Graphics, width: number, height: number): void {
+  scene.add.renderTexture(0, 0, width, height).setOrigin(0, 0).draw(graphics);
+  graphics.destroy();
+}
+
 export class NeonBackdrop {
   private readonly grid: Phaser.GameObjects.Graphics;
   private readonly embers: Ember[] = [];
@@ -49,16 +55,18 @@ export class NeonBackdrop {
     private readonly style: NeonBackdropStyle
   ) {
     const { width, height } = scene.scale;
-    scene.add
-      .graphics()
+    // Static layers are drawn once into a texture: as live Graphics they are
+    // re-tessellated and their overlapping full-screen fills redrawn every frame,
+    // which phone GPUs feel.
+    const base = scene.make.graphics({}, false);
+    base
       .fillGradientStyle(style.backgroundTop, style.backgroundTop, style.backgroundBottom, style.backgroundBottom, 1)
       .fillRect(0, 0, width, height);
-
-    const glow = scene.add.graphics();
     for (let band = 0; band < 12; band += 1) {
-      glow.fillStyle(style.grid.glowColor, 0.035);
-      glow.fillEllipse(width * style.grid.vanishX, style.grid.horizonY, 1300 - band * 90, 240 - band * 18);
+      base.fillStyle(style.grid.glowColor, 0.035);
+      base.fillEllipse(width * style.grid.vanishX, style.grid.horizonY, 1300 - band * 90, 240 - band * 18);
     }
+    bake(scene, base, width, height);
 
     this.grid = scene.add.graphics();
 
@@ -85,12 +93,13 @@ export class NeonBackdrop {
     }
 
     // Vignette: dark edges pull the eye to the middle.
-    const vignette = scene.add.graphics();
+    const vignette = scene.make.graphics({}, false);
     vignette.fillGradientStyle(0x000000, 0x000000, 0x000000, 0x000000, 0.7, 0.7, 0, 0).fillRect(0, 0, width, 120);
     vignette.fillGradientStyle(0x000000, 0x000000, 0x000000, 0x000000, 0, 0, 0.75, 0.75).fillRect(0, height - 140, width, 140);
     if (style.shadeLeft) {
       vignette.fillGradientStyle(0x000000, 0x000000, 0x000000, 0x000000, 0.55, 0, 0.55, 0).fillRect(0, 0, 640, height);
     }
+    bake(scene, vignette, width, height);
   }
 
   update(time: number, delta: number): void {

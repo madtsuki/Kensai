@@ -1,6 +1,7 @@
 import type * as Phaser from "phaser";
 import { HUD_ACCENT_COLOR, HUD_FONT_FAMILY, HUD_LABEL_COLOR, NEON, OVERLAY_STYLE } from "../config/ui";
 import { drawCorners, drawPanel, glowText, hexToColor } from "./neon";
+import { uiSize } from "./phoneLayout";
 
 /**
  * Helper for full-screen UIScene overlays and menu screens: tracks created
@@ -58,11 +59,13 @@ export class OverlayKit {
   }
 
   /** Neon button: outlined in its color, glows with corner ticks on hover; dim and inert when disabled. */
-  button(x: number, y: number, width: number, text: string, enabled: boolean, onClick: () => void, color: string = HUD_ACCENT_COLOR): void {
-    const height = OVERLAY_STYLE.buttonHeight;
+  button(x: number, y: number, minWidth: number, text: string, enabled: boolean, onClick: () => void, color: string = HUD_ACCENT_COLOR): void {
+    const height = uiSize(OVERLAY_STYLE.buttonHeight);
     const accent = hexToColor(color);
     const frame = this.add(this.scene.add.graphics({ x, y }));
     const caption = this.add(glowText(this.scene, x, y, text, { size: "13px", color: enabled ? color : NEON.text.faint, letterSpacing: 2, glow: 0 }));
+    // Wide enough for its caption (phones enlarge text).
+    const width = Math.max(minWidth, caption.width + 24);
     const draw = (hovered: boolean): void => {
       frame.clear();
       if (!enabled) {
@@ -87,18 +90,19 @@ export class OverlayKit {
    * One option of a set (aim mode, filters, board tabs): the active one is lit
    * and inert, the others are clickable buttons.
    */
-  chip(x: number, y: number, width: number, text: string, active: boolean, onClick: () => void, color: string = HUD_ACCENT_COLOR): void {
+  chip(x: number, y: number, minWidth: number, text: string, active: boolean, onClick: () => void, color: string = HUD_ACCENT_COLOR): void {
     if (!active) {
-      this.button(x, y, width, text, true, onClick, NEON.text.idle);
+      this.button(x, y, minWidth, text, true, onClick, NEON.text.idle);
       return;
     }
-    const height = OVERLAY_STYLE.buttonHeight;
+    const height = uiSize(OVERLAY_STYLE.buttonHeight);
     const accent = hexToColor(color);
     const frame = this.add(this.scene.add.graphics({ x, y }));
+    const caption = this.add(glowText(this.scene, x, y, text, { size: "13px", color, letterSpacing: 2, glow: 10 }));
+    const width = Math.max(minWidth, caption.width + 24);
     frame.fillStyle(accent, OVERLAY_STYLE.buttonHoverAlpha).fillRect(-width / 2, -height / 2, width, height);
     frame.lineStyle(1, accent, 0.95).strokeRect(-width / 2, -height / 2, width, height);
     drawCorners(frame, width, height, accent, 7);
-    this.add(glowText(this.scene, x, y, text, { size: "13px", color, letterSpacing: 2, glow: 10 }));
   }
 
   clear(): void {

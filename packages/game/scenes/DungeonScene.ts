@@ -59,7 +59,7 @@ import { GamepadReader } from "../input/gamepad";
 import { EMPTY_ACTION_FRAME, mergeActionFrames, type ActionFrame } from "../input/actions";
 import { pickAutoAim, touchInput } from "../input/touch";
 import type { TutorialStep } from "../content/tutorial";
-import type { MusicKey } from "../config/audio";
+import { FLOOR_MUSIC } from "../config/audio";
 import { onSceneTeardown, type SceneTeardownReason } from "./sceneTeardown";
 
 type HitSource = "melee" | "ranged" | "effect";
@@ -96,11 +96,6 @@ const STATUS_TINTS: Readonly<Record<StatusKind, number>> = {
 
 type Positioned = Phaser.GameObjects.GameObject & { readonly x: number; readonly y: number };
 
-const FLOOR_MUSIC: Readonly<Record<"dungeon" | "cavern" | "temple", MusicKey>> = {
-  dungeon: "dungeon",
-  cavern: "cavern",
-  temple: "temple",
-};
 
 /** Augments the player can be offered with their current unlocks. */
 function availableAugments(unlocks: readonly string[]): AugmentDefinition[] {
@@ -305,7 +300,9 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     EventBus.on("pause-quit", this.onPauseQuit);
 
     getAudioManager(this)?.stopMusic();
-    getAudioManager(this)?.playMusic(FLOOR_MUSIC[plan.theme]);
+    getAudioManager(this)?.playMusic(FLOOR_MUSIC[plan.theme], this);
+    // The boss track and the next floor's, ready before they are needed.
+    getAudioManager(this)?.prefetchMusic(this, ["boss", FLOOR_MUSIC[themeForFloor(runState.getFloor() + 1)]]);
 
     this.tutorialActive = !this.continueRun && !MetaState.get().isTutorialDone();
     if (this.tutorialActive) {
@@ -509,7 +506,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     this.tweens.add({ targets: instance, alpha: 1, duration: 500 });
     this.enemies.add(instance);
     this.cameras.main.shake(300, 0.004);
-    getAudioManager(this)?.playMusic("boss");
+    getAudioManager(this)?.playMusic("boss", this);
     EventBus.emit("boss-health", boss.id, instance.currentHp, instance.maxHp);
   }
 
@@ -681,7 +678,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
 
   private onBossCleared(room: RoomPlan): void {
     const runState = RunState.get();
-    getAudioManager(this)?.playMusic(FLOOR_MUSIC[runState.getFloorPlan().theme]);
+    getAudioManager(this)?.playMusic(FLOOR_MUSIC[runState.getFloorPlan().theme], this);
     const center = this.floor.roomCenter(room);
     if (runState.isFinalFloor()) {
       getAudioManager(this)?.playSfx("victory");
@@ -1428,6 +1425,12 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
   debugGrantTalentPoints(count: number): void {
     const runState = this.debugTouch();
     for (let point = 0; point < count; point += 1) runState.addTalentPoint();
+  }
+
+  /** Opens a treasure draft (pick 1 of 3) as if a chest was opened. */
+  debugOfferDraft(): void {
+    this.debugTouch();
+    this.offerDraft("treasure", "Treasure");
   }
 
   debugGrantAugment(augmentId: string): boolean {

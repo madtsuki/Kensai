@@ -115,7 +115,7 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `packages/game/scenes/` | BootScene, MenuScene, HeroSelectScene, ArmoryScene, RecordsScene, SettingsScene, DungeonScene, UIScene, GameOverScene |
 | `packages/game/scenes/ArmoryScene.ts`, `packages/game/ui/armoryModel.ts`, `packages/game/ui/MenuScreenKit.ts` | Armory (menu): paper-doll inventory (equipped slots around the hero, bag grid with filters and sorting, drag and drop to equip or unequip, salvage; layout in `ARMORY_STYLE`) and unlock shop, the profile page's features in game; Phaser-free view model shared with `InventoryCard` (`paperDoll`, `inventoryView`, `filterCounts`); shared layout for full-screen menu scenes |
 | `packages/game/scenes/RecordsScene.ts`, `packages/game/ui/recordsModel.ts`, `packages/game/ui/TextEntry.ts` | Records (menu): lifetime totals, account summary, rename, link to the site's account page (`PlatformAdapter.accountPageUrl()`), medals and exclusives, run history; keyboard text entry for menu scenes |
-| `packages/game/scenes/SettingsScene.ts` | Settings (menu): audio, screen shake, high-contrast warnings, aim mode, key bindings; labels and helpers shared with the settings page (`KEYBINDING_LABELS`, `AIM_MODE_TEXT`, `stepVolume`, `defaultSettings` in `packages/settings/settings.ts`) |
+| `packages/game/scenes/SettingsScene.ts` | Settings (menu): audio, screen shake, high-contrast warnings, aim mode, key bindings (touch devices: a Touch controls tab instead, `touchButtonSize` and `touchLeftHanded`); labels and helpers shared with the settings page (`KEYBINDING_LABELS`, `AIM_MODE_TEXT`, `stepVolume`, `defaultSettings` in `packages/settings/settings.ts`) |
 | `packages/game/config/` | Config/constants |
 | `packages/game/config/ui.ts` | HUD styling (colors, font sizes, positions) |
 | `packages/game/config/gameplay.ts` | PLAYER_SPEED, PROJECTILE_SPEED, ENEMY_SPEED, etc. |
@@ -136,12 +136,14 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `packages/game/platform/` | PlatformAdapter + web/itch/crazygames implementations, rewarded/interstitial ads, interstitial pacing |
 | `apps/kensai/`, `apps/kensai/vite.config.ts` | Standalone static build (`pnpm build:game` → `apps/kensai/dist/`), copies only manifest assets |
 | `packages/game/loaders/assetManifest.ts` | Every runtime asset the game can load; size budget (15 MB) checked in tests and the standalone build |
+| `packages/game/services/AudioManager.ts`, `packages/game/config/audio.ts` | Music and sound effects. Boot loads the sound effects and the menu track only; other tracks load on demand through the scene that plays them (`playMusic(key, scene)`) or ahead of time (`prefetchMusic`), so phones reach the menu sooner |
 | `packages/game/ui/RevivePrompt.ts` | Rewarded-ad revive prompt |
 | `packages/game/ui/TutorialGuide.ts`, `packages/game/content/tutorial.ts` | First-run tutorial checklist in the start room (MetaState.tutorialDone) |
 | `packages/game/ui/ControlsPanel.ts` | Controls screen (keys, mouse, gamepad) with "replay tutorial" |
 | `packages/game/input/actions.ts` | Device-independent `ActionFrame` (move, aim, attack, secondary, dodge, interact, talents, pause) and `mergeActionFrames`; scenes never read raw keys for gameplay |
 | `packages/game/input/gamepad.ts` | Gamepad reader (sticks, buttons, one-shot presses) producing an `ActionFrame` |
-| `packages/game/input/touch.ts`, `packages/game/ui/TouchControls.ts` | Touch: joystick math, button state, auto-aim (Phaser-free); on-screen joystick and buttons in UIScene on touch devices, fullscreen and landscape lock |
+| `packages/game/input/touch.ts`, `packages/game/ui/TouchControls.ts` | Touch: joystick math, button state, auto-aim, `isPhoneLayout()` (Phaser-free); on-screen joystick and buttons in UIScene on touch devices, fullscreen and landscape lock |
+| `packages/game/ui/phoneLayout.ts`, `packages/game/ui/phoneText.ts`, `packages/game/ui/fullscreen.ts` | Phone layout (touch screen with a short side under 600 CSS px): every text object is enlarged as scenes add it (`PHONE_TEXT` in `config/ui.ts`); boxes that hold text use `uiSize()`, text resized later uses `uiFontSize()`. Lay out text-holding UI from measured text sizes, not fixed offsets. First tap goes fullscreen; the site bar is hidden over the game in landscape (`pointer-coarse:group-has-[#game-container]` variant in `apps/website/app/kensai/layout.tsx`) |
 | `apps/website/e2e/mobile.spec.ts` | Phone-emulation e2e: touch joystick, buttons, rotate prompt |
 | `packages/game/entities/TelegraphMarker.ts` | Attack warnings: "!" shape always, high-contrast option for colorblind players |
 | `apps/website/app/credits`, `apps/website/app/privacy`, `apps/website/app/terms` | Asset credits (Ninja Adventure, CC0), privacy policy, terms of service |
@@ -164,7 +166,7 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `apps/website/components/GuestSession.tsx` | Guest sign-in (cookie on web, bearer token on CrazyGames), settings and profile sync for /kensai pages |
 | `packages/game/state/types.ts` | Run counters, initial talent ranks |
 | `packages/game/services/ApiService.ts`, `packages/api-client/apiFetch.ts` | All API calls go through here; `apiFetch` adds the API base URL (`NEXT_PUBLIC_API_BASE_URL`) and the bearer token |
-| `packages/game/ui/` | HUD (HP, level/XP, shield, gold), Minimap, TalentTreeOverlay (icon slots on a grid, prerequisite arrows, rank badges and a detail panel, `TALENT_TREE_STYLE`; also the floor-complete screen with the floor's banked loot, and a read-only preview from hero select), DraftOverlay (choices armed after a grace period, full click to pick: `pickGate.ts`), PauseOverlay, DamageNumbers, MedalToast, ItemToast (banked loot), OverlayKit (neon modal cards, headings, buttons, chips), MenuScreenKit (full-screen menus on a calm neon backdrop), `neon.ts` (panel, corner, glow-text and slash primitives), NeonBackdrop (grid floor, embers and vignette behind the main menu, menu screens and game over screen; palette `NEON` and styles `MAIN_MENU_STYLE`, `MENU_SCREEN_STYLE`, `OVERLAY_STYLE`, `HUD_STYLE`, `GAME_OVER_STYLE` in `config/ui.ts`) |
+| `packages/game/ui/` | HUD (HP, level/XP, shield, gold), Minimap, TalentTreeOverlay (icon slots on a grid, prerequisite arrows, rank badges and a detail panel, `TALENT_TREE_STYLE`; also the floor-complete screen with the floor's banked loot, and a read-only preview from hero select), DraftOverlay (choices armed after a grace period, full click to pick: `pickGate.ts`), PauseOverlay, DamageNumbers, MedalToast, ItemToast (banked loot), OverlayKit (neon modal cards, headings, buttons, chips), MenuScreenKit (full-screen menus on a calm neon backdrop), `neon.ts` (panel, corner, glow-text and slash primitives), NeonBackdrop (grid floor, embers and vignette (static layers baked into textures once) behind the main menu, menu screens and game over screen; palette `NEON` and styles `MAIN_MENU_STYLE`, `MENU_SCREEN_STYLE`, `OVERLAY_STYLE`, `HUD_STYLE`, `GAME_OVER_STYLE` in `config/ui.ts`) |
 | `packages/game/shared/lifetimeXp.ts` | Lifetime XP (every XP point earned, from the run log's level and `xp`, tallied server side into `stats_totals.lifetimeXp`) and the unlimited account level |
 | `scripts/generate-gear-icons.mjs` | Draws Kensai's own 16×16 armor icons (one per armor base) into `apps/website/public/assets/Items/Armor/` |
 | `scripts/generate-ui-sounds.mjs` | Synthesizes Kensai's own UI sounds (level-up ding, room-clear ding, draft chime) into `apps/website/public/assets/Audio/Sounds/Kensai/` |
@@ -456,12 +458,14 @@ Available in `pnpm dev` and e2e builds (`NEXT_PUBLIC_E2E=1`) only. Production bu
 |------|------|
 | `ready`, `getActiveSceneKeys()`, `getSeed()`, `getFloor()`, `getCurrentRoomId()`, `getScore()`, `getHealth()`, `getGold()` | Read state |
 | `startRun()` / `startRunWithSeed(seed, heroId?, tier?)`, `getTier()` | Server run / offline run on a fixed seed and tier |
+| `openScene(key)` | Start a scene (e.g. `ArmoryScene`) in place of the active one |
 | `getFloorPlan()`, `teleportToRoom(id)`, `isRoomCleared(id)`, `interact()`, `continueFloor()` | Move through a floor |
 | `getEnemyCount()`, `getEnemyPositions()`, `killAllEnemies()` | Enemies |
 | `debug.setGodMode(on)`, `debug.setOneHitKills(on)`, `debug.togglePhysicsDebug()` | Cheats and hitboxes |
-| `debug.spawn(id)`, `debug.grantGold(n)`, `debug.grantXp(n)`, `debug.grantTalentPoints(n)`, `debug.grantAugment(id)`, `debug.equipItem(baseId, rarity?, itemLevel?)`, `debug.jumpToFloor(n)`, `debug.killPlayer()` | Same as the overlay |
+| `debug.spawn(id)`, `debug.grantGold(n)`, `debug.grantXp(n)`, `debug.grantTalentPoints(n)`, `debug.grantAugment(id)`, `debug.offerDraft()`, `debug.equipItem(baseId, rarity?, itemLevel?)`, `debug.jumpToFloor(n)`, `debug.killPlayer()` | Same as the overlay |
 | `getSceneTexts(sceneKey)`, `debugState()` | Inspect a scene's text, stuck-state flags |
 | `flushAnalytics()`, `throwSceneError()` | Analytics consent and error-monitoring checks |
+| `getFps()`, `getPlayingMusic()` | Frame rate the loop reaches; music keys playing now |
 | `setMuted(on)`, `isMuted()` | Mute all game audio without changing saved settings; `?mute=1` on the page URL mutes from boot |
 
 `apps/website/e2e/smoke.spec.ts` uses it for the fixed-seed smoke test (boot, start run, die, game-over summary). Always QA with audio muted: open `/kensai/game?mute=1` and follow the `qa` skill (`.agent/skills/qa/SKILL.md`).

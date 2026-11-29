@@ -43,6 +43,8 @@ export class AudioManager {
   private musicSlider = 0.7;
   private sfxSlider = 0.7;
   private readonly limiter = new SfxLimiter();
+  /** Tracks being downloaded, by the loader fetching them. */
+  private readonly loading = new Map<string, Phaser.Loader.LoaderPlugin>();
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
@@ -67,12 +69,48 @@ export class AudioManager {
     }
   }
 
-  playMusic(key: MusicKey): void {
+  /**
+   * Plays a track. Only the menu track is in the boot download; any other is
+   * loaded first through `loaderScene` (a loader only runs while its scene does).
+   * A load cut short by a scene change starts again on the next call.
+   */
+  playMusic(key: MusicKey, loaderScene: Phaser.Scene): void {
     this.applySettings();
-    const fullKey = `music-${key}`;
-    if (this.currentMusicKey === fullKey) return;
+    const fullKey = musicKey(key);
+    if (this.currentMusicKey === fullKey && (this.scene.sound.get(fullKey)?.isPlaying === true || this.loading.has(fullKey))) return;
     this.stopMusic();
     this.currentMusicKey = fullKey;
+    this.whenLoaded(loaderScene, key, () => {
+      if (this.currentMusicKey === fullKey) this.startWhenUnlocked(fullKey);
+    });
+  }
+
+  /** Downloads tracks in the background, so later playMusic calls start at once. */
+  prefetchMusic(loaderScene: Phaser.Scene, keys: readonly MusicKey[]): void {
+    for (const key of keys) this.whenLoaded(loaderScene, key, () => undefined);
+  }
+
+  /** Runs `onLoaded` once the track is in the audio cache, loading it if needed. */
+  private whenLoaded(loaderScene: Phaser.Scene, key: MusicKey, onLoaded: () => void): void {
+    const fullKey = musicKey(key);
+    if (this.scene.cache.audio.exists(fullKey)) {
+      onLoaded();
+      return;
+    }
+    const loader = this.loading.get(fullKey) ?? loaderScene.load;
+    loader.once(`filecomplete-audio-${fullKey}`, onLoaded);
+    if (this.loading.has(fullKey)) return;
+    this.loading.set(fullKey, loader);
+    loader.once(`filecomplete-audio-${fullKey}`, () => this.loading.delete(fullKey));
+    // The scene's shutdown cancels its loader's files: forget them so they load again.
+    loaderScene.events.once("shutdown", () => {
+      if (this.loading.get(fullKey) === loader) this.loading.delete(fullKey);
+    });
+    loader.audio(fullKey, getAudioPath(AUDIO_ASSETS.music[key]));
+    loader.start();
+  }
+
+  private startWhenUnlocked(fullKey: string): void {
     // Mobile browsers keep audio locked until the first touch; start the music then.
     if (this.scene.sound.locked) {
       this.scene.sound.once("unlocked", () => {
@@ -133,11 +171,17 @@ export function getAudioManager(scene: Phaser.Scene): AudioManager | undefined {
   return value instanceof AudioManager ? value : undefined;
 }
 
-/** Load all audio assets into the given scene's loader. */
+function musicKey(key: MusicKey): string {
+  return `music-${key}`;
+}
+
+/**
+ * Boot download: every sound effect and the menu track. The other tracks (most
+ * of the audio's size) load when a scene first plays them (AudioManager.playMusic)
+ * or prefetches them, so phones on mobile data reach the menu sooner.
+ */
 export function preloadAudio(scene: Phaser.Scene): void {
-  for (const [key, path] of Object.entries(AUDIO_ASSETS.music)) {
-    scene.load.audio(`music-${key}`, getAudioPath(path));
-  }
+  scene.load.audio(musicKey("menu"), getAudioPath(AUDIO_ASSETS.music.menu));
   for (const [key, path] of Object.entries(AUDIO_ASSETS.sfx)) {
     scene.load.audio(`sfx-${key}`, getAudioPath(path));
   }

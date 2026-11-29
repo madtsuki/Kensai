@@ -119,8 +119,9 @@ export class HUD {
     }
 
     const { pipWidth, pipHeight, pipGap, slant } = STYLE.health;
-    const pipStartX = STYLE.padding + size + 34;
-    this.label(STYLE.padding + size + 10, midY - 8, "HP", 0);
+    // Measured from the label, so the pips clear it at any text size (phones enlarge text).
+    const hpLabel = this.label(STYLE.padding + size + 10, midY - 8, "HP", 0);
+    const pipStartX = hpLabel.x + hpLabel.width + 6;
     for (let index = 0; index < MAX_HEALTH_PIPS; index++) {
       const points = [slant, 0, pipWidth + slant, 0, pipWidth, pipHeight, 0, pipHeight];
       const pip = this.scene.add
@@ -178,8 +179,14 @@ export class HUD {
     dividers.lineStyle(1, STYLE.stats.dividerColor, 1);
     slots.forEach(({ key, label, color }, index) => {
       const x = right - index * slotWidth;
-      this.label(x, midY - 11, label, 1);
+      const labelText = this.label(x, midY - 11, label, 1);
       const valueText = this.glowText(x, midY + 8, "0", STYLE.valueFontSize, color, 1);
+      // Enlarged text (phones) would overlap: push the label and value apart by their heights.
+      const overlap = labelText.y + labelText.height / 2 - (valueText.y - valueText.height / 2);
+      if (overlap > 0) {
+        labelText.setY(labelText.y - overlap / 2);
+        valueText.setY(valueText.y + overlap / 2);
+      }
       switch (key) {
         case "time":
           this.timerText = valueText;
@@ -211,8 +218,10 @@ export class HUD {
   private buildProgress(midY: number): void {
     const left = STYLE.padding + STYLE.portrait.size + 10;
     const y = midY + 10;
-    this.levelText = this.glowText(left, y, "LV 1", "10px", STYLE.floor.color, 0);
-    const barX = left + 44;
+    this.levelText = this.glowText(left, y, "LV 99", "10px", STYLE.floor.color, 0);
+    // Room for a two-digit level at any text size, then the bar.
+    const barX = left + this.levelText.width + 6;
+    this.levelText.setText("LV 1");
     const { width, height, trackColor, fillColor } = STYLE.xp;
     this.root.add(this.scene.add.rectangle(barX, y, width, height, trackColor, 1).setOrigin(0, 0.5));
     this.xpBar = this.scene.add.rectangle(barX, y, 0, height, fillColor, 1).setOrigin(0, 0.5);

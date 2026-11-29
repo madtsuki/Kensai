@@ -18,9 +18,9 @@ export default function KensaiLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="h-dvh flex flex-col lg:flex-row overflow-hidden">
-      {/* Phones and small tablets: a slim top bar instead of the sidebar. */}
-      <nav className="lg:hidden flex shrink-0 items-center gap-1 overflow-x-auto border-b border-border bg-sidebar px-2 py-1">
+    <div className="group/kensai h-dvh flex flex-col lg:flex-row overflow-hidden">
+      {/* Phones and small tablets: a slim top bar instead of the sidebar (hidden over the game on phones in landscape, so the game gets the whole short side). */}
+      <nav className="kensai-bar lg:hidden flex pointer-coarse:group-has-[#game-container]/kensai:[@media(max-height:600px)]:hidden shrink-0 items-center gap-1 overflow-x-auto border-b border-border bg-sidebar px-2 py-1">
         <Logo className="mr-2 px-1 text-[10px]" />
         <KensaiNav variant="bar" />
       </nav>

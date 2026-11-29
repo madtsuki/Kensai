@@ -9,6 +9,16 @@ export const AIM_MODE_TEXT: Readonly<Record<AimMode, { readonly label: string; r
   straight: { label: "Straight", description: "Shoot straight in the direction you are moving. Keyboard only." },
 };
 
+export const TOUCH_BUTTON_SIZES = ["small", "normal", "large"] as const;
+export type TouchButtonSize = (typeof TOUCH_BUTTON_SIZES)[number];
+
+/** On-screen button sizes (phones and tablets): label and scale of the default size. */
+export const TOUCH_BUTTON_SIZE_TEXT: Readonly<Record<TouchButtonSize, { readonly label: string; readonly scale: number }>> = {
+  small: { label: "Small", scale: 0.85 },
+  normal: { label: "Normal", scale: 1 },
+  large: { label: "Large", scale: 1.2 },
+};
+
 /** Volume after one step of a -/+ control, kept on 10% steps within 0-1. */
 export function stepVolume(volume: number, direction: -1 | 1): number {
   return Math.min(1, Math.max(0, Math.round(volume * 10 + direction) / 10));
@@ -69,6 +79,9 @@ export const gameSettingsSchema = z.object({
   screenShake: z.boolean(),
   /** Colorblind-friendly telegraphs: pulsing white instead of orange (the "!" shape is always shown). */
   highContrastTelegraphs: z.boolean().default(false),
+  /** On-screen controls (touch devices): button size, and buttons on the left with the joystick on the right. */
+  touchButtonSize: z.enum(TOUCH_BUTTON_SIZES).default("normal"),
+  touchLeftHanded: z.boolean().default(false),
 });
 
 export type GameSettings = z.infer<typeof gameSettingsSchema>;
@@ -95,6 +108,8 @@ export const DEFAULT_SETTINGS: GameSettings = {
   sfxVolume: 0.7,
   screenShake: true,
   highContrastTelegraphs: false,
+  touchButtonSize: "normal",
+  touchLeftHanded: false,
 };
 
 /** Key names renamed between versions: old name -> new name. */
@@ -115,6 +130,7 @@ export function parseSettingsLenient(value: unknown): GameSettings {
   const aimMode = z.enum(AIM_MODES).safeParse(record["aimMode"]);
   const musicVolume = volumeSchema.safeParse(record["musicVolume"]);
   const sfxVolume = volumeSchema.safeParse(record["sfxVolume"]);
+  const touchButtonSize = z.enum(TOUCH_BUTTON_SIZES).safeParse(record["touchButtonSize"]);
 
   const keybindings: Keybindings = { ...DEFAULT_KEYBINDINGS };
   const rawBindings = record["keybindings"];
@@ -137,6 +153,8 @@ export function parseSettingsLenient(value: unknown): GameSettings {
     screenShake: typeof record["screenShake"] === "boolean" ? record["screenShake"] : DEFAULT_SETTINGS.screenShake,
     highContrastTelegraphs:
       typeof record["highContrastTelegraphs"] === "boolean" ? record["highContrastTelegraphs"] : DEFAULT_SETTINGS.highContrastTelegraphs,
+    touchButtonSize: touchButtonSize.success ? touchButtonSize.data : DEFAULT_SETTINGS.touchButtonSize,
+    touchLeftHanded: typeof record["touchLeftHanded"] === "boolean" ? record["touchLeftHanded"] : DEFAULT_SETTINGS.touchLeftHanded,
   };
 }
 

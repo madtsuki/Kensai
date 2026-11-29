@@ -39,6 +39,16 @@ test("phone in landscape: touch controls move the player and open the pause menu
   await page.waitForFunction(() => window.__TEST__?.debugState()?.paused === true, undefined, { timeout: 5_000 });
 });
 
+test("phone in landscape: the game gets the whole height", async ({ page }) => {
+  await page.goto("/kensai/game");
+  await page.getByRole("button", { name: "Reject all" }).click();
+  await page.waitForFunction(() => window.__TEST__?.ready === true, undefined, { timeout: 60_000 });
+  // The site bar is hidden over the game, so the canvas spans the viewport's short side.
+  await expect(page.locator(".kensai-bar")).toBeHidden();
+  const canvasHeight = await page.evaluate(() => document.querySelector("canvas")?.getBoundingClientRect().height ?? 0);
+  expect(canvasHeight).toBeGreaterThanOrEqual((page.viewportSize()?.height ?? 0) - 1);
+});
+
 test("phone in portrait asks to rotate", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await page.goto("/kensai/game");

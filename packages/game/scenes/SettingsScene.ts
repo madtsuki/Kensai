@@ -10,6 +10,8 @@ import {
   loadSettingsFromApi,
   saveSettings,
   stepVolume,
+  TOUCH_BUTTON_SIZE_TEXT,
+  TOUCH_BUTTON_SIZES,
   type GameSettings,
   type KeybindingAction,
 } from "@kensai/settings/settings";
@@ -17,13 +19,16 @@ import { getAudioManager } from "../services/AudioManager";
 import { getPlatform } from "../platform";
 import { HUD_ACCENT_COLOR, HUD_LABEL_COLOR, HUD_VALUE_COLOR, MENU_SCREEN_STYLE, NEON } from "../config/ui";
 import { MenuScreenKit } from "../ui/MenuScreenKit";
+import { isTouchDevice } from "../input/touch";
 
-type SettingsTab = "general" | "keys";
+type SettingsTab = "general" | "keys" | "touch";
 
-const TABS: ReadonlyArray<{ readonly id: SettingsTab; readonly label: string }> = [
-  { id: "general", label: "General" },
-  { id: "keys", label: "Key bindings" },
-];
+/** Touch devices get their on-screen controls where keyboards get key bindings. */
+function settingsTabs(touch: boolean): ReadonlyArray<{ readonly id: SettingsTab; readonly label: string }> {
+  return [{ id: "general", label: "General" }, touch ? { id: "touch", label: "Touch controls" } : { id: "keys", label: "Key bindings" }];
+}
+
+const TOUCH_AIM_TEXT = "Aim: automatic, toward the nearest enemy in the direction you move.";
 
 const ROW_SPACING = 64;
 const KEY_ROW_SPACING = 44;
@@ -40,6 +45,7 @@ export class SettingsScene extends Phaser.Scene {
   private settings: GameSettings = getSettings();
   private tab: SettingsTab = "general";
   private listeningFor: KeybindingAction | null = null;
+  private readonly touch = isTouchDevice();
   private readonly onKeyDown = (event: KeyboardEvent): void => this.captureBinding(event);
 
   constructor() {
@@ -87,7 +93,7 @@ export class SettingsScene extends Phaser.Scene {
     if (kit === null) return;
     kit.clear();
     kit.title("Settings", "Saved on this device and to your account", "設定  ·  TUNE YOUR BLADE");
-    kit.tabs(TABS, this.tab, (tab) => {
+    kit.tabs(settingsTabs(this.touch), this.tab, (tab) => {
       this.listeningFor = null;
       this.tab = tab;
       this.render();
@@ -96,8 +102,38 @@ export class SettingsScene extends Phaser.Scene {
       getAudioManager(this)?.playSfx("menuCancel");
       this.scene.start("MenuScene");
     });
-    if (this.tab === "general") this.renderGeneral(kit);
-    else this.renderKeys(kit);
+    switch (this.tab) {
+      case "general":
+        this.renderGeneral(kit);
+        return;
+      case "keys":
+        this.renderKeys(kit);
+        return;
+      case "touch":
+        this.renderTouch(kit);
+        return;
+      default: {
+        const exhaustiveCheck: never = this.tab;
+        throw new Error(`Unhandled tab: ${String(exhaustiveCheck)}`);
+      }
+    }
+  }
+
+  /** Same options as the website's settings page: button size and a left-handed layout. */
+  private renderTouch(kit: MenuScreenKit): void {
+    const settings = this.settings;
+    const top = MENU_SCREEN_STYLE.contentTop + 20;
+    kit.text(kit.rowLeft, top, "Button size", "15px", HUD_VALUE_COLOR);
+    TOUCH_BUTTON_SIZES.forEach((size, index) => {
+      const selected = settings.touchButtonSize === size;
+      kit.chip(kit.rowRight - 380 + index * 160, top, 140, TOUCH_BUTTON_SIZE_TEXT[size].label.toUpperCase(), selected, () =>
+        this.persist({ ...settings, touchButtonSize: size })
+      );
+    });
+    this.toggleRow(kit, top + ROW_SPACING, "Left-handed (buttons left, joystick right)", settings.touchLeftHanded, (touchLeftHanded) =>
+      this.persist({ ...settings, touchLeftHanded })
+    );
+    kit.text(kit.rowLeft, top + ROW_SPACING * 2, "Changes apply from your next run.", "11px", HUD_LABEL_COLOR);
   }
 
   private renderGeneral(kit: MenuScreenKit): void {
@@ -111,6 +147,11 @@ export class SettingsScene extends Phaser.Scene {
     );
 
     const aimY = top + ROW_SPACING * 4;
+    // Touch play aims for the player; the mouse and keyboard aim modes do not apply.
+    if (this.touch) {
+      kit.text(kit.rowLeft, aimY, TOUCH_AIM_TEXT, "13px", HUD_LABEL_COLOR);
+      return;
+    }
     kit.text(kit.rowLeft, aimY, "Aim mode", "15px", HUD_VALUE_COLOR);
     AIM_MODES.forEach((mode, index) => {
       const selected = settings.aimMode === mode;

@@ -6,14 +6,15 @@ import { colorToHex, drawPanel } from "./neon";
 import { augmentIconKey, getAugment, RARITY_COLORS, type AugmentDefinition } from "../content/augments";
 import { OverlayKit } from "./OverlayKit";
 import { PickGate } from "./pickGate";
+import { uiSize } from "./phoneLayout";
 
 export interface DraftOverlayCallbacks {
   onPick: (augmentId: string | null) => void;
   onReroll: () => void;
 }
 
-const CARD_WIDTH = 190;
-const CARD_HEIGHT = 230;
+const CARD_WIDTH = uiSize(190);
+const CARD_HEIGHT = uiSize(230);
 const CARD_GAP = 20;
 
 const SKIP_CHOICE = "skip";
@@ -44,23 +45,23 @@ export class DraftOverlay {
     getAudioManager(this.scene)?.playSfx("draftOpen");
     const augments = augmentIds.map(getAugment).filter((augment): augment is AugmentDefinition => augment !== undefined);
     const width = Math.max(3, augments.length) * (CARD_WIDTH + CARD_GAP) + 60;
-    const height = CARD_HEIGHT + 150;
+    const height = CARD_HEIGHT + uiSize(150);
     const { left, top } = this.kit.card(width, height, NEON.purple);
     const centerX = left + width / 2;
     this.kit.heading(centerX, top + 30, title, NEON.text.purple, "12px");
-    this.kit.label(centerX, top + 54, "Choose an augment", "14px", HUD_VALUE_COLOR);
+    this.kit.label(centerX, top + uiSize(54), "Choose an augment", "14px", HUD_VALUE_COLOR);
 
     const rowWidth = augments.length * CARD_WIDTH + (augments.length - 1) * CARD_GAP;
     augments.forEach((augment, index) => {
       const x = centerX - rowWidth / 2 + index * (CARD_WIDTH + CARD_GAP) + CARD_WIDTH / 2;
-      this.renderCard(augment, x, top + 84 + CARD_HEIGHT / 2);
+      this.renderCard(augment, x, top + uiSize(84) + CARD_HEIGHT / 2);
     });
 
     if (canReroll) {
-      const reroll = this.kit.label(centerX - 120, top + height - 26, "Reroll (watch ad)", "11px", NEON.text.gold);
+      const reroll = this.kit.label(centerX - 120, top + height - uiSize(26), "Reroll (watch ad)", "11px", NEON.text.gold);
       this.bindChoice(reroll, REROLL_CHOICE, () => this.callbacks.onReroll());
     }
-    const skip = this.kit.label(canReroll ? centerX + 120 : centerX, top + height - 26, "Skip", "11px", HUD_LABEL_COLOR);
+    const skip = this.kit.label(canReroll ? centerX + 120 : centerX, top + height - uiSize(26), "Skip", "11px", HUD_LABEL_COLOR);
     this.bindChoice(skip, SKIP_CHOICE, () => this.callbacks.onPick(null));
     this.fadeInChoices();
   }
@@ -102,12 +103,12 @@ export class DraftOverlay {
       this.callbacks.onPick(augment.id);
     });
 
-    this.kit.add(this.scene.add.image(x, y - 66, augmentIconKey(augment.icon)).setScale(3));
-    this.kit.label(x, y - 18, augment.name, "14px", colorToHex(color));
-    this.kit.label(x, y + 2, augment.rarity.toUpperCase(), "8px", HUD_LABEL_COLOR);
+    this.kit.add(this.scene.add.image(x, y - uiSize(66), augmentIconKey(augment.icon)).setScale(3));
+    this.kit.label(x, y - uiSize(18), augment.name, "14px", colorToHex(color));
+    this.kit.label(x, y + uiSize(2), augment.rarity.toUpperCase(), "8px", HUD_LABEL_COLOR);
     this.kit.add(
       this.scene.add
-        .text(x, y + 30, augment.description, {
+        .text(x, y + uiSize(30), augment.description, {
           fontSize: "11px",
           color: HUD_VALUE_COLOR,
           fontFamily: HUD_FONT_FAMILY,

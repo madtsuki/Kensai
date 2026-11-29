@@ -4,6 +4,29 @@ import { HUD_ACCENT_COLOR, HUD_FONT_FAMILY, HUD_LABEL_COLOR, HUD_VALUE_COLOR, NE
 import { drawPanel } from "./neon";
 import { getSettings, keyCodeToLabel } from "@kensai/settings/settings";
 import { TUTORIAL_STEPS, type TutorialStep } from "../content/tutorial";
+import { isTouchDevice } from "../input/touch";
+
+/** Checklist wording for the on-screen controls. */
+function touchHint(step: TutorialStep): string {
+  switch (step) {
+    case "move":
+      return `Move: drag on the ${getSettings().touchLeftHanded ? "right" : "left"} side of the screen`;
+    case "slash":
+      return "Slash with ATK";
+    case "throw":
+      return "Throw with THROW";
+    case "dodge":
+      return "Dodge roll with DODGE: you can't be hit while rolling";
+    case "pickup":
+      return "Walk over the gold to pick it up";
+    case "door":
+      return "Walk through a door to start exploring";
+    default: {
+      const exhaustiveCheck: never = step;
+      return String(exhaustiveCheck);
+    }
+  }
+}
 
 /**
  * First-run guide in the start room: a checklist (move, slash, throw, dodge,
@@ -38,6 +61,7 @@ export class TutorialGuide {
   };
 
   private hint(step: TutorialStep): string {
+    if (isTouchDevice()) return touchHint(step);
     const keys = getSettings().keybindings;
     const move = [keys.moveUp, keys.moveLeft, keys.moveDown, keys.moveRight].map(keyCodeToLabel).join("");
     switch (step) {
@@ -68,20 +92,20 @@ export class TutorialGuide {
       this.objects.push(object);
       return object;
     };
-    const width = 380;
-    const height = 38 + TUTORIAL_STEPS.length * 22;
-    add(drawPanel(this.scene.add.graphics({ x: left - 10 + width / 2, y: top - 14 + height / 2 }), width, height, { accent: NEON.teal, topEdge: true }).setDepth(140));
-    add(
+    const panel = add(this.scene.add.graphics().setDepth(140));
+    const heading = add(
       this.scene.add
         .text(left, top - 4, "HOW TO PLAY", { fontFamily: HUD_FONT_FAMILY, fontSize: "11px", color: HUD_ACCENT_COLOR, fontStyle: "bold", letterSpacing: 3 })
         .setShadow(0, 0, HUD_ACCENT_COLOR, 8, true, true)
         .setDepth(141)
     );
-    TUTORIAL_STEPS.forEach((step, index) => {
+    // Rows and panel follow the text size (phones enlarge text).
+    const lineHeight = heading.height + 6;
+    const rows = TUTORIAL_STEPS.map((step, index) => {
       const finished = this.done.has(step);
-      add(
+      return add(
         this.scene.add
-          .text(left, top + 18 + index * 22, `${finished ? "✓" : "○"} ${this.hint(step)}`, {
+          .text(left, top + lineHeight * (index + 1), `${finished ? "✓" : "○"} ${this.hint(step)}`, {
             fontFamily: HUD_FONT_FAMILY,
             fontSize: "12px",
             color: finished ? HUD_LABEL_COLOR : HUD_VALUE_COLOR,
@@ -89,6 +113,10 @@ export class TutorialGuide {
           .setDepth(141)
       );
     });
+    const width = Math.max(heading.width, ...rows.map((row) => row.width)) + 20;
+    const height = lineHeight * (rows.length + 1) + 16;
+    panel.setPosition(left - 10 + width / 2, top - 8 + height / 2);
+    drawPanel(panel, width, height, { accent: NEON.teal, topEdge: true });
   }
 
   private clear(): void {
