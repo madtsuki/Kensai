@@ -60,6 +60,7 @@ import { EMPTY_ACTION_FRAME, mergeActionFrames, type ActionFrame } from "../inpu
 import { pickAutoAim, touchInput } from "../input/touch";
 import type { TutorialStep } from "../content/tutorial";
 import type { MusicKey } from "../config/audio";
+import { onSceneTeardown, type SceneTeardownReason } from "./sceneTeardown";
 
 type HitSource = "melee" | "ranged" | "effect";
 
@@ -182,8 +183,9 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
   }
 
   /** Phaser never calls a `shutdown()` method; cleanup is bound to the SHUTDOWN event in create(). */
-  private cleanup(): void {
-    this.scene.stop("UIScene");
+  private cleanup(reason: SceneTeardownReason): void {
+    // When the whole game is destroyed the scene manager is already gone; UIScene cleans itself up then.
+    if (reason === "shutdown") this.scene.stop("UIScene");
     EventBus.removeListener("floor-continue", this.onFloorContinue);
     EventBus.removeListener("augments-changed", this.onAugmentsChanged);
     EventBus.removeListener("draft-picked", this.onDraftPicked);
@@ -210,7 +212,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
   }
 
   create() {
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanup());
+    onSceneTeardown(this, (reason) => this.cleanup(reason));
     createBossAnimations(this);
 
     // Reset scene state (persists across restarts when Phaser reuses the scene instance)
