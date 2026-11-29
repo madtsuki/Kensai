@@ -18,8 +18,8 @@ Offline builds (itch.io) have no server: features that need the API show "online
 
 | Feature | Website | Game | Status |
 |---|---|---|---|
-| Leaderboards: daily run, today, this week, all time | `/kensai/stats` | Menu → Leaderboard | Game lacks "Today" (PR 4) |
-| Leaderboards per tier, revive marker | — | Menu → Leaderboard | Website lacks both (PR 4) |
+| Leaderboards: daily run, today, this week, all time | `/kensai/stats` | Menu → Leaderboard | Done |
+| Leaderboards per tier, revive marker | `/kensai/stats` | Menu → Leaderboard | Done |
 | Run history (last 25 runs, mode and tier) | `/kensai/stats` | Menu → Records → Run history | Done |
 | Lifetime totals (runs, victories, kills, best score, deepest floor) | `/kensai/profile` | Menu → Records | Done |
 | Name, guest status, souls | `/kensai/profile` | Menu → Records | Done |
@@ -31,8 +31,8 @@ Offline builds (itch.io) have no server: features that need the API show "online
 | Medal totals, exclusive progress, pending rewards | `/kensai/profile` | Menu → Armory → Medals | Done |
 | Skins | — | Hero select | Done |
 | Tier select | — | Hero select | Done (a run setting, game only) |
-| Audio, screen shake, high-contrast warnings | `/kensai/settings` | Pause → Settings (in a run only) | Gap: from the menu (PR 4) |
-| Aim mode, key bindings | `/kensai/settings` | — | Gap (PR 4) |
+| Audio, screen shake, high-contrast warnings | `/kensai/settings` | Menu → Settings; also Pause → Settings in a run | Done |
+| Aim mode, key bindings | `/kensai/settings` | Menu → Settings | Done |
 | Controls reference, replay tutorial | — | Menu → Controls | Done (game only) |
 
 Update this table when either side gains or loses a feature.

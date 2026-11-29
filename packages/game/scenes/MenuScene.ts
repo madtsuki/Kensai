@@ -54,6 +54,7 @@ export class MenuScene extends Phaser.Scene {
       { label: "Armory", color: "#b35cff", onClick: () => this.openScreen("ArmoryScene") },
       { label: "Records", color: "#ff2e88", onClick: () => this.openScreen("RecordsScene") },
       { label: "Leaderboard", color: "#4aa3ff", onClick: () => this.openLeaderboard() },
+      { label: "Settings", color: "#e8e8ff", onClick: () => this.openScreen("SettingsScene") },
       { label: "Controls", color: "#b8b8d0", onClick: () => this.openControls() },
     ];
     buttons.forEach((button, index) => {

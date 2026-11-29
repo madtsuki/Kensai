@@ -12,6 +12,10 @@ const BOARD_TABS: ReadonlyArray<{ readonly label: string; readonly board: Leader
   { label: "All time", board: "alltime", mode: "standard" },
 ];
 import { HERO_PROFILES } from "@kensai/game/content/heroes";
+import { TIER_COUNT } from "@kensai/game/shared/loot/tiers";
+import { MetaState } from "@kensai/game/state/MetaState";
+
+const TIERS = [...Array(TIER_COUNT).keys()].map((index) => index + 1);
 
 
 function heroName(heroId: string): string {
@@ -23,6 +27,7 @@ export default function StatsPage() {
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState(3);
+  const [tier, setTier] = useState(() => MetaState.get().getSelectedTier());
 
   useEffect(() => {
     void (async () => {
@@ -38,7 +43,7 @@ export default function StatsPage() {
     const selected = BOARD_TABS[tab];
     if (selected === undefined) return;
     let cancelled = false;
-    ApiService.getLeaderboard({ board: selected.board, mode: selected.mode, limit: 10 })
+    ApiService.getLeaderboard({ board: selected.board, mode: selected.mode, limit: 10, tier: selected.mode === "standard" ? tier : 1 })
       .then((board) => {
         if (!cancelled) setLeaderboard(board ?? []);
       })
@@ -48,7 +53,7 @@ export default function StatsPage() {
     return () => {
       cancelled = true;
     };
-  }, [tab]);
+  }, [tab, tier]);
 
   if (error) return <div className="p-8 text-destructive">{error}</div>;
 
@@ -57,14 +62,31 @@ export default function StatsPage() {
       <Card>
         <CardHeader>
           <CardTitle>Leaderboard</CardTitle>
-          <CardDescription>Best score per player. The daily run uses the same seed for everyone each UTC day.</CardDescription>
+          <CardDescription>
+            Best score per player. The daily run uses the same seed for everyone each UTC day; standard boards are split by difficulty tier.
+          </CardDescription>
           <div className="flex gap-2 pt-2">
             {BOARD_TABS.map((entry, index) => (
-              <Button key={entry.label} size="sm" variant={index === tab ? "default" : "outline"} onClick={() => setTab(index)}>
+              <Button key={entry.label} size="sm" variant={index === tab ? "default" : "outline"} onClick={() => {
+                  setLeaderboard(null);
+                  setTab(index);
+                }}>
                 {entry.label}
               </Button>
             ))}
           </div>
+          {BOARD_TABS[tab]?.mode === "standard" && (
+            <div className="flex gap-2 pt-1">
+              {TIERS.map((value) => (
+                <Button key={value} size="sm" variant={value === tier ? "secondary" : "ghost"} onClick={() => {
+                    setLeaderboard(null);
+                    setTier(value);
+                  }}>
+                  Tier {value}
+                </Button>
+              ))}
+            </div>
+          )}
         </CardHeader>
         <CardContent>
           {leaderboard === null ? (
@@ -85,7 +107,14 @@ export default function StatsPage() {
                 {leaderboard.map((entry) => (
                   <tr key={`${entry.rank}-${entry.username}`} className="border-t border-border">
                     <td className="py-1">{entry.rank}</td>
-                    <td>{entry.username}</td>
+                    <td>
+                      {entry.username}
+                      {entry.revived && (
+                        <span className="ml-1 text-muted-foreground" title="Used a revive">
+                          ♻
+                        </span>
+                      )}
+                    </td>
                     <td>{heroName(entry.heroId)}</td>
                     <td className="text-right font-mono">{entry.score}</td>
                   </tr>
@@ -93,6 +122,7 @@ export default function StatsPage() {
               </tbody>
             </table>
           )}
+          {leaderboard?.some((entry) => entry.revived) === true && <p className="pt-2 text-xs text-muted-foreground">♻ used a revive</p>}
         </CardContent>
       </Card>
 

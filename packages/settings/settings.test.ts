@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_SETTINGS,
+  defaultSettings,
+  KEYBINDING_ACTIONS,
+  KEYBINDING_LABELS,
+  stepVolume,
   gameSettingsSchema,
   getAllKeyCodes,
   keyCodeToLabel,
@@ -75,5 +79,28 @@ describe("getAllKeyCodes", () => {
       keybindings: { ...DEFAULT_SETTINGS.keybindings, attack: 87 },
     };
     expect(getAllKeyCodes(settings).filter((code) => code === 87)).toHaveLength(1);
+  });
+});
+
+describe("stepVolume", () => {
+  it("moves in 10% steps and stays within 0-1", () => {
+    expect(stepVolume(0.7, 1)).toBe(0.8);
+    expect(stepVolume(0.7, -1)).toBe(0.6);
+    expect(stepVolume(1, 1)).toBe(1);
+    expect(stepVolume(0, -1)).toBe(0);
+    expect(stepVolume(0.33, 1)).toBe(0.4);
+  });
+});
+
+describe("defaultSettings", () => {
+  it("returns a fresh copy each time", () => {
+    const first = defaultSettings();
+    first.keybindings.attack = 1;
+    expect(defaultSettings().keybindings.attack).toBe(DEFAULT_SETTINGS.keybindings.attack);
+    expect(DEFAULT_SETTINGS.keybindings.attack).not.toBe(1);
+  });
+
+  it("labels every keybinding action", () => {
+    for (const action of KEYBINDING_ACTIONS) expect(KEYBINDING_LABELS[action].length).toBeGreaterThan(0);
   });
 });

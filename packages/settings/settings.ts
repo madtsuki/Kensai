@@ -4,6 +4,16 @@ import { apiFetch } from "@kensai/api-client/apiFetch";
 export const AIM_MODES = ["aim", "straight"] as const;
 export type AimMode = (typeof AIM_MODES)[number];
 
+export const AIM_MODE_TEXT: Readonly<Record<AimMode, { readonly label: string; readonly description: string }>> = {
+  aim: { label: "Aim (mouse)", description: "Aim with the mouse cursor. Left click slashes and right click throws toward the cursor." },
+  straight: { label: "Straight", description: "Shoot straight in the direction you are moving. Keyboard only." },
+};
+
+/** Volume after one step of a -/+ control, kept on 10% steps within 0-1. */
+export function stepVolume(volume: number, direction: -1 | 1): number {
+  return Math.min(1, Math.max(0, Math.round(volume * 10 + direction) / 10));
+}
+
 export const KEYBINDING_ACTIONS = [
   "moveUp",
   "moveDown",
@@ -17,6 +27,20 @@ export const KEYBINDING_ACTIONS = [
   "pause",
 ] as const;
 export type KeybindingAction = (typeof KEYBINDING_ACTIONS)[number];
+
+/** Names shown next to each binding, on the settings page and the in-game settings screen. */
+export const KEYBINDING_LABELS: Readonly<Record<KeybindingAction, string>> = {
+  moveUp: "Move Up",
+  moveDown: "Move Down",
+  moveLeft: "Move Left",
+  moveRight: "Move Right",
+  attack: "Attack (melee)",
+  secondary: "Throw (ranged)",
+  dodge: "Dodge",
+  interact: "Interact",
+  talents: "Talent tree",
+  pause: "Pause",
+};
 
 const keyCodeSchema = z.number().int().min(0).max(255);
 const volumeSchema = z.number().min(0).max(1);
@@ -208,6 +232,11 @@ export async function loadSettingsFromApi(): Promise<void> {
 export async function getSettingsAsync(): Promise<GameSettings> {
   await loadSettingsFromApi();
   return getSettings();
+}
+
+/** Settings with every field reset, keybindings included (DEFAULT_SETTINGS shares its keybindings object). */
+export function defaultSettings(): GameSettings {
+  return cloneDefaults();
 }
 
 export function getAllKeyCodes(settings: GameSettings): number[] {
