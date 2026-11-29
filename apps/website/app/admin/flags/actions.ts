@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@kensai/db";
-import { runs, users } from "@kensai/db/schema";
+import { playerItems, runs, users } from "@kensai/db/schema";
 import { currentAdmin } from "@/lib/admin";
 
 const toggleSchema = z.object({ id: z.uuid(), value: z.enum(["true", "false"]) });
@@ -14,12 +14,17 @@ function readToggle(formData: FormData): { id: string; value: boolean } | null {
   return parsed.success ? { id: parsed.data.id, value: parsed.data.value === "true" } : null;
 }
 
-/** Flag or unflag one run (hidden from others' boards while flagged). */
+/**
+ * Flag or unflag one run (hidden from others' boards while flagged). Flagging
+ * also deletes the loot the run granted; unflagging does not bring it back.
+ */
 export async function setRunFlagged(formData: FormData): Promise<void> {
   if ((await currentAdmin()) === null) return;
   const toggle = readToggle(formData);
   if (toggle === null) return;
-  await getDb().update(runs).set({ flagged: toggle.value }).where(eq(runs.id, toggle.id));
+  const db = getDb();
+  await db.update(runs).set({ flagged: toggle.value }).where(eq(runs.id, toggle.id));
+  if (toggle.value) await db.delete(playerItems).where(eq(playerItems.runId, toggle.id));
   revalidatePath("/admin/flags");
 }
 

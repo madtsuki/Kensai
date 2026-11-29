@@ -55,3 +55,30 @@ describe("MetaState", () => {
     expect(meta.getSouls()).toBe(3);
   });
 });
+
+describe("MetaState loot", () => {
+  const katana = { id: "w1", baseId: "katana", slot: "weapon", rarity: "rare", itemLevel: 120, quality: 0.4, extras: [] } as const;
+
+  it("parses old saves without loot fields", () => {
+    const old = JSON.stringify({ version: 1, souls: 3, unlocks: [], selectedHeroId: null, runsPlayed: 0, bestScore: 0 });
+    const meta = MetaState.useStorageForTests(memoryStorage({ "kensai-meta": old }));
+    expect(meta.getSouls()).toBe(3);
+    expect(meta.getItems()).toEqual([]);
+    expect(meta.getMaxTier()).toBe(1);
+    expect(meta.getEquipped()).toEqual({ weapon: null, relic: null });
+  });
+
+  it("equips owned items only and clears them when the server drops them", () => {
+    const meta = MetaState.useStorageForTests(memoryStorage());
+    meta.applyServerProfile({ souls: 0, unlocks: [], items: [{ ...katana, extras: [] }], maxTier: 3 });
+    expect(meta.equip("weapon", "w1")).toBe(true);
+    expect(meta.equip("relic", "w1")).toBe(false);
+    expect(meta.getEquippedItem("weapon")?.id).toBe("w1");
+    meta.selectTier(5);
+    expect(meta.getSelectedTier()).toBe(3);
+
+    meta.applyServerProfile({ souls: 0, unlocks: [], items: [], maxTier: 2 });
+    expect(meta.getEquipped().weapon).toBeNull();
+    expect(meta.getSelectedTier()).toBe(2);
+  });
+});

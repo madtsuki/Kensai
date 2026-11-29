@@ -4,6 +4,7 @@ import type {
   LeaderboardEntry,
   Profile,
   RunMode,
+  RunStartOptions,
   StartRunResponse,
 } from "../services/ApiService";
 import type { RunLog } from "../shared/runLog";
@@ -39,12 +40,12 @@ export interface PlatformAdapter {
   /** Between runs only; implementations cap the frequency. */
   showInterstitial(): Promise<void>;
 
-  startRun(heroId: string, mode: RunMode): Promise<StartRunResponse | null>;
+  startRun(heroId: string, mode: RunMode, options?: RunStartOptions): Promise<StartRunResponse | null>;
   /** Live room enter/clear report for ranked runs; null when offline or signed out. */
   sendCheckpoint(runId: string, checkpoint: CheckpointRequest): Promise<CheckpointReply | null>;
   submitRun(runId: string, log: RunLog): Promise<CompleteRunResponse | null>;
   claimDoubleSouls(runId: string): Promise<{ readonly souls: number } | null>;
-  getLeaderboard(board: LeaderboardBoard, mode: RunMode, limit: number): Promise<LeaderboardEntry[] | null>;
+  getLeaderboard(board: LeaderboardBoard, mode: RunMode, limit: number, tier?: number): Promise<LeaderboardEntry[] | null>;
   purchaseUnlock(unlockId: string): Promise<Profile | null>;
   track(events: readonly AnalyticsEvent[]): Promise<void>;
 }

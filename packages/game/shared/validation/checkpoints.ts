@@ -94,6 +94,10 @@ export class CheckpointTracker {
     return this.bossCleared.size;
   }
 
+  isBossCleared(floor: number): boolean {
+    return this.bossCleared.has(floor);
+  }
+
   hasVisited(floor: number, roomId: string): boolean {
     return this.enteredAt.has(roomKey(floor, roomId));
   }

@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { EventBus } from "../EventBus";
 import { medalCountsSchema, type MedalCounts } from "../shared/medals";
+import { itemInstanceSchema, type ItemInstance } from "../shared/loot/items";
+import type { ItemSlot } from "../shared/loot/catalog";
+import { clampTier } from "../shared/loot/tiers";
 
 /** Storage abstraction so MetaState runs in tests and on the server without localStorage. */
 export interface KeyValueStorage {
@@ -23,7 +26,19 @@ export const metaSnapshotSchema = z.object({
   tutorialDone: z.boolean().default(false),
   /** Lifetime medals from the server profile (progress toward exclusive unlocks). */
   medalTotals: medalCountsSchema.default({}),
+  /** Loot owned, mirrored from the server profile. */
+  items: z.array(itemInstanceSchema).default([]),
+  /** Highest difficulty tier unlocked (server profile). */
+  maxTier: z.number().int().min(1).default(1),
+  /** Tier picked for the next standard run. */
+  selectedTier: z.number().int().min(1).default(1),
+  /** Item ids to equip on the next standard run. */
+  equipped: z
+    .object({ weapon: z.string().nullable().default(null), relic: z.string().nullable().default(null) })
+    .default({ weapon: null, relic: null }),
 });
+
+export type EquippedIds = MetaSnapshot["equipped"];
 
 export type MetaSnapshot = z.infer<typeof metaSnapshotSchema>;
 
@@ -38,6 +53,10 @@ export function createEmptyMeta(): MetaSnapshot {
     skins: {},
     tutorialDone: false,
     medalTotals: {},
+    items: [],
+    maxTier: 1,
+    selectedTier: 1,
+    equipped: { weapon: null, relic: null },
   };
 }
 
@@ -97,7 +116,13 @@ export class MetaState {
   }
 
   toSnapshot(): MetaSnapshot {
-    return { ...this.snapshot, unlocks: [...this.snapshot.unlocks], skins: { ...this.snapshot.skins } };
+    return {
+      ...this.snapshot,
+      unlocks: [...this.snapshot.unlocks],
+      skins: { ...this.snapshot.skins },
+      items: [...this.snapshot.items],
+      equipped: { ...this.snapshot.equipped },
+    };
   }
 
   /** Character id to draw for a hero: its selected skin, or the hero itself. */
@@ -139,12 +164,80 @@ export class MetaState {
     return this.snapshot.unlocks;
   }
 
-  /** Replace souls and unlocks with the server profile. */
-  applyServerProfile(profile: { readonly souls: number; readonly unlocks: readonly string[]; readonly medalTotals?: MedalCounts }): void {
+  /** Replace souls, unlocks, items and tiers with the server profile. */
+  applyServerProfile(profile: {
+    readonly souls: number;
+    readonly unlocks: readonly string[];
+    readonly medalTotals?: MedalCounts;
+    readonly items?: readonly ItemInstance[];
+    readonly maxTier?: number;
+  }): void {
     this.snapshot.souls = Math.max(0, Math.floor(profile.souls));
     this.snapshot.unlocks = [...profile.unlocks];
     if (profile.medalTotals !== undefined) this.snapshot.medalTotals = { ...profile.medalTotals };
+    if (profile.items !== undefined) this.snapshot.items = [...profile.items];
+    if (profile.maxTier !== undefined) this.snapshot.maxTier = clampTier(profile.maxTier);
+    this.dropStaleChoices();
     this.persist();
+  }
+
+  // ---- Loot -------------------------------------------------------------
+
+  getItems(): readonly ItemInstance[] {
+    return this.snapshot.items;
+  }
+
+  /** Items granted by a submitted run; the next profile load replaces the list anyway. */
+  addItems(items: readonly ItemInstance[]): void {
+    const known = new Set(this.snapshot.items.map((item) => item.id));
+    this.snapshot.items = [...this.snapshot.items, ...items.filter((item) => !known.has(item.id))];
+    this.persist();
+  }
+
+  getMaxTier(): number {
+    return this.snapshot.maxTier;
+  }
+
+  setMaxTier(tier: number): void {
+    this.snapshot.maxTier = Math.max(this.snapshot.maxTier, clampTier(tier));
+    this.persist();
+  }
+
+  getSelectedTier(): number {
+    return Math.min(this.snapshot.selectedTier, this.snapshot.maxTier);
+  }
+
+  selectTier(tier: number): void {
+    this.snapshot.selectedTier = Math.min(clampTier(tier), this.snapshot.maxTier);
+    this.persist();
+  }
+
+  getEquipped(): EquippedIds {
+    return this.snapshot.equipped;
+  }
+
+  getEquippedItem(slot: ItemSlot): ItemInstance | null {
+    const id = this.snapshot.equipped[slot];
+    return this.snapshot.items.find((item) => item.id === id && item.slot === slot) ?? null;
+  }
+
+  /** Equip an owned item (or clear the slot with null). Returns false if the item isn't owned or fits another slot. */
+  equip(slot: ItemSlot, itemId: string | null): boolean {
+    if (itemId !== null && !this.snapshot.items.some((item) => item.id === itemId && item.slot === slot)) return false;
+    this.snapshot.equipped = { ...this.snapshot.equipped, [slot]: itemId };
+    this.persist();
+    return true;
+  }
+
+  /** Equipped ids for items no longer owned are cleared; the selected tier stays within the max. */
+  private dropStaleChoices(): void {
+    const owned = (slot: ItemSlot, id: string | null): string | null =>
+      id !== null && this.snapshot.items.some((item) => item.id === id && item.slot === slot) ? id : null;
+    this.snapshot.equipped = {
+      weapon: owned("weapon", this.snapshot.equipped.weapon),
+      relic: owned("relic", this.snapshot.equipped.relic),
+    };
+    this.snapshot.selectedTier = Math.min(this.snapshot.selectedTier, this.snapshot.maxTier);
   }
 
   addSouls(amount: number): void {

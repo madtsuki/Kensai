@@ -2,6 +2,7 @@ import * as Phaser from "phaser";
 import { DungeonScene } from "../scenes/DungeonScene";
 import { RunState } from "../state/RunState";
 import { AUGMENTS } from "../content/augments";
+import { ITEM_BASES } from "../shared/loot/catalog";
 import { BOSSES } from "../content/bosses";
 import { ALL_ENEMY_PROFILES } from "../content/enemies";
 import { DEBUG_OVERLAY_STYLE, HUD_FONT_FAMILY } from "../config/ui";
@@ -42,6 +43,7 @@ export class DebugOverlayScene extends Phaser.Scene {
   private buttonTexts: Array<{ readonly text: Phaser.GameObjects.Text; readonly button: DebugButton }> = [];
   private readonly spawnTargets = new Cycler([...Object.keys(ALL_ENEMY_PROFILES), ...BOSSES.map((boss) => boss.id)]);
   private readonly augments = new Cycler(AUGMENTS.map((augment) => augment.id));
+  private readonly items = new Cycler(ITEM_BASES.map((base) => base.id));
 
   constructor() {
     super({ key: DEBUG_OVERLAY_KEY, active: false });
@@ -75,6 +77,9 @@ export class DebugOverlayScene extends Phaser.Scene {
       { label: () => `<  augment: ${this.augments.current}`, run: () => this.augments.step(-1) },
       { label: () => ">  next augment", run: () => this.augments.step(1) },
       { label: () => "   grant augment", run: (dungeon) => dungeon.debugGrantAugment(this.augments.current) },
+      { label: () => `<  item: ${this.items.current}`, run: () => this.items.step(-1) },
+      { label: () => ">  next item", run: () => this.items.step(1) },
+      { label: () => "   equip (legendary, this run)", run: (dungeon) => dungeon.debugEquipItem(this.items.current) },
       { label: () => `<  spawn: ${this.spawnTargets.current}`, run: () => this.spawnTargets.step(-1) },
       { label: () => ">  next target", run: () => this.spawnTargets.step(1) },
       { label: () => "   spawn it", run: (dungeon) => void dungeon.debugSpawn(this.spawnTargets.current) },

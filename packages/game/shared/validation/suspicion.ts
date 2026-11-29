@@ -36,6 +36,8 @@ export const SUSPICION_THRESHOLDS = {
   maxRareMedalsPerRoom: 1.5,
   /** Share of fighting rooms that all earned the same kill medal. */
   uniformMedalShare: 0.9,
+  /** Gear power (loadout damage over the tier's enemy HP) at which pace and damage flags stop loosening. */
+  maxGearPower: 3,
   /** Suspicion score at which a run counts as flagged. */
   flagScore: 3,
 } as const;
@@ -87,6 +89,8 @@ export interface SuspicionFeatures {
   readonly rareMedalsPerRoom: number;
   /** Largest share of fighting rooms that earned one kill medal (room medals left out). */
   readonly uniformMedalShare: number;
+  /** Loadout damage over the tier's enemy HP, when above 1 (overgeared runs clear faster and safer). */
+  readonly gearPower?: number;
 }
 
 export interface SuspicionReport {
@@ -143,15 +147,18 @@ function paceFeatures(timings: readonly RoomClearTiming[]): { fastClearShare: nu
 
 /**
  * Score how unlike a human this run looks. `timings` are the server-measured
- * clear times from the checkpoints; `score` is the validated score.
+ * clear times from the checkpoints; `score` is the validated score. `gearPower`
+ * (shared/loot) loosens the pace and no-damage flags for overgeared runs.
  */
 export function assessRun(
   log: RunLog,
   timings: readonly RoomClearTiming[],
   score: number,
   planFor: (floor: number) => FloorPlan,
-  medalIssue: string | null = null
+  medalIssue: string | null = null,
+  gearPower = 1
 ): SuspicionReport {
+  const power = Math.min(SUSPICION_THRESHOLDS.maxGearPower, Math.max(1, gearPower));
   const pace = paceFeatures(timings);
   let fightingRoomsCleared = 0;
   let flawlessRooms = 0;
@@ -197,13 +204,14 @@ export function assessRun(
     rareMedalsPerRoom: fightingRoomsCleared > 0 ? round(rareMedals / fightingRoomsCleared) : 0,
     uniformMedalShare:
       fightingRoomsCleared > 0 ? round(Math.max(0, ...MEDAL_IDS.map((id) => roomsWithMedal.get(id) ?? 0)) / fightingRoomsCleared) : 0,
+    ...(power > 1 ? { gearPower: round(power) } : {}),
   };
 
   const limits = SUSPICION_THRESHOLDS;
   const flags: SuspicionFlag[] = [];
-  if (timings.length >= limits.minTimedRooms && pace.fastClearShare >= limits.fastClearShare) flags.push("fast_clears");
+  if (timings.length >= limits.minTimedRooms && pace.fastClearShare >= Math.min(1, limits.fastClearShare * power)) flags.push("fast_clears");
   if (pace.paceVariation !== null && pace.paceVariation < limits.minPaceVariation) flags.push("uniform_pace");
-  if (flawlessRooms >= limits.flawlessRooms && flawlessRooms === fightingRoomsCleared) flags.push("no_damage");
+  if (flawlessRooms >= limits.flawlessRooms * power && flawlessRooms === fightingRoomsCleared) flags.push("no_damage");
   if (maxKillRooms >= limits.maxKillRooms) flags.push("max_kills");
   if (attacks >= limits.minAttacksForAccuracy && hits / attacks > limits.maxAccuracy) flags.push("superhuman_accuracy");
   if (attacks === 0 && kills > limits.killsWithoutAttacks) flags.push("kills_without_attacks");

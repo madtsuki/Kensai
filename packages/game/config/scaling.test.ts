@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getBossHp, getEnemyDamage, getEnemyHp } from "./scaling";
+import { getBossHp, getEnemyDamage, getEnemyHp, tierDamage } from "./scaling";
 import { computeScore, SCORE_RULES } from "../shared/scoring";
 import { makeEnemyProfile } from "../content/testProfiles";
 
@@ -23,6 +23,16 @@ describe("enemy scaling", () => {
     expect(getBossHp(3, 100)).toBeGreaterThan(getBossHp(1, 100));
     expect(getEnemyDamage(1, 1)).toBe(1);
     expect(getEnemyDamage(3, 1)).toBe(2);
+  });
+
+  it("scales HP, boss HP and damage by difficulty tier", () => {
+    expect(getEnemyHp(1, profile, "normal", 1)).toBe(getEnemyHp(1, profile));
+    expect(getEnemyHp(1, profile, "normal", 5)).toBeGreaterThan(getEnemyHp(1, profile, "normal", 2));
+    expect(getBossHp(1, 100, 3)).toBeGreaterThan(getBossHp(1, 100));
+    expect(tierDamage(2, 5)).toBe(4);
+    expect(tierDamage(1, 1)).toBe(1);
+    expect(tierDamage(1, 99)).toBe(tierDamage(1, 5));
+    expect(tierDamage(0, 5)).toBe(0);
   });
 
   it("never gives an enemy less than 1 HP", () => {

@@ -128,7 +128,7 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `packages/game/shared/runLog.ts`, `packages/game/shared/validation/` | Run log schema, server-side run validation against the floor seeds, live checkpoint checks (`checkpoints.ts`), behavior signals for valid runs (`suspicion.ts`: pace, damage, accuracy, kill caps, score share, medal rates → `runs.suspicion`), medal cross-checks (`medals.ts`: each medal against its room's stats and clear checkpoint; a mismatch flags the run as `impossible_medal` instead of rejecting it) |
 | `apps/website/lib/runSeeds.ts` | Client and per-floor seeds derived from the stored run seed with `AUTH_SECRET`; next floor revealed on boss-clear checkpoints |
 | `apps/website/lib/boards.ts` | UTC days, ISO weeks, HMAC daily seeds |
-| `packages/game/ui/LeaderboardPanel.ts` | In-game leaderboard (daily run, week, all time) |
+| `packages/game/ui/LeaderboardPanel.ts` | In-game leaderboard (daily run, week, all time; standard boards per tier) |
 | `packages/game/platform/` | PlatformAdapter + web/itch/crazygames implementations, rewarded/interstitial ads, interstitial pacing |
 | `apps/kensai/`, `apps/kensai/vite.config.ts` | Standalone static build (`pnpm build:game` → `apps/kensai/dist/`), copies only manifest assets |
 | `packages/game/loaders/assetManifest.ts` | Every runtime asset the game can load; size budget (15 MB) checked in tests and the standalone build |
@@ -154,13 +154,15 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `apps/website/lib/cors.ts`, `apps/website/middleware.ts` | CORS for portal origins (`CORS_ALLOWED_ORIGINS`) and a fast cookie/bearer check on protected APIs |
 | `apps/website/lib/profiles.ts`, `apps/website/lib/runSchemas.ts` | Server helpers: `currentUser()` (session from cookie or bearer token), profiles and souls, run request schemas |
 | `apps/website/lib/displayName.ts`, `apps/website/lib/email.ts` | Account basics: display-name rules, profanity filter and generated names; email sending (Resend or console fallback) |
+| `apps/website/components/InventoryCard.tsx` | Profile page inventory: equip a weapon and relic for the next standard run (MetaState), salvage items for souls. Hero select also picks tier and gear (`HeroSelectScene`, hidden for daily runs and on itch.io) |
 | `apps/website/app/forgot-password`, `apps/website/app/reset-password`, `apps/website/app/verify-email`, `apps/website/components/AccountCard.tsx`, `apps/website/components/OAuthButtons.tsx` | Account pages: password reset, email-link landing pages, profile account card (rename, sign out other devices, export, delete), OAuth buttons |
 | `apps/website/components/GuestSession.tsx` | Guest sign-in (cookie on web, bearer token on CrazyGames), settings and profile sync for /kensai pages |
 | `packages/game/state/types.ts` | Run counters, initial talent ranks |
 | `packages/game/services/ApiService.ts`, `packages/api-client/apiFetch.ts` | All API calls go through here; `apiFetch` adds the API base URL (`NEXT_PUBLIC_API_BASE_URL`) and the bearer token |
-| `packages/game/ui/` | HUD (HP, level/XP, shield, gold), Minimap, TalentTreeOverlay (also the floor-complete screen), DraftOverlay, PauseOverlay, DamageNumbers, MedalToast, OverlayKit |
+| `packages/game/ui/` | HUD (HP, level/XP, shield, gold), Minimap, TalentTreeOverlay (also the floor-complete screen, with the floor's banked loot), DraftOverlay, PauseOverlay, DamageNumbers, MedalToast, ItemToast (banked loot), OverlayKit |
+| `packages/game/shared/loot/`, `apps/website/lib/loot.ts` | Persistent loot: difficulty tiers (`tiers.ts`: enemy scaling, item level ranges, rarity weights, tier unlock on victory, `gearPower`), weapon and relic bases (`catalog.ts`), item rolls, stat modifiers and relic power (`items.ts`), per-floor drop rolls from a server-only seed (`rollDrops.ts`, `lootSeedFor` in `apps/website/lib/runSeeds.ts`), banked drops from the checkpoints (`banked.ts`: a floor banks on its boss clear). Server helpers: loadout check, inventory cap, grants, salvage |
 | `packages/game/shared/medals.ts`, `packages/game/state/MedalTracker.ts` | Medals (multi-kill chains, rampage streaks, untouchable/flawless rooms, last breath, shadow strike): ids, rarity, rules (`MEDAL_RULES`); the tracker turns kills, damage, dodges and room clears into medals. RunState logs them per room (`RoomLog.medals`), emits `"medal-earned"` and sends each room's counts with its clear checkpoint |
-| `packages/game/builds/` | Augment drafting (`draft.ts`), `AugmentRuntime` (subscribes augment hooks), `AugmentEffects` interface the scene implements |
+| `packages/game/builds/` | Augment drafting (`draft.ts`), `AugmentRuntime` (subscribes augment hooks), `ItemRuntime` (subscribes the equipped relic's hooks), `AugmentEffects` interface the scene implements |
 | `packages/game/content/augments.ts` | ~27 augments: rarity, tags, stacks, stat bonuses and/or hook behaviors; shop prices |
 | `packages/game/content/talents.ts` | Per-hero talent trees (ninja, hunter; 3 tiers, prerequisites) and the XP curve |
 | `packages/game/content/bosses.ts` | Giant Slime, Red Samurai, Demon Cyclop: sheets, HP, phases and attack patterns; boss per floor theme |
@@ -172,7 +174,7 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `packages/game/entities/Pickup.ts` | Gold, XP gems, hearts, potions with magnet pull |
 | `packages/game/shared/dungeon/` | Phaser-free floor generator (`generateFloor`), room templates, encounter budgets, `FloorPlan` types |
 | `packages/game/dungeon/` | Runtime: `FloorBuilder` paints a FloorPlan into one tilemap (walls, doors, obstacles); `tiles.ts` theme tile ids |
-| `packages/game/config/scaling.ts` | Enemy HP per floor and rank, room/floor clear points |
+| `packages/game/config/scaling.ts` | Enemy HP per floor, rank and tier, `tierDamage` (all damage to the player), room/floor clear points |
 | `packages/game/loaders/DungeonLoader.ts` | Dungeon tilesets, chest, portal, shop heart |
 | `packages/game/loaders/assets.test.ts` | Fails CI if a referenced asset is missing from `apps/website/public/assets` |
 | `packages/db/index.ts` | Lazy Drizzle client: `getDb()` throws `DatabaseNotConfiguredError` when `DATABASE_URL` is missing |
@@ -340,13 +342,14 @@ The project uses:
 
 | Event | API Call |
 |-------|----------|
-| Hero picked in HeroSelectScene | `POST /api/runs` `{ heroId, mode }` → `{ runId, seed, floorSeed, boardDate }`; standard = random seed, daily = the UTC day's seed. The stored seed stays on the server: `seed` drives the client's random streams, `floorSeed` is floor 1 (`apps/website/lib/runSeeds.ts`) |
-| Room entered or cleared (ranked runs) | `POST /api/runs/:id/checkpoint` `{ seq, kind, floor, roomId, medals? }` (medal counts only on clears), queued in order by `RunState` (`packages/game/state/CheckpointQueue.ts`); the server stamps its own time and checks it (`packages/game/shared/validation/checkpoints.ts`). A boss clear returns `nextFloorSeed`. A checkpoint that can't be delivered makes the run unranked (never submitted) |
-| Run ends (death, quit, victory) | `POST /api/runs/:id/complete` with `RunState.toRunLog()`; the server regenerates floors, checks the log against the stored checkpoints, validates (`packages/game/shared/validation/validateRun.ts`) and computes the score → rank, score, souls |
-| Page load (/kensai) | `GET /api/profile` → souls and unlocks into `MetaState` |
+| Hero picked in HeroSelectScene | `POST /api/runs` `{ heroId, mode, tier?, loadout?: { weapon?, relic? } }` → `{ runId, seed, floorSeed, boardDate, tier, loadout }`; standard = random seed, daily = the UTC day's seed. Standard runs check the tier against `player_profiles.max_tier` and copy the owned items onto the run; daily runs are tier 1 with no gear. The stored seed stays on the server: `seed` drives the client's random streams, `floorSeed` is floor 1 (`apps/website/lib/runSeeds.ts`) |
+| Room entered or cleared (ranked runs) | `POST /api/runs/:id/checkpoint` `{ seq, kind, floor, roomId, medals? }` (medal counts only on clears), queued in order by `RunState` (`packages/game/state/CheckpointQueue.ts`); the server stamps its own time and checks it (`packages/game/shared/validation/checkpoints.ts`). A boss clear returns `nextFloorSeed` and, on standard runs, `floorDrops` (a preview of the floor's banked loot). A checkpoint that can't be delivered makes the run unranked (never submitted) |
+| Run ends (death, quit, victory) | `POST /api/runs/:id/complete` with `RunState.toRunLog()`; the server regenerates floors, checks the log against the stored checkpoints, validates (`packages/game/shared/validation/validateRun.ts`) and computes the score → rank (on its mode and tier board), score, souls, `drops` (banked loot granted), `salvageSouls`, `maxTier` |
+| Page load (/kensai) | `GET /api/profile` → souls, unlocks, items and max tier into `MetaState` |
+| Item salvaged (profile page) | `POST /api/profile/salvage` `{ itemId }` → souls (`BALANCE.loot.salvageSouls`) |
 | Unlock bought (hero select or profile page) | `POST /api/profile/unlock` (exclusives with a medal `requirement` are refused: they are earned, never bought) |
 | Account (auth pages, profile page) | Better Auth through `authClient`: `signUp.email`, `signIn.email`, `signIn.social`, `signIn.anonymous`, `requestPasswordReset`, `resetPassword`, `sendVerificationEmail`, `revokeOtherSessions`, `signOut`. Ours: `PATCH /api/account` (rename), `DELETE /api/account` (`{ confirm: "DELETE" }`), `GET /api/account/export` |
-| Stats page, menu leaderboard | `GET /api/runs` (history), `GET /api/leaderboard?board=daily|weekly|alltime&mode=standard|daily&date=&limit=` (best per player; flagged runs and shadowbanned players only show to themselves) |
+| Stats page, menu leaderboard | `GET /api/runs` (history), `GET /api/leaderboard?board=daily|weekly|alltime&mode=standard|daily&tier=1-5&date=&limit=` (best per player per tier; flagged runs and shadowbanned players only show to themselves) |
 
 ### Database
 
@@ -357,8 +360,9 @@ The project uses:
 | `accounts` | Sign-in methods per user: `credential` (scrypt password hash), `google`, `discord` |
 | `verifications` | Email verification and password reset values |
 | `auth_rate_limits` | Better Auth's per-IP limits on `/api/auth/*` |
-| `runs` | One row per run: seed (server only), mode, hero, status (active → submitted/rejected), result, score, souls, server-timestamped `checkpoints`, `suspicion` report, `flagged` (hidden from others' boards) |
-| `player_profiles` | Souls, unlocks, stat totals (incl. fighting rooms cleared), lifetime medal totals per user |
+| `runs` | One row per run: seed (server only), mode, hero, `tier`, `loadout` (items equipped at start), status (active → submitted/rejected), result, score, souls, server-timestamped `checkpoints`, `suspicion` report, `flagged` (hidden from others' boards) |
+| `player_profiles` | Souls, unlocks, stat totals (incl. fighting rooms cleared), lifetime medal totals, `max_tier` per user |
+| `player_items` | Loot a player owns: base, slot, rarity, item level, quality, extra lines. Granted on submit for unflagged standard runs (one row per run, floor and drop); over the inventory cap drops become souls. Flagging a run on `admin/flags` deletes its items |
 | `pending_rewards` | Exclusive unlocks earned with medals, on hold until `grant_at`; one per user and unlock |
 | `user_settings` | Game settings JSON |
 | `rate_limits` | Token buckets (`apps/website/lib/rateLimit.ts`) for run start/checkpoint/complete, per-email sign-in and password reset, unlocks, account changes and export |
@@ -418,18 +422,18 @@ Add `apps/website/.env.local` with `DATABASE_URL` and `AUTH_SECRET` (Next reads 
 
 Available in `pnpm dev` and e2e builds (`NEXT_PUBLIC_E2E=1`) only. Production bundles fold the check in `packages/game/main.ts` to false and leave the overlay out (`apps/website/next.config.ts` always defines `NEXT_PUBLIC_E2E` so this works). Any debug command marks the run as a debug run: it is never submitted to the server.
 
-**Overlay (F9 during a run):** FPS, entity and enemy counts, seed, floor, room, HP, gold, level. Buttons: god mode, one-hit kills, hitboxes (Arcade physics debug), kill all enemies, +100 gold, +1 level of XP, +1 talent point, grant any augment, spawn any enemy or boss (other floors' bosses load on demand), next floor, restart with a seed (offline run), kill player.
+**Overlay (F9 during a run):** FPS, entity and enemy counts, seed, floor, room, HP, gold, level. Buttons: god mode, one-hit kills, hitboxes (Arcade physics debug), kill all enemies, +100 gold, +1 level of XP, +1 talent point, grant any augment, equip any item base (legendary, this run only), spawn any enemy or boss (other floors' bosses load on demand), next floor, restart with a seed (offline run), kill player.
 
 **`window.__TEST__`** (browser console or Playwright):
 
 | Call | Does |
 |------|------|
 | `ready`, `getActiveSceneKeys()`, `getSeed()`, `getFloor()`, `getCurrentRoomId()`, `getScore()`, `getHealth()`, `getGold()` | Read state |
-| `startRun()` / `startRunWithSeed(seed, heroId?)` | Server run / offline run on a fixed seed |
+| `startRun()` / `startRunWithSeed(seed, heroId?, tier?)`, `getTier()` | Server run / offline run on a fixed seed and tier |
 | `getFloorPlan()`, `teleportToRoom(id)`, `isRoomCleared(id)`, `interact()`, `continueFloor()` | Move through a floor |
 | `getEnemyCount()`, `getEnemyPositions()`, `killAllEnemies()` | Enemies |
 | `debug.setGodMode(on)`, `debug.setOneHitKills(on)`, `debug.togglePhysicsDebug()` | Cheats and hitboxes |
-| `debug.spawn(id)`, `debug.grantGold(n)`, `debug.grantXp(n)`, `debug.grantTalentPoints(n)`, `debug.grantAugment(id)`, `debug.jumpToFloor(n)`, `debug.killPlayer()` | Same as the overlay |
+| `debug.spawn(id)`, `debug.grantGold(n)`, `debug.grantXp(n)`, `debug.grantTalentPoints(n)`, `debug.grantAugment(id)`, `debug.equipItem(baseId, rarity?, itemLevel?)`, `debug.jumpToFloor(n)`, `debug.killPlayer()` | Same as the overlay |
 | `getSceneTexts(sceneKey)`, `debugState()` | Inspect a scene's text, stuck-state flags |
 | `flushAnalytics()`, `throwSceneError()` | Analytics consent and error-monitoring checks |
 | `setMuted(on)`, `isMuted()` | Mute all game audio without changing saved settings; `?mute=1` on the page URL mutes from boot |

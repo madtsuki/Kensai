@@ -25,6 +25,8 @@ export interface EventMap {
   "boss-defeated": [bossId: string];
   /** A medal was earned (RunState → UIScene toast). */
   "medal-earned": [medal: import("./shared/medals").MedalId];
+  /** A boss clear banked the floor's loot (server preview; granted on submit). */
+  "loot-banked": [floor: number, drops: readonly import("./shared/loot/items").ItemRoll[]];
   "pause-requested": [];
   "pause-resume": [];
   "pause-quit": [];

@@ -33,6 +33,8 @@ import {
 import { CheckpointQueue, type SendCheckpoint } from "./CheckpointQueue";
 import { MedalTracker } from "./MedalTracker";
 import { countMedals, type MedalCounts, type MedalEvent } from "../shared/medals";
+import { EMPTY_LOADOUT, itemModifiers, loadoutModifiers, type ItemInstance, type ItemRoll, type Loadout } from "../shared/loot/items";
+import { clampTier } from "../shared/loot/tiers";
 
 export interface StartRunOptions {
   readonly hero: HeroProfile;
@@ -43,6 +45,15 @@ export interface StartRunOptions {
   readonly floorSeed?: string;
   /** Reports room enters and clears to the server (ranked runs only). */
   readonly sendCheckpoint?: SendCheckpoint;
+  /** Difficulty tier (shared/loot/tiers.ts); defaults to 1. */
+  readonly tier?: number;
+  /** Equipped items, as the server copied them onto the run. */
+  readonly loadout?: Loadout;
+}
+
+export interface BankedFloor {
+  readonly floor: number;
+  readonly drops: readonly ItemRoll[];
 }
 
 /** Longest the next floor or the run submission waits for pending checkpoints. */
@@ -71,6 +82,8 @@ export class RunState {
   readonly rng: RunRng;
   readonly hooks = new GameplayHooks();
   readonly startedAt: number;
+  readonly tier: number;
+  private equipped: Loadout;
 
   private baseStats: StatBlock;
   private modifiers: StatModifier[] = [];
@@ -111,6 +124,7 @@ export class RunState {
   private readonly floorSeeds = new Map<number, string>();
   private readonly checkpoints: CheckpointQueue | null;
   private readonly medals = new MedalTracker();
+  private readonly banked: BankedFloor[] = [];
 
   private constructor(options: StartRunOptions, now: number) {
     this.hero = options.hero;
@@ -119,6 +133,8 @@ export class RunState {
     this.talentTree = getTalentTree(options.hero.talentTreeId ?? DEFAULT_TALENT_TREE_ID);
     this.startedAt = now;
     this.floorStartedAt = now;
+    this.tier = clampTier(options.tier ?? 1);
+    this.equipped = options.loadout ?? EMPTY_LOADOUT;
     if (options.floorSeed !== undefined) this.floorSeeds.set(1, options.floorSeed);
     else if (options.runId !== null) this.unranked = true;
     this.checkpoints =
@@ -126,6 +142,7 @@ export class RunState {
         ? new CheckpointQueue({
             send: options.sendCheckpoint,
             onFloorSeed: (floor, seed) => this.floorSeeds.set(floor, seed),
+            onFloorDrops: (floor, drops) => this.bankFloor(floor, drops),
             onFailure: () => {
               this.unranked = true;
             },
@@ -137,6 +154,7 @@ export class RunState {
     this.clearedRooms.add(this.currentRoomId);
     this.logRoomEntry(this.currentRoomId, true);
     this.baseStats = heroBaseStats(options.hero);
+    this.modifiers = loadoutModifiers(this.equipped);
     this.stats = computeStats(this.baseStats, this.modifiers);
     this.health = this.stats.maxHealth;
   }
@@ -190,6 +208,30 @@ export class RunState {
     });
     await Promise.race([this.checkpoints.flush(), timeout]);
     clearTimeout(timer);
+  }
+
+  // ---- Loot ---------------------------------------------------------------
+
+  /** Items equipped for this run. */
+  get loadout(): Loadout {
+    return this.equipped;
+  }
+
+  /** Debug only: swap one equipped item for the rest of the run (callers mark the run as debug). */
+  equipForRun(item: ItemInstance): void {
+    this.equipped = { ...this.equipped, [item.slot]: item };
+    this.setModifiersFrom(`item:${item.slot}`, itemModifiers(item));
+  }
+
+  /** Floors whose boss clear banked loot this run, as the server previewed them. */
+  getBankedFloors(): readonly BankedFloor[] {
+    return this.banked;
+  }
+
+  private bankFloor(floor: number, drops: readonly ItemRoll[]): void {
+    if (this.banked.some((entry) => entry.floor === floor)) return;
+    this.banked.push({ floor, drops });
+    EventBus.emit("loot-banked", floor, drops);
   }
 
   // ---- Stats -------------------------------------------------------------

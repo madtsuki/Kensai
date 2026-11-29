@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { RunState } from "./RunState";
+import { EventBus } from "../EventBus";
 import { DEFAULT_HERO_PROFILE } from "../content/heroes";
 import { generateFloor } from "../shared/dungeon/generateFloor";
 import type { CheckpointRequest } from "../shared/validation/checkpoints";
@@ -247,5 +248,45 @@ describe("RunState medals", () => {
     run.takeDamage(5);
     run.clearRoom(room.id);
     expect(run.getMedals()).toEqual({ untouchable: 1 });
+  });
+});
+
+describe("RunState loot", () => {
+  beforeEach(() => {
+    RunState.clearForTests();
+  });
+
+  const katana = { id: "item-1", baseId: "katana", slot: "weapon", rarity: "common", itemLevel: 100, quality: 0.5, extras: [] } as const;
+
+  it("applies the equipped weapon's stats and keeps the tier", () => {
+    const unarmed = startRun().getStat("meleeDamage");
+    const run = RunState.start({ hero: DEFAULT_HERO_PROFILE, runId: null, tier: 3, loadout: { weapon: { ...katana, extras: [] }, relic: null } });
+    expect(run.tier).toBe(3);
+    expect(run.getStat("meleeDamage")).toBeCloseTo(unarmed + 0.6, 2);
+    expect(run.getModifiers().every((modifier) => modifier.source === "item:weapon")).toBe(true);
+    expect(startRun().tier).toBe(1);
+    expect(RunState.start({ hero: DEFAULT_HERO_PROFILE, runId: null, tier: 42 }).tier).toBe(5);
+  });
+
+  it("banks a floor's drops once when its boss clear returns them", async () => {
+    const banked: number[] = [];
+    const listener = (floor: number) => banked.push(floor);
+    EventBus.on("loot-banked", listener);
+    const drop = { baseId: "katana", slot: "weapon", rarity: "rare", itemLevel: 50, quality: 0.5, extras: [] } as const;
+    const run = RunState.start({
+      hero: DEFAULT_HERO_PROFILE,
+      runId: "run-1",
+      seed: "RNGSEED",
+      floorSeed: "FLOOR1",
+      sendCheckpoint: async (checkpoint) => (checkpoint.kind === "clear" ? { floorDrops: [{ ...drop, extras: [] }] } : {}),
+    });
+    const room = run.getFloorPlan().rooms.find((candidate) => candidate.id !== run.getFloorPlan().startRoomId);
+    if (room === undefined) throw new Error("floor too small");
+    run.enterRoom(room.id);
+    run.clearRoom(room.id);
+    await run.flushCheckpoints();
+    EventBus.removeListener("loot-banked", listener);
+    expect(run.getBankedFloors()).toEqual([{ floor: 1, drops: [{ ...drop, extras: [] }] }]);
+    expect(banked).toEqual([1]);
   });
 });

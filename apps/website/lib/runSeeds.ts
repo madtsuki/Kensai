@@ -38,3 +38,12 @@ export function floorPlanner(runSeed: string, secret: string = seedSecret()): (f
     return plan;
   };
 }
+
+/**
+ * Seed a floor's loot is rolled from (shared/loot/rollDrops.ts). Never sent to the
+ * client, unlike the rng seed, so drops can't be predicted. Mixes in the run id
+ * because every daily run of a day shares one stored seed.
+ */
+export function lootSeedFor(runSeed: string, runId: string, floor: number, secret: string = seedSecret()): string {
+  return deriveSeed(runSeed, `loot:${runId}:${floor}`, secret);
+}

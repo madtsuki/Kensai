@@ -1,6 +1,8 @@
 /**
  * Meta progression rules shared by client and server: souls earned per run and
- * the unlock catalog. Unlocks never add permanent stat power, so leaderboards stay fair.
+ * the unlock catalog. Unlocks never add permanent stat power. Loot does (shared/loot),
+ * but only in standard runs, whose boards are split by difficulty tier; daily runs
+ * stay gear-free, so the daily board is an equal start for everyone.
  */
 import { MEDALS, medalCount, type MedalCounts, type MedalId } from "./medals";
 

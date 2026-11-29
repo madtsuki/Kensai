@@ -106,6 +106,28 @@ export const TOUCH_CONTROLS_STYLE = {
   depth: 150,
 } as const;
 
+/** Loot: rarity text colors (match RARITY_COLORS) and the banked-loot toast under the medal toasts. */
+export const LOOT_STYLE = {
+  rarityTextColors: { common: "#b8b8d0", rare: "#4aa3ff", epic: "#b35cff", legendary: "#ffd23f" },
+  toast: {
+    top: 172,
+    spacing: 34,
+    maxVisible: 4,
+    paddingX: 12,
+    height: 28,
+    iconSize: 18,
+    fontSize: "13px",
+    background: 0x0a0a12,
+    backgroundAlpha: 0.9,
+    inMs: 160,
+    holdMs: 2600,
+    outMs: 400,
+    /** Gap between toasts of one floor appearing. */
+    staggerMs: 250,
+    depth: 181,
+  },
+} as const;
+
 /** Medal popups (UIScene, top-center under the HUD bar). */
 export const MEDAL_TOAST_STYLE = {
   top: 72,

@@ -1,4 +1,4 @@
-import { ApiService, type LeaderboardBoard, type RunMode } from "../services/ApiService";
+import { ApiService, type LeaderboardBoard, type RunMode, type RunStartOptions } from "../services/ApiService";
 import type { RunLog } from "../shared/runLog";
 import type { CheckpointRequest } from "../shared/validation/checkpoints";
 import { AD_PLACEMENTS, InterstitialPacer, type AdPlacement, type AdResult, type AnalyticsEvent, type PlatformAdapter } from "./PlatformAdapter";
@@ -113,8 +113,8 @@ export class CrazyGamesPlatform implements PlatformAdapter {
     });
   }
 
-  startRun(heroId: string, mode: RunMode) {
-    return ApiService.startRun(heroId, mode).catch(() => null);
+  startRun(heroId: string, mode: RunMode, options?: RunStartOptions) {
+    return ApiService.startRun(heroId, mode, options).catch(() => null);
   }
 
   sendCheckpoint(runId: string, checkpoint: CheckpointRequest) {
@@ -129,8 +129,8 @@ export class CrazyGamesPlatform implements PlatformAdapter {
     return ApiService.claimDoubleSouls(runId).catch(() => null);
   }
 
-  getLeaderboard(board: LeaderboardBoard, mode: RunMode, limit: number) {
-    return ApiService.getLeaderboard({ board, mode, limit }).catch(() => null);
+  getLeaderboard(board: LeaderboardBoard, mode: RunMode, limit: number, tier = 1) {
+    return ApiService.getLeaderboard({ board, mode, limit, tier }).catch(() => null);
   }
 
   purchaseUnlock(unlockId: string) {

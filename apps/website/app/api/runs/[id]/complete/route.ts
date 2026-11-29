@@ -1,7 +1,12 @@
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@kensai/db";
-import { pendingRewards, playerProfiles, runs } from "@kensai/db/schema";
+import { pendingRewards, playerProfiles, runs, type RunMode } from "@kensai/db/schema";
+import type { FloorPlan } from "@kensai/game/shared/dungeon/types";
+import { bankedDrops } from "@kensai/game/shared/loot/banked";
+import { EMPTY_LOADOUT, type ItemInstance, type Loadout } from "@kensai/game/shared/loot/items";
+import { gearPower, nextMaxTier } from "@kensai/game/shared/loot/tiers";
+import { grantDrops } from "@/lib/loot";
 import { handleRoute, jsonError, readJson } from "@/lib/api";
 import { addRunToTotals, currentUser, EMPTY_TOTALS, ensureProfile } from "@/lib/profiles";
 import { completeRunSchema } from "@/lib/runSchemas";
@@ -13,7 +18,7 @@ import { validateRun } from "@kensai/game/shared/validation/validateRun";
 import { assessRun, isSuspicious, type SuspicionReport } from "@kensai/game/shared/validation/suspicion";
 import { recordFlaggedRun, visibleToViewer } from "@/lib/shadowban";
 import { checkLogAgainstCheckpoints, CheckpointTracker, type RecordedCheckpoint } from "@kensai/game/shared/validation/checkpoints";
-import { floorPlanner, floorSeedFor } from "@/lib/runSeeds";
+import { floorPlanner, floorSeedFor, lootSeedFor } from "@/lib/runSeeds";
 import { checkMedals } from "@kensai/game/shared/validation/medals";
 import { addMedalTotals, newExclusives, persistedMedals, REWARD_HOLD_MS } from "@/lib/rewards";
 
@@ -22,12 +27,21 @@ const countSchema = z.object({ value: z.coerce.number() });
 
 interface StoredRun {
   readonly seed: string;
+  readonly tier: number;
+  readonly loadout: Loadout | null;
   readonly checkpoints: readonly RecordedCheckpoint[];
 }
 
 type Submission =
   | { readonly ok: false; readonly reason: string }
-  | { readonly ok: true; readonly score: number; readonly suspicion: SuspicionReport; readonly fightingRoomsCleared: number };
+  | {
+      readonly ok: true;
+      readonly score: number;
+      readonly suspicion: SuspicionReport;
+      readonly fightingRoomsCleared: number;
+      readonly tracker: CheckpointTracker;
+      readonly planFor: (floor: number) => FloorPlan;
+    };
 
 /** Real-time, checkpoint and seed checks, in that order; then behavior signals for a valid run. */
 function validateSubmission(run: StoredRun, log: RunLog, serverElapsedMs: number, unlocks: readonly string[]): Submission {
@@ -46,8 +60,10 @@ function validateSubmission(run: StoredRun, log: RunLog, serverElapsedMs: number
   return {
     ok: true,
     score: validation.score,
-    suspicion: assessRun(log, tracker.timings(), validation.score, planFor, medalIssue),
+    suspicion: assessRun(log, tracker.timings(), validation.score, planFor, medalIssue, gearPower(run.loadout ?? EMPTY_LOADOUT, run.tier)),
     fightingRoomsCleared: tracker.timings().length,
+    tracker,
+    planFor,
   };
 }
 
@@ -57,6 +73,8 @@ function validateSubmission(run: StoredRun, log: RunLog, serverElapsedMs: number
  * run was played, and computes the score itself. Valid runs go active -> submitted
  * (atomically) and earn souls; invalid ones are kept as rejected. Valid runs also
  * get a suspicion report (behavior signals), stored for review only.
+ * Unflagged standard runs also get the drops of every floor whose boss clear was
+ * checkpointed, and a victory on the player's top tier unlocks the next one.
  */
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
   return handleRoute(async () => {
@@ -77,7 +95,15 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     if (limited !== null) return limited;
 
     const [run] = await db
-      .select({ seed: runs.seed, startedAt: runs.startedAt, status: runs.status, checkpoints: runs.checkpoints })
+      .select({
+        seed: runs.seed,
+        mode: runs.mode,
+        tier: runs.tier,
+        loadout: runs.loadout,
+        startedAt: runs.startedAt,
+        status: runs.status,
+        checkpoints: runs.checkpoints,
+      })
       .from(runs)
       .where(and(eq(runs.id, id), eq(runs.userId, user.id)))
       .limit(1);
@@ -106,14 +132,25 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
 
     // Flagged runs still count for the player (souls, own board view); others never see them.
     const flagged = isSuspicious(validation.suspicion);
+    const mode: RunMode = run.mode;
+    const earnsLoot = mode === "standard" && !flagged;
     const submitted = await db.transaction(async (transaction) => {
       const [claimed] = await transaction
         .update(runs)
         .set({ status: "submitted", endedAt: new Date(), score, result: log, soulsEarned, suspicion: validation.suspicion, flagged })
         .where(and(eq(runs.id, id), eq(runs.userId, user.id), eq(runs.status, "active")))
         .returning({ id: runs.id });
-      if (!claimed) return false;
+      if (!claimed) return null;
       const current = await ensureProfile(transaction, user.id);
+      const loot = earnsLoot
+        ? await grantDrops(
+            transaction,
+            user.id,
+            id,
+            bankedDrops(validation.tracker, validation.planFor, run.tier, (floor) => lootSeedFor(run.seed, id, floor))
+          )
+        : { granted: [], salvageSouls: 0 };
+      const maxTier = earnsLoot ? nextMaxTier(current.maxTier, run.tier, log.victory) : current.maxTier;
       // Only unflagged runs add medals; exclusives they earn wait out a hold before they are granted.
       const medalTotals = flagged ? current.medalTotals : addMedalTotals(current.medalTotals, persistedMedals(log));
       if (!flagged) {
@@ -134,8 +171,9 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       await transaction
         .update(playerProfiles)
         .set({
-          souls: current.souls + soulsEarned,
+          souls: current.souls + soulsEarned + loot.salvageSouls,
           medalTotals,
+          maxTier,
           statsTotals: addRunToTotals(current.statsTotals ?? EMPTY_TOTALS, {
             score,
             kills: log.rooms.reduce((sum, room) => sum + room.kills, 0),
@@ -146,18 +184,27 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
           updatedAt: new Date(),
         })
         .where(eq(playerProfiles.userId, user.id));
-      return true;
+      const drops: ItemInstance[] = loot.granted;
+      return { drops, salvageSouls: loot.salvageSouls, maxTier };
     });
-    if (!submitted) return jsonError(403, "Run already finished");
+    if (submitted === null) return jsonError(403, "Run already finished");
     if (flagged) await recordFlaggedRun(db, user.id);
 
-    // Rank among the runs this player can see, so a flagged run ranks as it looks to them.
+    // Rank among the runs this player can see on the same board (mode and tier), so a flagged run ranks as it looks to them.
     const higherRows = await db.execute(sql`
       SELECT count(*) AS value FROM runs r JOIN users u ON u.id = r.user_id
-      WHERE r.status = 'submitted' AND r.score > ${score} AND ${visibleToViewer(user.id)}`);
+      WHERE r.status = 'submitted' AND r.mode = ${mode} AND r.tier = ${run.tier} AND r.score > ${score} AND ${visibleToViewer(user.id)}`);
     const higher = countSchema.safeParse([...higherRows][0]);
     const updated = await ensureProfile(db, user.id);
 
-    return Response.json({ rank: (higher.success ? higher.data.value : 0) + 1, score, soulsEarned, souls: updated.souls });
+    return Response.json({
+      rank: (higher.success ? higher.data.value : 0) + 1,
+      score,
+      soulsEarned,
+      souls: updated.souls,
+      drops: submitted.drops,
+      salvageSouls: submitted.salvageSouls,
+      maxTier: submitted.maxTier,
+    });
   });
 }
