@@ -76,6 +76,12 @@ export const BALANCE = {
     eliteDropChance: 0.1,
     /** The floor boss always drops this many items, never common. */
     bossDrops: 1,
+    /** Chance a boss's drop is one of its signature uniques (shared/loot/catalog.ts UNIQUE_BASES). */
+    bossSignatureChance: 0.15,
+    /** Share of legendary drops that become a named unique, where one can drop. */
+    uniqueShare: 0.4,
+    /** How far deeper floors push item levels up a tier's range (0.5: floor 1 the lower half, the last floor the upper half). */
+    depthLevelShift: 0.5,
     /** Stat lines and relic power are multiplied by this. */
     rarityPower: { common: 1, rare: 1.15, epic: 1.3, legendary: 1.5 },
     /** Rolled bonus lines on top of a base's own lines. */

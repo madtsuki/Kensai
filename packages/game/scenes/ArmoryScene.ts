@@ -9,6 +9,7 @@ import { RARITY_COLORS } from "../content/augments";
 import { BALANCE } from "../content/balance";
 import { heroFacesetKey, PLAYER_CHARACTER_ID } from "../content/heroes";
 import { itemIconKey, ITEM_SLOT_LABELS, type ItemSlot } from "../shared/loot/catalog";
+import { itemLore } from "../shared/loot/dropTable";
 import { describeItem, describeLoadout, isItemSlot, itemName, salvageValue, type ItemInstance } from "../shared/loot/items";
 import { MenuScreenKit } from "../ui/MenuScreenKit";
 import { isPhoneLayout, isTouchDevice } from "../input/touch";
@@ -359,7 +360,7 @@ export class ArmoryScene extends Phaser.Scene {
     kit.text(left + 56, top + 18, `${itemName(item)}  ·  ${ITEM_SLOT_LABELS[item.slot]}  ·  ilvl ${item.itemLevel}`, "14px", LOOT_STYLE.rarityTextColors[item.rarity]);
     kit.add(
       this.add
-        .text(left + 56, top + 34, describeItem(item).join("\n"), { fontSize: "11px", color: NEON.text.body, fontFamily: HUD_FONT_FAMILY, lineSpacing: 2, wordWrap: { width: GRID_WIDTH - 260 } })
+        .text(left + 56, top + 34, [...describeItem(item), ...itemLore(item)].join("\n"), { fontSize: "11px", color: NEON.text.body, fontFamily: HUD_FONT_FAMILY, lineSpacing: 2, wordWrap: { width: GRID_WIDTH - 260 } })
         .setOrigin(0, 0)
     );
     const isEquipped = equipped[item.slot] === item.id;

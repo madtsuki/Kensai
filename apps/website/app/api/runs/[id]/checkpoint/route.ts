@@ -53,7 +53,7 @@ function checkpointResponse(
   if (checkpoint.kind === "enter") {
     const room = run.mode === "standard" ? planFor(checkpoint.floor).rooms.find((entry) => entry.id === checkpoint.roomId) : undefined;
     if (room === undefined || room.waves.length === 0) return Response.json({ ok: true });
-    const roomDrops = rollRoomDrops({ lootSeed: lootSeedFor(run.seed, run.id, checkpoint.floor), tier: run.tier, room });
+    const roomDrops = rollRoomDrops({ lootSeed: lootSeedFor(run.seed, run.id, checkpoint.floor), tier: run.tier, floor: checkpoint.floor, room });
     return Response.json({ ok: true, roomDrops });
   }
   if (!bossCleared) return Response.json({ ok: true });

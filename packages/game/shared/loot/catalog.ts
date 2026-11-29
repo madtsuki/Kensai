@@ -38,6 +38,34 @@ export interface ItemStatLine {
   readonly scaling: LineScaling;
 }
 
+/**
+ * Where a drop comes from: any enemy, an enemy in an elite room, or a floor
+ * boss (`boss:<boss id>`, its guaranteed drop).
+ */
+export type DropSource = "enemy" | "elite" | `boss:${string}`;
+
+/** A special behavior while equipped. Every relic has one; named uniques of other slots may. */
+export interface ItemEffect {
+  /** One-line effect for a given power (items.ts `relicPower`). */
+  describe(power: number): string;
+  /** Behavior while equipped; power is about 1 at item level 100, common. */
+  hooks(effects: AugmentEffects, power: number): HookHandlers;
+}
+
+/**
+ * A named unique: a hand-made item with a fixed name and lines, always
+ * legendary, that drops only where its rules allow (shared/loot/dropTable.ts).
+ */
+export interface UniqueRules {
+  readonly flavor: string;
+  /** Where it can drop. A boss source makes it that boss's signature drop. */
+  readonly sources: readonly DropSource[];
+  readonly minTier: number;
+  readonly minFloor: number;
+  /** Relative weight among the uniques that can drop at a spot. */
+  readonly weight: number;
+}
+
 interface ItemBaseFields {
   readonly id: string;
   readonly name: string;
@@ -45,18 +73,18 @@ interface ItemBaseFields {
   readonly icon: string;
   /** Lines every item of this base has. */
   readonly lines: readonly ItemStatLine[];
+  /** Set on named uniques; regular bases leave it out. */
+  readonly unique?: UniqueRules;
+  /** Special behavior of a named unique (relics carry theirs as `describe`/`hooks`). */
+  readonly effect?: ItemEffect;
 }
 
 export interface WeaponBase extends ItemBaseFields {
   readonly slot: "weapon";
 }
 
-export interface RelicBase extends ItemBaseFields {
+export interface RelicBase extends ItemBaseFields, ItemEffect {
   readonly slot: "relic";
-  /** One-line effect for a given power (items.ts `relicPower`). */
-  describe(power: number): string;
-  /** Behavior while equipped; power is about 1 at item level 100, common. */
-  hooks(effects: AugmentEffects, power: number): HookHandlers;
 }
 
 export interface ArmorBase extends ItemBaseFields {
@@ -156,11 +184,104 @@ function gourdChance(power: number): number {
   return Math.min(0.6, 0.15 * power);
 }
 
-export const ITEM_BASES: readonly ItemBase[] = [...WEAPON_BASES, ...ARMOR_BASES, ...RELIC_BASES];
+/**
+ * Named uniques: hand-made legendaries with fixed lines and, often, an effect.
+ * Each boss has a signature unique; the rest drop anywhere their rules allow.
+ * Armor icons are drawn by scripts/generate-gear-icons.mjs.
+ */
+export const UNIQUE_BASES: readonly ItemBase[] = [
+  {
+    id: "kagemaru", slot: "weapon", name: "Kagemaru", icon: "Items/Weapons/Ninjaku/Sprite.png",
+    lines: [melee(0.85), fixed("critChance", "flat", 0.08)],
+    unique: { flavor: "The Red Samurai's shadow blade. It cuts twice: once now, once later.", sources: ["boss:giant_red_samurai"], minTier: 1, minFloor: 1, weight: 1 },
+    effect: {
+      describe: (power) => `Crits make enemies bleed (${bleedStacks(power)} stacks)`,
+      hooks: (effects, power) => ({ onHit: (hit) => { if (hit.isCrit && hit.source === "melee") effects.applyStatus(hit.targetId, "bleed", bleedStacks(power)); } }),
+    },
+  },
+  {
+    id: "stormcaller", slot: "weapon", name: "Stormcaller", icon: "Items/Weapons/Lance/Sprite.png",
+    lines: [melee(0.7), fixed("attackSpeed", "percent", 0.08)],
+    unique: { flavor: "Forged on the thirtieth floor, where the sky leaks through the stone.", sources: ["enemy", "elite"], minTier: 1, minFloor: 4, weight: 1 },
+    effect: {
+      describe: (power) => `${percentText(stormChance(power))} chance for melee hits to call lightning`,
+      hooks: (effects, power) => ({
+        onHit: (hit) => { if (hit.source === "melee" && effects.rng.chance(stormChance(power))) effects.chainLightning(hit.targetId, 2, Math.max(1, Math.round(hit.damage * 0.5))); },
+      }),
+    },
+  },
+  {
+    id: "oni_kabuto", slot: "helmet", name: "Oni Kabuto", icon: "Items/Armor/OniKabuto.png",
+    lines: [guard(0.05), fixed("critMultiplier", "flat", 0.35)],
+    unique: { flavor: "Wear the demon's face and the demons hesitate.", sources: ["elite", "boss:demon_cyclop"], minTier: 1, minFloor: 1, weight: 1 },
+  },
+  {
+    id: "shadow_gi", slot: "chest", name: "Shadow Gi", icon: "Items/Armor/ShadowGi.png",
+    lines: [guard(0.04), fixed("dodgeCooldown", "percent", -0.12)],
+    unique: { flavor: "Stitched from the cloth between two shadows.", sources: ["enemy", "elite"], minTier: 1, minFloor: 2, weight: 1 },
+    effect: {
+      describe: (power) => `${percentText(shadowChance(power))} chance to gain 1 shield when you dodge`,
+      hooks: (effects, power) => ({ onDodge: () => { if (effects.rng.chance(shadowChance(power))) effects.addShield(1); } }),
+    },
+  },
+  {
+    id: "dragon_claws", slot: "gloves", name: "Dragon Claws", icon: "Items/Armor/DragonClaws.png",
+    lines: [guard(0.02), fixed("attackSpeed", "percent", 0.1), melee(0.2)],
+    unique: { flavor: "Each knuckle is a scale. Each scale remembers a fire.", sources: ["enemy", "elite"], minTier: 2, minFloor: 1, weight: 1 },
+  },
+  {
+    id: "wind_tabi", slot: "boots", name: "Wind Tabi", icon: "Items/Armor/WindTabi.png",
+    lines: [guard(0.01), fixed("moveSpeed", "percent", 0.1), fixed("dodgeCooldown", "percent", -0.08)],
+    unique: { flavor: "The floor never quite catches you.", sources: ["enemy", "elite"], minTier: 1, minFloor: 1, weight: 1 },
+  },
+  {
+    id: "slime_core", slot: "relic", name: "Slime Core", icon: "Items/Resource/GemGreen.png", lines: [],
+    unique: { flavor: "Still warm. Still wobbling.", sources: ["boss:giant_slime"], minTier: 1, minFloor: 1, weight: 1 },
+    describe: (power) => `${percentText(coreChance(power))} chance for kills to heal 1`,
+    hooks: (effects, power) => ({ onKill: () => { if (effects.rng.chance(coreChance(power))) effects.healPlayer(1); } }),
+  },
+  {
+    id: "cyclops_eye", slot: "relic", name: "Eye of the Cyclop", icon: "Items/Resource/GemYellow.png", lines: [],
+    unique: { flavor: "It still watches. It still hates.", sources: ["boss:demon_cyclop"], minTier: 1, minFloor: 1, weight: 1 },
+    describe: (power) => `${percentText(eyeChance(power))} chance for melee hits to poison nearby enemies`,
+    hooks: (effects, power) => ({
+      onHit: (hit) => { if (hit.source === "melee" && effects.rng.chance(eyeChance(power))) effects.applyStatusInRadius(hit.x, hit.y, 48, "poison"); },
+    }),
+  },
+];
 
-/** Bases that fit one slot. */
+function bleedStacks(power: number): number {
+  return Math.min(4, 1 + Math.floor(power / 2));
+}
+function stormChance(power: number): number {
+  return Math.min(0.35, 0.08 * power);
+}
+function shadowChance(power: number): number {
+  return Math.min(0.8, 0.3 * power);
+}
+function coreChance(power: number): number {
+  return Math.min(0.3, 0.06 * power);
+}
+function eyeChance(power: number): number {
+  return Math.min(0.4, 0.1 * power);
+}
+
+export const ITEM_BASES: readonly ItemBase[] = [...WEAPON_BASES, ...ARMOR_BASES, ...RELIC_BASES, ...UNIQUE_BASES];
+
+/** Bases that fit one slot, named uniques included. */
 export function itemBasesFor(slot: ItemSlot): ItemBase[] {
   return ITEM_BASES.filter((base) => base.slot === slot);
+}
+
+/** Regular (not unique) bases of one slot: what an ordinary drop picks from. */
+export function regularBasesFor(slot: ItemSlot): ItemBase[] {
+  return ITEM_BASES.filter((base) => base.slot === slot && base.unique === undefined);
+}
+
+/** A base's special behavior: a relic's effect, or a named unique's. */
+export function itemEffectOf(base: ItemBase): ItemEffect | undefined {
+  if (base.slot === "relic") return base;
+  return base.effect;
 }
 
 const ITEM_BASES_BY_ID = new Map<string, ItemBase>(ITEM_BASES.map((base) => [base.id, base]));

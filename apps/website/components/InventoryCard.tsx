@@ -9,6 +9,7 @@ import { LOOT_STYLE } from "@kensai/game/config/ui";
 import { BALANCE } from "@kensai/game/content/balance";
 import { HERO_PROFILES, PLAYER_CHARACTER_ID } from "@kensai/game/content/heroes";
 import { getItemBase, ITEM_SLOT_LABELS, type ItemSlot } from "@kensai/game/shared/loot/catalog";
+import { itemLore } from "@kensai/game/shared/loot/dropTable";
 import { describeItem, describeLoadout, isItemSlot, itemName, salvageValue, type ItemInstance } from "@kensai/game/shared/loot/items";
 import {
   equippedItems,
@@ -282,6 +283,11 @@ export function InventoryCard({ profile, onProfile }: InventoryCardProps) {
                     <ul className="text-xs text-muted-foreground">
                       {describeItem(selected).map((line) => (
                         <li key={line}>{line}</li>
+                      ))}
+                      {itemLore(selected).map((line) => (
+                        <li key={line} className="italic text-primary/80">
+                          {line}
+                        </li>
                       ))}
                     </ul>
                   </div>

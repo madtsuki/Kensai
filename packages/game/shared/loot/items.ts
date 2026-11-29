@@ -7,6 +7,7 @@ import {
   EXTRA_LINE_IDS,
   ITEM_SLOTS,
   getItemBase,
+  itemEffectOf,
   type ItemBase,
   type ItemSlot,
   type ItemStatLine,
@@ -92,7 +93,7 @@ export function itemModifiers(item: ItemRoll): StatModifier[] {
   return modifiers;
 }
 
-/** Strength of a relic's effect: about 1 at item level 100, common, average quality. */
+/** Strength of an item's effect (relics, uniques): about 1 at item level 100, common, average quality. */
 export function relicPower(item: ItemRoll): number {
   const value =
     (item.itemLevel / BALANCE.loot.levelsPerTier) * BALANCE.loot.rarityPower[item.rarity] * qualityFactor(item.quality);
@@ -124,9 +125,21 @@ const RARITY_LABELS: Readonly<Record<Rarity, string>> = {
   legendary: "Legendary",
 };
 
+/** "Rare Katana"; a named unique goes by its own name ("Kagemaru"). */
 export function itemName(item: ItemRoll): string {
   const base = itemBaseFor(item);
+  if (base?.unique !== undefined) return base.name;
   return `${RARITY_LABELS[item.rarity]} ${base?.name ?? "Unknown item"}`;
+}
+
+/** A named unique's flavor text, if the item is one. */
+export function itemFlavor(item: ItemRoll): string | null {
+  return itemBaseFor(item)?.unique?.flavor ?? null;
+}
+
+/** Whether the item is a named unique. */
+export function isUniqueItem(item: ItemRoll): boolean {
+  return itemBaseFor(item)?.unique !== undefined;
 }
 
 const STAT_LABELS: Readonly<Record<StatModifier["stat"], string>> = {
@@ -157,12 +170,13 @@ function formatModifier(modifier: StatModifier): string {
   return `${sign}${amount}${suffix} ${STAT_LABELS[modifier.stat]}`;
 }
 
-/** Human-readable lines: relic effect first, then stats. */
+/** Human-readable lines: the effect first (relics, uniques), then stats. */
 export function describeItem(item: ItemRoll): string[] {
   const base = itemBaseFor(item);
   if (base === undefined) return [];
   const lines = itemModifiers(item).map(formatModifier);
-  if (base.slot === "relic") lines.unshift(base.describe(relicPower(item)));
+  const effect = itemEffectOf(base);
+  if (effect !== undefined) lines.unshift(effect.describe(relicPower(item)));
   return lines;
 }
 
@@ -175,7 +189,8 @@ export function describeLoadout(items: readonly ItemRoll[]): string[] {
   const effects: string[] = [];
   for (const item of items) {
     const base = itemBaseFor(item);
-    if (base?.slot === "relic") effects.push(base.describe(relicPower(item)));
+    const effect = base === undefined ? undefined : itemEffectOf(base);
+    if (effect !== undefined) effects.push(effect.describe(relicPower(item)));
     for (const modifier of itemModifiers(item)) {
       const key = `${modifier.stat}:${modifier.kind}`;
       const current = totals.get(key);

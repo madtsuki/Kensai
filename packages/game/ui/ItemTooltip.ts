@@ -2,6 +2,7 @@ import type * as Phaser from "phaser";
 import { EventBus, type EventMap } from "../EventBus";
 import { HUD_FONT_FAMILY, HUD_LABEL_COLOR, LOOT_STYLE, NEON } from "../config/ui";
 import { ITEM_SLOT_LABELS } from "../shared/loot/catalog";
+import { itemLore } from "../shared/loot/dropTable";
 import { describeItem, itemName, type ItemRoll } from "../shared/loot/items";
 import { RunState } from "../state/RunState";
 import { drawPanel } from "./neon";
@@ -48,6 +49,7 @@ export class ItemTooltip {
     addLine(itemName(item), style.titleSize, LOOT_STYLE.rarityTextColors[item.rarity]);
     addLine(`${ITEM_SLOT_LABELS[item.slot]}  ·  ilvl ${item.itemLevel}`, style.hintSize, NEON.text.label);
     for (const line of describeItem(item)) addLine(line, style.lineSize, NEON.text.body);
+    for (const line of itemLore(item)) addLine(line, style.hintSize, NEON.text.purple);
     const equipped = RunState.get().loadout[item.slot];
     addLine(
       equipped === null ? "Equipped: nothing" : `Equipped: ${itemName(equipped)} · ilvl ${equipped.itemLevel}`,
