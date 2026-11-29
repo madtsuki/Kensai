@@ -42,7 +42,7 @@ When adding a rule, give it a `paths:` list matching its `globs:` (omit both and
 ### Scene Flow
 
 ```
-BootScene → MenuScene
+BootScene → MenuScene ⇄ ArmoryScene
               ↓ (Play)
            HeroSelectScene
               ↓ (pick hero)
@@ -111,7 +111,8 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `packages/game/main.ts` | Phaser config (size, physics, scenes) |
 | `packages/game/EventBus.ts` | Event emitter for cross-framework communication |
 | `packages/game/phaserExtensions.ts` | Registers `this.add.enemy()` factory extension |
-| `packages/game/scenes/` | BootScene, MenuScene, HeroSelectScene, DungeonScene, UIScene, GameOverScene |
+| `packages/game/scenes/` | BootScene, MenuScene, HeroSelectScene, ArmoryScene, DungeonScene, UIScene, GameOverScene |
+| `packages/game/scenes/ArmoryScene.ts`, `packages/game/ui/armoryModel.ts`, `packages/game/ui/MenuScreenKit.ts` | Armory (menu): inventory (equip, salvage), unlock shop, medals and exclusives, the profile page's features in game; Phaser-free view model; shared layout for full-screen menu scenes |
 | `packages/game/config/` | Config/constants |
 | `packages/game/config/ui.ts` | HUD styling (colors, font sizes, positions) |
 | `packages/game/config/gameplay.ts` | PLAYER_SPEED, PROJECTILE_SPEED, ENEMY_SPEED, etc. |
@@ -350,9 +351,9 @@ Anything a player can do or see about their progress on the website, they can do
 | Hero picked in HeroSelectScene | `POST /api/runs` `{ heroId, mode, tier?, loadout?: { weapon?, relic? } }` → `{ runId, seed, floorSeed, boardDate, tier, loadout }`; standard = random seed, daily = the UTC day's seed. Standard runs check the tier against `player_profiles.max_tier` and copy the owned items onto the run; daily runs are tier 1 with no gear. The stored seed stays on the server: `seed` drives the client's random streams, `floorSeed` is floor 1 (`apps/website/lib/runSeeds.ts`) |
 | Room entered or cleared (ranked runs) | `POST /api/runs/:id/checkpoint` `{ seq, kind, floor, roomId, medals? }` (medal counts only on clears), queued in order by `RunState` (`packages/game/state/CheckpointQueue.ts`); the server stamps its own time and checks it (`packages/game/shared/validation/checkpoints.ts`). A boss clear returns `nextFloorSeed` and, on standard runs, `floorDrops` (a preview of the floor's banked loot). A checkpoint that can't be delivered makes the run unranked (never submitted) |
 | Run ends (death, quit, victory) | `POST /api/runs/:id/complete` with `RunState.toRunLog()`; the server regenerates floors, checks the log against the stored checkpoints, validates (`packages/game/shared/validation/validateRun.ts`) and computes the score → rank (on its mode and tier board), score, souls, `drops` (banked loot granted), `salvageSouls`, `maxTier` |
-| Page load (/kensai) | `GET /api/profile` → souls, unlocks, items and max tier into `MetaState` |
-| Item salvaged (profile page) | `POST /api/profile/salvage` `{ itemId }` → souls (`BALANCE.loot.salvageSouls`) |
-| Unlock bought (hero select or profile page) | `POST /api/profile/unlock` (exclusives with a medal `requirement` are refused: they are earned, never bought) |
+| Page load (/kensai), Armory opened | `GET /api/profile` → souls, unlocks, items and max tier into `MetaState` |
+| Item salvaged (profile page, Armory) | `POST /api/profile/salvage` `{ itemId }` → souls (`BALANCE.loot.salvageSouls`) |
+| Unlock bought (hero select, Armory or profile page) | `POST /api/profile/unlock` (exclusives with a medal `requirement` are refused: they are earned, never bought) |
 | Account (auth pages, profile page) | Better Auth through `authClient`: `signUp.email`, `signIn.email`, `signIn.social`, `signIn.anonymous`, `requestPasswordReset`, `resetPassword`, `sendVerificationEmail`, `revokeOtherSessions`, `signOut`. Ours: `PATCH /api/account` (rename), `DELETE /api/account` (`{ confirm: "DELETE" }`), `GET /api/account/export` |
 | Stats page, menu leaderboard | `GET /api/runs` (history), `GET /api/leaderboard?board=daily|weekly|alltime&mode=standard|daily&tier=1-5&date=&limit=` (best per player per tier; flagged runs and shadowbanned players only show to themselves) |
 

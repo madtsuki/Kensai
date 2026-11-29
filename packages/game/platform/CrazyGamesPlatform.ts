@@ -137,6 +137,14 @@ export class CrazyGamesPlatform implements PlatformAdapter {
     return ApiService.purchaseUnlock(unlockId).catch(() => null);
   }
 
+  getProfile() {
+    return ApiService.getProfile().catch(() => null);
+  }
+
+  salvageItem(itemId: string) {
+    return ApiService.salvageItem(itemId).catch(() => null);
+  }
+
   async track(events: readonly AnalyticsEvent[]): Promise<void> {
     await ApiService.trackEvents(events, "crazygames").catch(() => undefined);
   }

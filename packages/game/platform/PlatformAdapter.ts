@@ -47,6 +47,10 @@ export interface PlatformAdapter {
   claimDoubleSouls(runId: string): Promise<{ readonly souls: number } | null>;
   getLeaderboard(board: LeaderboardBoard, mode: RunMode, limit: number, tier?: number): Promise<LeaderboardEntry[] | null>;
   purchaseUnlock(unlockId: string): Promise<Profile | null>;
+  /** The signed-in player's profile; null when offline or signed out. */
+  getProfile(): Promise<Profile | null>;
+  /** Turn an owned item into souls; null when offline or signed out. */
+  salvageItem(itemId: string): Promise<{ readonly souls: number; readonly profile: Profile } | null>;
   track(events: readonly AnalyticsEvent[]): Promise<void>;
 }
 

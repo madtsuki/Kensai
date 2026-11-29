@@ -150,3 +150,24 @@ export const MEDAL_TOAST_STYLE = {
   outMs: 300,
   depth: 180,
 } as const;
+
+/** Menu screens (Armory, Records, Settings): full-screen scenes off the main menu. */
+export const MENU_SCREEN_STYLE = {
+  background: "#0a0a0f",
+  titleY: 56,
+  subtitleY: 92,
+  tabsY: 136,
+  tabSpacing: 200,
+  contentTop: 176,
+  rowHeight: 52,
+  rowWidth: 1040,
+  rowFill: 0x13131f,
+  rowStroke: 0x2a2a3e,
+  messageY: 708,
+  backY: 756,
+  pagerY: 668,
+  soulsColor: "#b35cff",
+  warningColor: "#ffd23f",
+  errorColor: "#ff4466",
+  backColor: "#ffaa00",
+} as const;

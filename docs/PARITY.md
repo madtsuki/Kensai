@@ -24,10 +24,10 @@ Offline builds (itch.io) have no server: features that need the API show "online
 | Lifetime totals (runs, victories, kills, best score, deepest floor) | `/kensai/profile` | — | Gap (PR 3) |
 | Name, guest status, souls | `/kensai/profile` | Souls only | Gap (PR 3) |
 | Rename | `/kensai/profile` | — | Gap (PR 3) |
-| Inventory: browse, equip | `/kensai/profile` | Hero select (cycle only) | Gap: browse (PR 2) |
-| Salvage | `/kensai/profile` | — | Gap (PR 2) |
-| Unlock shop (heroes, drafts, augment pools, skins) | `/kensai/profile` | Hero select (heroes only) | Gap (PR 2) |
-| Medal totals, exclusive progress, pending rewards | `/kensai/profile` | One line per hero in hero select | Gap (PR 2) |
+| Inventory: browse, equip | `/kensai/profile` | Menu → Armory, hero select | Done |
+| Salvage | `/kensai/profile` | Menu → Armory | Done |
+| Unlock shop (heroes, drafts, augment pools, skins) | `/kensai/profile` | Menu → Armory → Unlocks; heroes also in hero select | Done |
+| Medal totals, exclusive progress, pending rewards | `/kensai/profile` | Menu → Armory → Medals | Done |
 | Skins | — | Hero select | Done |
 | Tier select | — | Hero select | Done (a run setting, game only) |
 | Audio, screen shake, high-contrast warnings | `/kensai/settings` | Pause → Settings (in a run only) | Gap: from the menu (PR 4) |

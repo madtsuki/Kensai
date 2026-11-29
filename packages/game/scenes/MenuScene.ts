@@ -8,6 +8,9 @@ import { ControlsPanel } from "../ui/ControlsPanel";
 import { MetaState } from "../state/MetaState";
 import type { HeroSelectData } from "./HeroSelectScene";
 
+/** Vertical gap between main menu buttons. */
+const MENU_BUTTON_SPACING = 50;
+
 interface MenuButton {
   readonly label: string;
   readonly color: string;
@@ -48,12 +51,13 @@ export class MenuScene extends Phaser.Scene {
     const buttons: MenuButton[] = [
       { label: "Play", color: "#39ff14", onClick: () => this.openHeroSelect("standard") },
       { label: "Daily Run", color: "#ffd23f", onClick: () => this.openHeroSelect("daily") },
+      { label: "Armory", color: "#b35cff", onClick: () => this.openScreen("ArmoryScene") },
       { label: "Leaderboard", color: "#4aa3ff", onClick: () => this.openLeaderboard() },
       { label: "Controls", color: "#b8b8d0", onClick: () => this.openControls() },
     ];
     buttons.forEach((button, index) => {
       const text = this.add
-        .text(centerX, centerY - 60 + index * 56, button.label, { fontSize: "24px", color: button.color, fontFamily: HUD_FONT_FAMILY })
+        .text(centerX, centerY - 90 + index * MENU_BUTTON_SPACING, button.label, { fontSize: "24px", color: button.color, fontFamily: HUD_FONT_FAMILY })
         .setOrigin(0.5, 0.5)
         .setInteractive({ useHandCursor: true });
       text.on("pointerdown", () => {
@@ -62,7 +66,7 @@ export class MenuScene extends Phaser.Scene {
       });
     });
     this.add
-      .text(centerX, centerY + 170, "Daily Run: one seed for everyone today. Same floors, same enemies.", {
+      .text(centerX, this.scale.height - 60, "Daily Run: one seed for everyone today. Same floors, same enemies.", {
         fontSize: "11px",
         color: "#666",
         fontFamily: HUD_FONT_FAMILY,
@@ -78,6 +82,13 @@ export class MenuScene extends Phaser.Scene {
     this.starting = true;
     const data: HeroSelectData = { mode };
     this.scene.start("HeroSelectScene", data);
+  }
+
+  /** Full-screen menu scenes (Armory, ...): blocked while a panel is open. */
+  private openScreen(sceneKey: string): void {
+    if (this.starting || this.leaderboard !== null || this.controls !== null) return;
+    this.starting = true;
+    this.scene.start(sceneKey);
   }
 
   private openControls(): void {

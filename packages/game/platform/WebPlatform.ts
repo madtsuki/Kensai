@@ -106,6 +106,14 @@ export class WebPlatform implements PlatformAdapter {
     return this.online ? ApiService.purchaseUnlock(unlockId) : null;
   }
 
+  async getProfile() {
+    return this.online ? ApiService.getProfile() : null;
+  }
+
+  async salvageItem(itemId: string) {
+    return this.online ? ApiService.salvageItem(itemId) : null;
+  }
+
   async track(events: readonly AnalyticsEvent[]): Promise<void> {
     if (!this.online || events.length === 0) return;
     await ApiService.trackEvents(events);

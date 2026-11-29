@@ -6,6 +6,7 @@ import { DungeonScene } from "./scenes/DungeonScene";
 import { HeroSelectScene } from "./scenes/HeroSelectScene";
 import { UIScene } from "./scenes/UIScene";
 import { GameOverScene } from "./scenes/GameOverScene";
+import { ArmoryScene } from "./scenes/ArmoryScene";
 import { getSettings, getAllKeyCodes } from "@kensai/settings/settings";
 import { installTestHook } from "./testing/testHook";
 import { getPlatform } from "./platform";
@@ -38,7 +39,7 @@ export function startGame(containerId: string): Phaser.Game {
       },
       gamepad: true,
     },
-    scene: [BootScene, MenuScene, HeroSelectScene, DungeonScene, UIScene, GameOverScene],
+    scene: [BootScene, MenuScene, HeroSelectScene, ArmoryScene, DungeonScene, UIScene, GameOverScene],
   };
 
   registerPhaserExtensions();
