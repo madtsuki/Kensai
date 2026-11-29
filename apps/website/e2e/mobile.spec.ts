@@ -39,6 +39,19 @@ test("phone in landscape: touch controls move the player and open the pause menu
   await page.waitForFunction(() => window.__TEST__?.debugState()?.paused === true, undefined, { timeout: 5_000 });
 });
 
+test("touch buttons still work after the screen resizes", async ({ page }) => {
+  await startSeededRun(page);
+  // Rotation, browser bars and fullscreen all resize the game; the buttons must keep their hit areas.
+  const viewport = page.viewportSize();
+  if (viewport === null) throw new Error("No viewport");
+  await page.setViewportSize({ width: viewport.width - 40, height: viewport.height - 20 });
+  await page.waitForTimeout(500);
+  const pause = await page.evaluate(() => window.__TEST__?.getTouchButtonPosition("pause"));
+  if (pause === null || pause === undefined) throw new Error("No pause button");
+  await page.touchscreen.tap(pause.x, pause.y);
+  await page.waitForFunction(() => window.__TEST__?.debugState()?.paused === true, undefined, { timeout: 5_000 });
+});
+
 test("phone in landscape: the game gets the whole height", async ({ page }) => {
   await page.goto("/kensai/game");
   await page.getByRole("button", { name: "Reject all" }).click();

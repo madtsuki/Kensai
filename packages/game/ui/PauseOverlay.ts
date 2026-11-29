@@ -1,9 +1,10 @@
-import type * as Phaser from "phaser";
+import * as Phaser from "phaser";
 import { EventBus } from "../EventBus";
 import { getAudioManager } from "../services/AudioManager";
 import { HUD_ACCENT_COLOR, HUD_VALUE_COLOR, NEON } from "../config/ui";
 import { getSettings, saveSettings, stepVolume, type GameSettings } from "@kensai/settings/settings";
 import { OverlayKit } from "./OverlayKit";
+import { toggleFullscreen } from "./fullscreen";
 
 export interface PauseOverlayCallbacks {
   onResume: () => void;
@@ -24,6 +25,15 @@ export class PauseOverlay {
     private readonly callbacks: PauseOverlayCallbacks
   ) {
     this.kit = new OverlayKit(scene, 300);
+    // The Fullscreen entry's label follows the screen, also when the tap that opened the menu went fullscreen.
+    scene.scale.on(Phaser.Scale.Events.ENTER_FULLSCREEN, this.onFullscreenChange, this);
+    scene.scale.on(Phaser.Scale.Events.LEAVE_FULLSCREEN, this.onFullscreenChange, this);
+  }
+
+  private showingMenu = false;
+
+  private onFullscreenChange(): void {
+    if (this.showingMenu) this.renderPauseMenu();
   }
 
   show(): void {
@@ -32,6 +42,7 @@ export class PauseOverlay {
 
   private renderPauseMenu(): void {
     this.kit.clear();
+    this.showingMenu = true;
     const { left, top } = this.kit.card(CARD_WIDTH, CARD_HEIGHT);
     const centerX = left + CARD_WIDTH / 2;
     this.kit.heading(centerX, top + 46, "Paused", HUD_ACCENT_COLOR, "24px");
@@ -47,7 +58,15 @@ export class PauseOverlay {
       getAudioManager(this.scene)?.playSfx("menuAccept");
       this.renderSettings();
     }, NEON.text.idle);
-    this.kit.button(centerX, firstY + BUTTON_SPACING * 2, BUTTON_WIDTH, "QUIT", true, () => {
+    // Keyboard and mouse players have no on-screen fullscreen button in a run.
+    const scale = this.scene.scale;
+    if (scale.fullscreen.available) {
+      this.kit.button(centerX, firstY + BUTTON_SPACING * 2, BUTTON_WIDTH, scale.isFullscreen ? "EXIT FULLSCREEN" : "FULLSCREEN", true, () => {
+        toggleFullscreen(scale);
+      }, NEON.text.blue, "pointerup");
+    }
+    const quitY = firstY + BUTTON_SPACING * (scale.fullscreen.available ? 3 : 2);
+    this.kit.button(centerX, quitY, BUTTON_WIDTH, "QUIT", true, () => {
       getAudioManager(this.scene)?.playSfx("menuCancel");
       this.hide();
       this.callbacks.onQuit?.();
@@ -57,6 +76,7 @@ export class PauseOverlay {
 
   private renderSettings(): void {
     this.kit.clear();
+    this.showingMenu = false;
     const { left, top } = this.kit.card(CARD_WIDTH, CARD_HEIGHT);
     const centerX = left + CARD_WIDTH / 2;
     const rowLeft = left + 24;
@@ -107,9 +127,12 @@ export class PauseOverlay {
 
   hide(): void {
     this.kit.clear();
+    this.showingMenu = false;
   }
 
   destroy(): void {
+    this.scene.scale.off(Phaser.Scale.Events.ENTER_FULLSCREEN, this.onFullscreenChange, this);
+    this.scene.scale.off(Phaser.Scale.Events.LEAVE_FULLSCREEN, this.onFullscreenChange, this);
     this.hide();
   }
 }

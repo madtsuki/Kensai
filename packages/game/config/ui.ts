@@ -129,6 +129,14 @@ export const PHONE_TEXT = {
   boxScale: 1.3,
 } as const;
 
+/** Fullscreen toggle in the top-right corner of the menus and game over screen (ui/fullscreen.ts). */
+export const FULLSCREEN_BUTTON_STYLE = {
+  size: 36,
+  /** Distance of the button's centre from the top and right edges. */
+  margin: 30,
+  depth: 400,
+} as const;
+
 /** On-screen touch controls (phones and tablets). Sizes in CSS pixels. */
 export const TOUCH_CONTROLS_STYLE = {
   buttonRadiusCss: 34,

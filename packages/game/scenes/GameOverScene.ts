@@ -12,6 +12,7 @@ import { itemIconKey } from "../shared/loot/catalog";
 import { heroAnimationPrefix } from "../content/heroes";
 import type { RunMode } from "../services/ApiService";
 import { NeonBackdrop } from "../ui/NeonBackdrop";
+import { FullscreenButton } from "../ui/fullscreen";
 import { drawCorners } from "../ui/neon";
 import { onSceneTeardown } from "./sceneTeardown";
 
@@ -80,6 +81,7 @@ export class GameOverScene extends Phaser.Scene {
     getAudioManager(this)?.playSfx("gameOver");
 
     this.backdrop = new NeonBackdrop(this, theme.backdrop);
+    new FullscreenButton(this);
     const centerX = this.scale.width / 2;
     const gameState = RunState.get();
     const score = data.score ?? gameState.getScore();
