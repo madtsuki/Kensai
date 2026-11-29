@@ -1,0 +1,62 @@
+# Self-hosted GitHub Actions runners for Kensai, on the same always-on Linux
+# box as Copia's (copia/ops/ci-runners). See ./README.md.
+#
+# Run against the host's native Docker engine, not Docker Desktop:
+#
+#   docker --context default compose -f ops/ci-runners/compose.yml up -d --build
+name: kensai-ci-runners
+
+x-runner: &runner
+  build: .
+  image: kensai-ci-runner:local
+  # Ephemeral runners exit after one job; this brings them back for the next.
+  restart: always
+  # The registration token lives outside the repo, so it can never be committed.
+  env_file: ${HOME}/.config/kensai-ci-runners/.env
+  environment: &runner-env
+    RUNNER_SCOPE: repo
+    REPO_URL: https://github.com/adavila0703/Kensai
+    # One job per registration, so a job never sees another job's leftovers.
+    EPHEMERAL: 'true'
+    # The label the workflows target (vars.CI_RUNNER). Same label as Copia's
+    # runners: labels are per repository, so the two pools never mix.
+    LABELS: copia-runners
+    # Keep ACCESS_TOKEN out of every job's environment.
+    UNSET_CONFIG_VARS: 'true'
+    RUN_AS_ROOT: 'false'
+    # Shared across runners and kept between jobs.
+    npm_config_store_dir: /cache/pnpm-store
+    TURBO_CACHE_DIR: /cache/turbo
+    PLAYWRIGHT_BROWSERS_PATH: /cache/ms-playwright
+  volumes:
+    - cache:/cache
+  # Kensai's CI is one job (lint, typecheck, test, build, e2e) plus the
+  # changeset check, so two runners are enough. They share cores 0-15 with
+  # Copia's runners at the same low CPU weight; cores 24-31 stay free for the
+  # desktop. 8 GB covers the Next build and Chromium for e2e.
+  cpu_shares: 512
+  mem_limit: 8g
+  memswap_limit: 12g
+  oom_score_adj: 500
+  shm_size: 1g
+  # No Docker socket: no workflow builds images, and a mounted socket would
+  # give every job root on the host.
+
+services:
+  runner-1:
+    <<: *runner
+    hostname: kensai-runner-1
+    cpuset: '0-7'
+    environment:
+      <<: *runner-env
+      RUNNER_NAME: kensai-runner-1
+  runner-2:
+    <<: *runner
+    hostname: kensai-runner-2
+    cpuset: '8-15'
+    environment:
+      <<: *runner-env
+      RUNNER_NAME: kensai-runner-2
+
+volumes:
+  cache:

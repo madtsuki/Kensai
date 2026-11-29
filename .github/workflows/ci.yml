@@ -14,7 +14,8 @@ concurrency:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    # vars.CI_RUNNER = copia-runners: our self-hosted runners (ops/ci-runners); unset: GitHub-hosted
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     env:
       AUTH_SECRET: ci-secret-not-for-production
       # Set for the whole job: e2e depends on the build, and turbo hashes this value.
@@ -25,8 +26,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: pnpm
+          # self-hosted runners keep the pnpm store and turbo cache on local disk (ops/ci-runners)
+          cache: ${{ runner.environment == 'github-hosted' && 'pnpm' || '' }}
       - uses: actions/cache@v4
+        if: runner.environment == 'github-hosted'
         with:
           path: .turbo/cache
           key: turbo-${{ runner.os }}-${{ github.sha }}
@@ -35,7 +38,11 @@ jobs:
       - run: pnpm turbo run lint typecheck test build
       # Standalone build for itch.io/portals; fails if runtime assets exceed the 15 MB budget.
       - run: pnpm build:game
-      - run: pnpm --filter @kensai/website exec playwright install --with-deps chromium
+      # self-hosted runners have no sudo; their image already has Chromium's system libraries
+      - if: runner.environment == 'github-hosted'
+        run: pnpm --filter @kensai/website exec playwright install --with-deps chromium
+      - if: runner.environment != 'github-hosted'
+        run: pnpm --filter @kensai/website exec playwright install chromium
       - run: pnpm test:e2e
       - uses: actions/upload-artifact@v4
         if: failure()

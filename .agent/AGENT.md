@@ -186,7 +186,8 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `.agent/skills/qa/` | QA skill: start the dev server and play-test with audio muted (`?mute=1`, `__TEST__.setMuted`) |
 | `**/*.test.ts` | Vitest unit tests (one `vitest.config.ts` per package) |
 | `turbo.json`, `pnpm-workspace.yaml` | Turborepo tasks and workspace packages |
-| `.github/workflows/ci.yml` | CI: `turbo run lint typecheck test build`, standalone build, e2e (turbo cache in `.turbo/cache`). Manual only for now (`workflow_dispatch`) |
+| `.github/workflows/ci.yml` | CI: `turbo run lint typecheck test build`, standalone build, e2e (turbo cache in `.turbo/cache`). Manual only for now (`workflow_dispatch`). Runs on `vars.CI_RUNNER` (`copia-runners`: self-hosted) or `ubuntu-latest` |
+| `ops/ci-runners/` | Self-hosted runners (Docker compose, label `copia-runners`) for `ci.yml` and `changeset.yml`; release workflows stay GitHub-hosted. See its README |
 | `.changeset/`, `.github/workflows/changeset.yml` | Changesets: every PR adds one (`pnpm changeset`; `--empty` for internal changes) naming the game (`@kensai/kensai`, gameplay) and/or the website (`@kensai/website`, the site); other packages are ignored. `changeset.yml` refuses a PR without one |
 | `.github/workflows/version.yml`, `.github/workflows/release.yml`, `scripts/release-tag.sh`, `scripts/release-notes.mjs`, `docs/RELEASING.md` | Release flow: the game and the website each have a version and `CHANGELOG.md` in their app folder. A "Release" PR bumps them; merging it tags `game-vX.Y.Z` / `website-vX.Y.Z`, and a game tag makes `release.yml` zip the itch and CrazyGames builds into a GitHub release |
 | `docs/ROADMAP.md` | v1 phases, stacked PR branches, glossary |
