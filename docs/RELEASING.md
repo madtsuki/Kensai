@@ -5,7 +5,7 @@ Kensai has two versions, managed with [changesets](https://github.com/changesets
 | | Version | Changelog | Tag | Ships |
 |-|---------|-----------|-----|-------|
 | **Game** (`@kensai/kensai`) | `apps/kensai/package.json` | `apps/kensai/CHANGELOG.md` | `game-vX.Y.Z` | GitHub release with the standalone game zipped for itch.io and CrazyGames (`release.yml`) |
-| **Website** (`@kensai/website`) | `apps/website/package.json` | `apps/website/CHANGELOG.md` | `website-vX.Y.Z` | Vercel deploys `main` on every merge (`docs/API_AND_DATABASE.md`); the tag marks the version, with no GitHub release |
+| **Website** (`@kensai/website`) | `apps/website/package.json` | `apps/website/CHANGELOG.md` | `website-vX.Y.Z` | Vercel deploys only when a release bumps this version (`scripts/vercel-ignore-build.sh`, `docs/API_AND_DATABASE.md`); the tag marks the version, with no GitHub release |
 
 Nothing is published to npm (every package is `"private": true`). The other packages are ignored.
 
