@@ -3,6 +3,7 @@ import { HUD_ACCENT_COLOR, HUD_LABEL_COLOR, MENU_SCREEN_STYLE, NEON } from "../c
 import { NeonBackdrop } from "./NeonBackdrop";
 import { drawSlash, glowText } from "./neon";
 import { OverlayKit } from "./OverlayKit";
+import { FullscreenButton } from "./fullscreen";
 
 const STYLE = MENU_SCREEN_STYLE;
 
@@ -20,6 +21,7 @@ export class MenuScreenKit extends OverlayKit {
     super(scene, 0);
     scene.cameras.main.setBackgroundColor(STYLE.background);
     this.backdrop = new NeonBackdrop(scene, STYLE.backdrop);
+    new FullscreenButton(scene);
   }
 
   update(time: number, delta: number): void {

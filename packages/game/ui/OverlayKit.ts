@@ -59,7 +59,8 @@ export class OverlayKit {
   }
 
   /** Neon button: outlined in its color, glows with corner ticks on hover; dim and inert when disabled. */
-  button(x: number, y: number, minWidth: number, text: string, enabled: boolean, onClick: () => void, color: string = HUD_ACCENT_COLOR): void {
+  /** `trigger` "pointerup" for actions browsers only allow in a user gesture (fullscreen). */
+  button(x: number, y: number, minWidth: number, text: string, enabled: boolean, onClick: () => void, color: string = HUD_ACCENT_COLOR, trigger: "pointerdown" | "pointerup" = "pointerdown"): void {
     const height = uiSize(OVERLAY_STYLE.buttonHeight);
     const accent = hexToColor(color);
     const frame = this.add(this.scene.add.graphics({ x, y }));
@@ -81,7 +82,7 @@ export class OverlayKit {
     draw(false);
     if (!enabled) return;
     const hitArea = this.add(this.scene.add.zone(x, y, width, height).setInteractive({ useHandCursor: true }));
-    hitArea.on("pointerdown", onClick);
+    hitArea.on(trigger, onClick);
     hitArea.on("pointerover", () => draw(true));
     hitArea.on("pointerout", () => draw(false));
   }

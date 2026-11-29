@@ -19,7 +19,8 @@ preparation is done in the repo; each item says what is already in place.
 
 1. `KENSAI_PLATFORM=itch pnpm build:game` → `apps/kensai/dist/` (offline, no ads).
 2. Zip the contents of `apps/kensai/dist/` and upload as an HTML5 game
-   (viewport 1280×800, "fullscreen button" on).
+   (viewport 1280×800, "fullscreen button" on, "mobile friendly" on, orientation landscape).
+   The game's own fullscreen button only shows when itch's iframe allows fullscreen.
 3. Credits: link `/credits` text (Ninja Adventure pack by Pixel-boy & AAA, CC0).
 
 ## CrazyGames

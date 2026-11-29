@@ -1,6 +1,6 @@
 import * as Phaser from "phaser";
 import { joystickVector, touchInput, type TouchButton } from "../input/touch";
-import { enterFullscreen } from "./fullscreen";
+import { toggleFullscreen } from "./fullscreen";
 import { getSettings, TOUCH_BUTTON_SIZE_TEXT } from "@kensai/settings/settings";
 import { HUD_FONT_FAMILY, TOUCH_CONTROLS_STYLE } from "../config/ui";
 
@@ -71,7 +71,17 @@ export class TouchControls {
       const text = scene.add
         .text(0, 0, spec.label, { fontFamily: HUD_FONT_FAMILY, fontSize: "12px", color: style.labelColor })
         .setOrigin(0.5);
-      circle.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, (pointer: Phaser.Input.Pointer) => this.onButtonDown(spec, pointer));
+      if (spec.id === "fullscreen") {
+        // Browsers allow fullscreen only from a gesture a touchstart does not count as: act on release.
+        circle.on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, () => toggleFullscreen(scene.scale));
+        // iPhone Safari has no fullscreen for pages (Add to Home Screen instead): no dead button.
+        if (!scene.scale.fullscreen.available) {
+          circle.setVisible(false);
+          text.setVisible(false);
+        }
+      } else {
+        circle.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, (pointer: Phaser.Input.Pointer) => this.onButtonDown(spec, pointer));
+      }
       this.buttonObjects.push({ spec, circle, text });
       this.root.add([circle, text]);
     }
@@ -147,10 +157,7 @@ export class TouchControls {
   }
 
   private onButtonDown(spec: ButtonSpec, pointer: Phaser.Input.Pointer): void {
-    if (spec.id === "fullscreen") {
-      this.toggleFullscreen();
-      return;
-    }
+    if (spec.id === "fullscreen") return;
     this.buttonOwners.set(pointer.id, spec.id);
     touchInput.press(spec.id);
   }
@@ -183,15 +190,6 @@ export class TouchControls {
       this.buttonOwners.delete(pointer.id);
       touchInput.release(button);
     }
-  }
-
-  private toggleFullscreen(): void {
-    const scale = this.scene.scale;
-    if (scale.isFullscreen) {
-      scale.stopFullscreen();
-      return;
-    }
-    enterFullscreen(scale);
   }
 
   destroy(): void {

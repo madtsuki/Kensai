@@ -11,6 +11,8 @@ import type { HeroSelectData } from "./HeroSelectScene";
 import { onSceneTeardown } from "./sceneTeardown";
 import { uiFontSize } from "../ui/phoneLayout";
 import { isTouchDevice } from "../input/touch";
+import { FullscreenButton, HOME_SCREEN_HINT, needsHomeScreenForFullscreen } from "../ui/fullscreen";
+import { getPlatform } from "../platform";
 import { FLOOR_MUSIC } from "../config/audio";
 import { themeForFloor } from "../shared/dungeon/generateFloor";
 import { NeonBackdrop } from "../ui/NeonBackdrop";
@@ -71,6 +73,7 @@ export class MenuScene extends Phaser.Scene {
     this.createMenu();
     this.createSoulsBadge();
     this.createFooter();
+    this.createFullscreen();
     this.select(0, false);
 
     this.input.keyboard?.on("keydown", this.onKeyDown);
@@ -207,6 +210,15 @@ export class MenuScene extends Phaser.Scene {
     this.tweens.add({ targets: gem, angle: 360, duration: 6000, repeat: -1 });
     label.setDepth(1);
     gem.setDepth(1);
+  }
+
+  /** Corner toggle; on iPhones (no fullscreen for pages) a hint to add the game to the home screen. */
+  private createFullscreen(): void {
+    new FullscreenButton(this);
+    if (getPlatform().id !== "web" || !needsHomeScreenForFullscreen(this.scale)) return;
+    this.add
+      .text(this.scale.width - 32, STYLE.souls.y + 42, HOME_SCREEN_HINT, { fontSize: "12px", color: STYLE.hintColor, fontFamily: HUD_FONT_FAMILY })
+      .setOrigin(1, 0.5);
   }
 
   private createFooter(): void {
