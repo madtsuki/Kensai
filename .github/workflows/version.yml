@@ -4,7 +4,7 @@
 # pending changesets. Merging that PR runs `pnpm release:tag`, which pushes game-vX.Y.Z and
 # website-vA.B.C for whichever changed; release.yml then builds the game and publishes its release.
 #
-# Needs secrets.RELEASE_TOKEN: a fine-grained personal access token with contents: write and
+# Needs secrets.RELEASE_PR_TOKEN: a fine-grained personal access token with contents: write and
 # pull-requests: write on this repo. Tags pushed with the default GITHUB_TOKEN never trigger other
 # workflows, so release.yml would not run without it.
 name: version
@@ -22,14 +22,14 @@ jobs:
   release-pr:
     runs-on: ubuntu-latest
     permissions:
-      contents: write       # the Release PR branch and the version tag (through RELEASE_TOKEN)
+      contents: write       # the Release PR branch and the version tag (through RELEASE_PR_TOKEN)
       pull-requests: write  # open and update the Release PR
     steps:
       # credentials stay in .git/config on purpose: changesets/action and release:tag push with them
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-          token: ${{ secrets.RELEASE_TOKEN }}
+          token: ${{ secrets.RELEASE_PR_TOKEN }}
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -58,7 +58,7 @@ jobs:
         uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         with:
           # v2 takes the token as an input and refuses a GITHUB_TOKEN env var that differs from it
-          github-token: ${{ secrets.RELEASE_TOKEN }}
+          github-token: ${{ secrets.RELEASE_PR_TOKEN }}
           pr-title: ${{ steps.next.outputs.title }}
           commit-message: "Release"
           version-script: pnpm release:version

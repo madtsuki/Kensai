@@ -22,7 +22,7 @@ The label is `copia-runners`, like Copia's. Labels belong to a repository, so th
 
 A switch only moves jobs queued after it. If the runners are down and `CI_RUNNER` is set, jobs wait in the queue (up to 24 hours) instead of falling back; delete the variable, then cancel and re-run them.
 
-`release.yml` and `version.yml` stay on `ubuntu-latest` on purpose. They hold `RELEASE_TOKEN` and publish attested builds, and every job here can write the shared cache that a later job reads (Copia's README, "Known risks" 2). GitHub-hosted VMs start clean.
+`release.yml` and `version.yml` stay on `ubuntu-latest` on purpose. They hold `RELEASE_PR_TOKEN` and publish attested builds, and every job here can write the shared cache that a later job reads (Copia's README, "Known risks" 2). GitHub-hosted VMs start clean.
 
 ## What differs from Copia's runners
 

@@ -77,7 +77,7 @@ after the version). `pnpm changeset pre exit` before the final release.
 
 Repository settings live outside the code, so this list is the record of them.
 
-- `secrets.RELEASE_TOKEN`: a fine-grained PAT with `contents: write` and `pull-requests: write` on
+- `secrets.RELEASE_PR_TOKEN`: a fine-grained PAT with `contents: write` and `pull-requests: write` on
   this repository. Tags pushed with the default `GITHUB_TOKEN` do not trigger `release.yml`, so
   changesets/action (the Release PR) and `pnpm release:tag` use it.
 - `vars.KENSAI_API_BASE_URL`: our site's origin (e.g. `https://kensai.example`), baked into the
