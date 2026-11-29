@@ -1,13 +1,15 @@
 import type { Profile, RunHistoryEntry } from "../services/ApiService";
 import { accountLevel } from "../shared/lifetimeXp";
 import { HERO_PROFILES } from "../content/heroes";
+import { MEDAL_IDS, MEDALS, medalCount, type MedalId, type MedalRarity } from "../shared/medals";
+import { isPurchasable, requirementLabel, UNLOCKS, type UnlockDefinition } from "../shared/meta";
 
 /**
  * Phaser-free view model for the Records scene: the profile page's totals and
- * account summary and the stats page's run history.
+ * account summary, medals and exclusives, and the stats page's run history.
  */
 
-export const RECORDS_TABS = ["overview", "history"] as const;
+export const RECORDS_TABS = ["overview", "medals", "history"] as const;
 export type RecordsTab = (typeof RECORDS_TABS)[number];
 
 export interface TotalCell {
@@ -51,4 +53,39 @@ export function historyRow(entry: RunHistoryEntry): HistoryRow {
     Souls: String(entry.soulsEarned),
     Score: String(entry.score),
   };
+}
+
+export interface MedalTotal {
+  readonly id: MedalId;
+  readonly name: string;
+  readonly description: string;
+  readonly rarity: MedalRarity;
+  readonly count: number;
+}
+
+export function medalTotals(profile: Pick<Profile, "medalTotals">): MedalTotal[] {
+  return MEDAL_IDS.map((id) => ({ ...MEDALS[id], count: medalCount(profile.medalTotals, id) }));
+}
+
+export type ExclusiveStatus =
+  | { readonly kind: "owned" }
+  | { readonly kind: "pending"; readonly grantAt: string }
+  | { readonly kind: "progress"; readonly label: string; readonly progress: number; readonly needed: number };
+
+export interface ExclusiveEntry {
+  readonly unlock: UnlockDefinition;
+  readonly status: ExclusiveStatus;
+}
+
+/** Medal-earned unlocks: owned, on hold until their grant time, or progress toward the requirement. */
+export function exclusiveEntries(profile: Pick<Profile, "unlocks" | "medalTotals" | "pendingRewards">): ExclusiveEntry[] {
+  return UNLOCKS.filter((unlock) => !isPurchasable(unlock)).map((unlock): ExclusiveEntry => {
+    if (profile.unlocks.includes(unlock.id)) return { unlock, status: { kind: "owned" } };
+    const pending = profile.pendingRewards.find((reward) => reward.unlockId === unlock.id);
+    if (pending !== undefined) return { unlock, status: { kind: "pending", grantAt: pending.grantAt } };
+    const requirement = unlock.requirement;
+    const needed = requirement?.count ?? 0;
+    const progress = requirement === undefined ? 0 : Math.min(medalCount(profile.medalTotals, requirement.medal), needed);
+    return { unlock, status: { kind: "progress", label: requirementLabel(unlock) ?? "", progress, needed } };
+  });
 }

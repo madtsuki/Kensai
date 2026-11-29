@@ -1,15 +1,14 @@
 import type { Profile } from "../services/ApiService";
 import type { ItemSlot } from "../shared/loot/catalog";
 import type { ItemInstance } from "../shared/loot/items";
-import { MEDAL_IDS, MEDALS, medalCount, type MedalId, type MedalRarity } from "../shared/medals";
-import { isPurchasable, requirementLabel, UNLOCKS, type UnlockDefinition } from "../shared/meta";
+import { isPurchasable, UNLOCKS, type UnlockDefinition } from "../shared/meta";
 
 /**
- * Phaser-free view model for the Armory scene: the same inventory, unlock shop
- * and medal views as the profile page, so both stay in step.
+ * Phaser-free view model for the Armory scene: the same inventory and unlock
+ * shop views as the profile page, so both stay in step.
  */
 
-export const ARMORY_TABS = ["inventory", "shop", "medals"] as const;
+export const ARMORY_TABS = ["inventory", "shop"] as const;
 export type ArmoryTab = (typeof ARMORY_TABS)[number];
 
 export const INVENTORY_FILTERS = ["all", "weapon", "relic"] as const;
@@ -50,39 +49,4 @@ export function shopEntries(profile: Pick<Profile, "souls" | "unlocks">): ShopEn
     unlock,
     status: profile.unlocks.includes(unlock.id) ? "owned" : profile.souls >= unlock.cost ? "affordable" : "tooExpensive",
   }));
-}
-
-export interface MedalTotal {
-  readonly id: MedalId;
-  readonly name: string;
-  readonly description: string;
-  readonly rarity: MedalRarity;
-  readonly count: number;
-}
-
-export function medalTotals(profile: Pick<Profile, "medalTotals">): MedalTotal[] {
-  return MEDAL_IDS.map((id) => ({ ...MEDALS[id], count: medalCount(profile.medalTotals, id) }));
-}
-
-export type ExclusiveStatus =
-  | { readonly kind: "owned" }
-  | { readonly kind: "pending"; readonly grantAt: string }
-  | { readonly kind: "progress"; readonly label: string; readonly progress: number; readonly needed: number };
-
-export interface ExclusiveEntry {
-  readonly unlock: UnlockDefinition;
-  readonly status: ExclusiveStatus;
-}
-
-/** Medal-earned unlocks: owned, on hold until their grant time, or progress toward the requirement. */
-export function exclusiveEntries(profile: Pick<Profile, "unlocks" | "medalTotals" | "pendingRewards">): ExclusiveEntry[] {
-  return UNLOCKS.filter((unlock) => !isPurchasable(unlock)).map((unlock): ExclusiveEntry => {
-    if (profile.unlocks.includes(unlock.id)) return { unlock, status: { kind: "owned" } };
-    const pending = profile.pendingRewards.find((reward) => reward.unlockId === unlock.id);
-    if (pending !== undefined) return { unlock, status: { kind: "pending", grantAt: pending.grantAt } };
-    const requirement = unlock.requirement;
-    const needed = requirement?.count ?? 0;
-    const progress = requirement === undefined ? 0 : Math.min(medalCount(profile.medalTotals, requirement.medal), needed);
-    return { unlock, status: { kind: "progress", label: requirementLabel(unlock) ?? "", progress, needed } };
-  });
 }
