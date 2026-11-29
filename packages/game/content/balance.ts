@@ -45,4 +45,32 @@ export const BALANCE = {
     rerollBase: 10,
     rerollStep: 5,
   },
+  /**
+   * Difficulty tiers, easiest first. Tier N drops item levels (N-1)*100+1 to N*100.
+   * Rarity weights are common/rare/epic/legendary; higher tiers favor rarer drops.
+   */
+  tiers: [
+    { enemyHp: 1, enemyDamage: 1, bossHp: 1, rarityWeights: { common: 60, rare: 28, epic: 10, legendary: 2 } },
+    { enemyHp: 1.6, enemyDamage: 1.25, bossHp: 1.6, rarityWeights: { common: 50, rare: 32, epic: 14, legendary: 4 } },
+    { enemyHp: 2.4, enemyDamage: 1.5, bossHp: 2.4, rarityWeights: { common: 40, rare: 35, epic: 19, legendary: 6 } },
+    { enemyHp: 3.4, enemyDamage: 1.75, bossHp: 3.4, rarityWeights: { common: 30, rare: 37, epic: 24, legendary: 9 } },
+    { enemyHp: 4.6, enemyDamage: 2, bossHp: 4.6, rarityWeights: { common: 20, rare: 38, epic: 29, legendary: 13 } },
+  ],
+  loot: {
+    /** Item levels per tier. */
+    levelsPerTier: 100,
+    /** Chance that a cleared fighting room (not the boss room) drops an item. */
+    roomDropChance: 0.15,
+    /** The floor boss always drops this many items, never common. */
+    bossDrops: 1,
+    /** Stat lines and relic power are multiplied by this. */
+    rarityPower: { common: 1, rare: 1.15, epic: 1.3, legendary: 1.5 },
+    /** Rolled bonus lines on top of a base's own lines. */
+    extraLines: { common: 0, rare: 1, epic: 2, legendary: 2 },
+    /** A roll's quality (0..1) maps to this range of its line's value. */
+    qualityRange: { min: 0.85, max: 1.15 },
+    /** Items a player can hold; drops beyond it are salvaged into souls. */
+    inventoryCap: 60,
+    salvageSouls: { common: 2, rare: 5, epic: 12, legendary: 30 },
+  },
 } as const;
