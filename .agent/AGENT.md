@@ -161,7 +161,7 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `packages/game/ui/` | HUD (HP, level/XP, shield, gold), Minimap, TalentTreeOverlay (also the floor-complete screen), DraftOverlay, PauseOverlay, DamageNumbers, MedalToast, OverlayKit |
 | `packages/game/shared/loot/`, `apps/website/lib/loot.ts` | Persistent loot: difficulty tiers (`tiers.ts`: enemy scaling, item level ranges, rarity weights, tier unlock on victory, `gearPower`), weapon and relic bases (`catalog.ts`), item rolls, stat modifiers and relic power (`items.ts`), per-floor drop rolls from a server-only seed (`rollDrops.ts`, `lootSeedFor` in `apps/website/lib/runSeeds.ts`), banked drops from the checkpoints (`banked.ts`: a floor banks on its boss clear). Server helpers: loadout check, inventory cap, grants, salvage |
 | `packages/game/shared/medals.ts`, `packages/game/state/MedalTracker.ts` | Medals (multi-kill chains, rampage streaks, untouchable/flawless rooms, last breath, shadow strike): ids, rarity, rules (`MEDAL_RULES`); the tracker turns kills, damage, dodges and room clears into medals. RunState logs them per room (`RoomLog.medals`), emits `"medal-earned"` and sends each room's counts with its clear checkpoint |
-| `packages/game/builds/` | Augment drafting (`draft.ts`), `AugmentRuntime` (subscribes augment hooks), `AugmentEffects` interface the scene implements |
+| `packages/game/builds/` | Augment drafting (`draft.ts`), `AugmentRuntime` (subscribes augment hooks), `ItemRuntime` (subscribes the equipped relic's hooks), `AugmentEffects` interface the scene implements |
 | `packages/game/content/augments.ts` | ~27 augments: rarity, tags, stacks, stat bonuses and/or hook behaviors; shop prices |
 | `packages/game/content/talents.ts` | Per-hero talent trees (ninja, hunter; 3 tiers, prerequisites) and the XP curve |
 | `packages/game/content/bosses.ts` | Giant Slime, Red Samurai, Demon Cyclop: sheets, HP, phases and attack patterns; boss per floor theme |
@@ -173,7 +173,7 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `packages/game/entities/Pickup.ts` | Gold, XP gems, hearts, potions with magnet pull |
 | `packages/game/shared/dungeon/` | Phaser-free floor generator (`generateFloor`), room templates, encounter budgets, `FloorPlan` types |
 | `packages/game/dungeon/` | Runtime: `FloorBuilder` paints a FloorPlan into one tilemap (walls, doors, obstacles); `tiles.ts` theme tile ids |
-| `packages/game/config/scaling.ts` | Enemy HP per floor and rank, room/floor clear points |
+| `packages/game/config/scaling.ts` | Enemy HP per floor, rank and tier, `tierDamage` (all damage to the player), room/floor clear points |
 | `packages/game/loaders/DungeonLoader.ts` | Dungeon tilesets, chest, portal, shop heart |
 | `packages/game/loaders/assets.test.ts` | Fails CI if a referenced asset is missing from `apps/website/public/assets` |
 | `packages/db/index.ts` | Lazy Drizzle client: `getDb()` throws `DatabaseNotConfiguredError` when `DATABASE_URL` is missing |
@@ -421,18 +421,18 @@ Add `apps/website/.env.local` with `DATABASE_URL` and `AUTH_SECRET` (Next reads 
 
 Available in `pnpm dev` and e2e builds (`NEXT_PUBLIC_E2E=1`) only. Production bundles fold the check in `packages/game/main.ts` to false and leave the overlay out (`apps/website/next.config.ts` always defines `NEXT_PUBLIC_E2E` so this works). Any debug command marks the run as a debug run: it is never submitted to the server.
 
-**Overlay (F9 during a run):** FPS, entity and enemy counts, seed, floor, room, HP, gold, level. Buttons: god mode, one-hit kills, hitboxes (Arcade physics debug), kill all enemies, +100 gold, +1 level of XP, +1 talent point, grant any augment, spawn any enemy or boss (other floors' bosses load on demand), next floor, restart with a seed (offline run), kill player.
+**Overlay (F9 during a run):** FPS, entity and enemy counts, seed, floor, room, HP, gold, level. Buttons: god mode, one-hit kills, hitboxes (Arcade physics debug), kill all enemies, +100 gold, +1 level of XP, +1 talent point, grant any augment, equip any item base (legendary, this run only), spawn any enemy or boss (other floors' bosses load on demand), next floor, restart with a seed (offline run), kill player.
 
 **`window.__TEST__`** (browser console or Playwright):
 
 | Call | Does |
 |------|------|
 | `ready`, `getActiveSceneKeys()`, `getSeed()`, `getFloor()`, `getCurrentRoomId()`, `getScore()`, `getHealth()`, `getGold()` | Read state |
-| `startRun()` / `startRunWithSeed(seed, heroId?)` | Server run / offline run on a fixed seed |
+| `startRun()` / `startRunWithSeed(seed, heroId?, tier?)`, `getTier()` | Server run / offline run on a fixed seed and tier |
 | `getFloorPlan()`, `teleportToRoom(id)`, `isRoomCleared(id)`, `interact()`, `continueFloor()` | Move through a floor |
 | `getEnemyCount()`, `getEnemyPositions()`, `killAllEnemies()` | Enemies |
 | `debug.setGodMode(on)`, `debug.setOneHitKills(on)`, `debug.togglePhysicsDebug()` | Cheats and hitboxes |
-| `debug.spawn(id)`, `debug.grantGold(n)`, `debug.grantXp(n)`, `debug.grantTalentPoints(n)`, `debug.grantAugment(id)`, `debug.jumpToFloor(n)`, `debug.killPlayer()` | Same as the overlay |
+| `debug.spawn(id)`, `debug.grantGold(n)`, `debug.grantXp(n)`, `debug.grantTalentPoints(n)`, `debug.grantAugment(id)`, `debug.equipItem(baseId, rarity?, itemLevel?)`, `debug.jumpToFloor(n)`, `debug.killPlayer()` | Same as the overlay |
 | `getSceneTexts(sceneKey)`, `debugState()` | Inspect a scene's text, stuck-state flags |
 | `flushAnalytics()`, `throwSceneError()` | Analytics consent and error-monitoring checks |
 | `setMuted(on)`, `isMuted()` | Mute all game audio without changing saved settings; `?mute=1` on the page URL mutes from boot |

@@ -11,6 +11,7 @@ import { UIScene } from "../scenes/UIScene";
 import { touchInput, type TouchButton } from "../input/touch";
 import type { FloorPlan } from "../shared/dungeon/types";
 import type { MedalCounts } from "../shared/medals";
+import type { Rarity } from "../content/augments";
 
 /** Hooks and debug commands for Playwright and developers. Only installed in development or when NEXT_PUBLIC_E2E=1. */
 export interface KensaiTestHook {
@@ -41,7 +42,9 @@ export interface KensaiTestHook {
   /** Record a test analytics event and send the queue now (consent checks still apply). */
   flushAnalytics: () => void;
   /** Start an offline run on a fixed seed (never submitted). */
-  startRunWithSeed: (seed: string, heroId?: string) => void;
+  startRunWithSeed: (seed: string, heroId?: string, tier?: number) => void;
+  /** Difficulty tier of the current run. */
+  getTier: () => number;
   getSeed: () => string;
   /** Visible text in a scene (e.g. the game-over summary). */
   getSceneTexts: (sceneKey: string) => string[];
@@ -63,6 +66,8 @@ export interface KensaiTestHook {
     grantXp: (amount: number) => void;
     grantTalentPoints: (count: number) => void;
     grantAugment: (augmentId: string) => boolean;
+    /** Equip a made-up item for this run only (base id from shared/loot/catalog.ts). */
+    equipItem: (baseId: string, rarity?: Rarity, itemLevel?: number) => boolean;
     jumpToFloor: (floor: number) => boolean;
     killPlayer: () => void;
   };
@@ -109,13 +114,20 @@ export function installTestHook(game: Phaser.Game): void {
         throw new Error("Deliberate scene error (test hook)");
       });
     },
-    startRunWithSeed: (seed, heroId) => {
+    startRunWithSeed: (seed, heroId, tier) => {
       const scene = game.scene.getScenes(true)[0];
       if (scene === undefined) return;
-      const data: DungeonSceneData = { runId: null, seed, ...(heroId === undefined ? {} : { heroId }), mode: "standard" };
+      const data: DungeonSceneData = {
+        runId: null,
+        seed,
+        ...(heroId === undefined ? {} : { heroId }),
+        ...(tier === undefined ? {} : { tier }),
+        mode: "standard",
+      };
       scene.scene.start("DungeonScene", data);
     },
     getSeed: () => RunState.get().seed,
+    getTier: () => RunState.get().tier,
     setMuted: (muted) => {
       game.sound.mute = muted;
     },
@@ -140,6 +152,7 @@ export function installTestHook(game: Phaser.Game): void {
       grantXp: (amount) => dungeonScene(game)?.debugGrantXp(amount),
       grantTalentPoints: (count) => dungeonScene(game)?.debugGrantTalentPoints(count),
       grantAugment: (augmentId) => dungeonScene(game)?.debugGrantAugment(augmentId) ?? false,
+      equipItem: (baseId, rarity, itemLevel) => dungeonScene(game)?.debugEquipItem(baseId, rarity, itemLevel) ?? false,
       jumpToFloor: (floor) => dungeonScene(game)?.debugJumpToFloor(floor) ?? false,
       killPlayer: () => dungeonScene(game)?.debugKillPlayer(),
     },

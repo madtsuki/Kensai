@@ -1,4 +1,4 @@
-import { ApiService, type LeaderboardBoard, type RunMode } from "../services/ApiService";
+import { ApiService, type LeaderboardBoard, type RunMode, type RunStartOptions } from "../services/ApiService";
 import type { RunLog } from "../shared/runLog";
 import type { CheckpointRequest } from "../shared/validation/checkpoints";
 import { consentAllows } from "@kensai/settings/consent";
@@ -82,8 +82,8 @@ export class WebPlatform implements PlatformAdapter {
     }
   }
 
-  async startRun(heroId: string, mode: RunMode) {
-    return this.online ? ApiService.startRun(heroId, mode) : null;
+  async startRun(heroId: string, mode: RunMode, options?: RunStartOptions) {
+    return this.online ? ApiService.startRun(heroId, mode, options) : null;
   }
 
   async sendCheckpoint(runId: string, checkpoint: CheckpointRequest) {
@@ -98,8 +98,8 @@ export class WebPlatform implements PlatformAdapter {
     return this.online ? ApiService.claimDoubleSouls(runId) : null;
   }
 
-  async getLeaderboard(board: LeaderboardBoard, mode: RunMode, limit: number) {
-    return this.online ? ApiService.getLeaderboard({ board, mode, limit }) : null;
+  async getLeaderboard(board: LeaderboardBoard, mode: RunMode, limit: number, tier = 1) {
+    return this.online ? ApiService.getLeaderboard({ board, mode, limit, tier }) : null;
   }
 
   async purchaseUnlock(unlockId: string) {

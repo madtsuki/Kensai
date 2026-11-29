@@ -10,6 +10,7 @@ import {
   getBossHp,
   getEnemyDamage,
   getEnemyHp,
+  tierDamage,
   type EncounterRank,
 } from "../config/scaling";
 import { DUNGEON_CAMERA } from "../config/ui";
@@ -42,9 +43,12 @@ import { getSettings, type GameSettings } from "@kensai/settings/settings";
 import { MetaState } from "../state/MetaState";
 import { PickupPool, XP_BASE_MAGNET, type Pickup, type PickupKind } from "../entities/Pickup";
 import { AugmentRuntime } from "../builds/AugmentRuntime";
+import { ItemRuntime } from "../builds/ItemRuntime";
+import { EMPTY_LOADOUT, type Loadout } from "../shared/loot/items";
+import { getItemBase } from "../shared/loot/catalog";
 import type { AugmentEffects } from "../builds/effects";
 import { rollDraft, ROOM_CLEAR_DRAFT_CHANCE, SOURCE_MIN_RARITY, type DraftSource } from "../builds/draft";
-import { AUGMENTS, augmentIconKey, augmentPrice, rerollPrice, RARITY_COLORS, type AugmentDefinition } from "../content/augments";
+import { AUGMENTS, augmentIconKey, augmentPrice, rerollPrice, RARITY_COLORS, type AugmentDefinition, type Rarity } from "../content/augments";
 import { draftChoiceCount, isAugmentAvailable } from "../shared/meta";
 import type { StatusKind } from "../combat/StatusEffects";
 import { getAudioManager } from "../services/AudioManager";
@@ -134,6 +138,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
   private interactables: Array<{ readonly sprite: Positioned; readonly onInteract: () => void }> = [];
   private pickups!: PickupPool;
   private augmentRuntime: AugmentRuntime | null = null;
+  private itemRuntime: ItemRuntime | null = null;
   /** A modal (draft, talents) is open: the world is frozen. */
   private modalOpen = false;
   private pendingDrafts: Array<{ readonly ids: readonly string[]; readonly title: string; readonly source: DraftSource }> = [];
@@ -154,6 +159,8 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
   private tutorialActive = false;
   private tutorialStart = { x: 0, y: 0 };
   private mode: "standard" | "daily" = "standard";
+  private tier = 1;
+  private loadout: Loadout = EMPTY_LOADOUT;
   private continueRun = false;
 
   constructor() {
@@ -168,6 +175,10 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     this.continueRun = data.continueRun ?? false;
     this.heroId = data.heroId;
     this.mode = data.mode ?? this.mode;
+    if (!this.continueRun) {
+      this.tier = data.tier ?? 1;
+      this.loadout = data.loadout ?? EMPTY_LOADOUT;
+    }
   }
 
   /** Phaser never calls a `shutdown()` method; cleanup is bound to the SHUTDOWN event in create(). */
@@ -183,6 +194,8 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     getPlatform().gameplayStop();
     this.augmentRuntime?.dispose();
     this.augmentRuntime = null;
+    this.itemRuntime?.dispose();
+    this.itemRuntime = null;
     EventBus.removeListener("pause-resume", this.onPauseResume);
     EventBus.removeListener("pause-quit", this.onPauseQuit);
     this.feedback.destroy();
@@ -224,6 +237,8 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
         ...(this.seed !== undefined && { seed: this.seed }),
         ...(this.floorSeed !== undefined && { floorSeed: this.floorSeed }),
         ...(runId !== null && { sendCheckpoint: (checkpoint: CheckpointRequest) => getPlatform().sendCheckpoint(runId, checkpoint) }),
+        tier: this.tier,
+        loadout: this.loadout,
       });
     }
     const runState = RunState.get();
@@ -278,10 +293,12 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     if (this.continueRun) {
       Analytics.track("floor_reached", { floor: runState.getFloor(), hero: runState.hero.id });
     } else {
-      Analytics.track("run_start", { hero: runState.hero.id, mode: this.mode, seed: runState.seed });
+      Analytics.track("run_start", { hero: runState.hero.id, mode: this.mode, seed: runState.seed, tier: runState.tier });
     }
     this.augmentRuntime = new AugmentRuntime(runState.hooks, this.createAugmentEffects());
     this.augmentRuntime.sync(runState.getAugments());
+    this.itemRuntime = new ItemRuntime(runState.hooks, this.createAugmentEffects());
+    this.itemRuntime.equip(runState.loadout);
     EventBus.on("pause-resume", this.onPauseResume);
     EventBus.on("pause-quit", this.onPauseQuit);
 
@@ -469,7 +486,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
   private spawnEnemy(enemyId: string, x: number, y: number, rank: EncounterRank): Monster | null {
     const profile = ALL_ENEMY_PROFILES[enemyId];
     if (profile === undefined) return null;
-    const enemy = this.add.enemy(x, y, profile, getEnemyHp(RunState.get().getFloor(), profile, rank));
+    const enemy = this.add.enemy(x, y, profile, getEnemyHp(RunState.get().getFloor(), profile, rank, RunState.get().tier));
     if (rank === "elite") {
       enemy.setScale(enemy.scaleX * ELITE_SCALE);
       enemy.rank = "elite";
@@ -485,7 +502,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
   private spawnBoss(bossId: string, x: number, y: number): void {
     const boss = getBoss(bossId);
     if (boss === undefined) return;
-    const instance = new Boss(this, x, y, boss, getBossHp(RunState.get().getFloor(), boss.baseHp));
+    const instance = new Boss(this, x, y, boss, getBossHp(RunState.get().getFloor(), boss.baseHp, RunState.get().tier));
     instance.setAlpha(0);
     this.tweens.add({ targets: instance, alpha: 1, duration: 500 });
     this.enemies.add(instance);
@@ -737,6 +754,9 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
       .setRotation(angle)
       .setDepth(12)
       .setScale(step.radius / 24);
+    // An equipped weapon colors the slash by its rarity.
+    const weapon = RunState.get().loadout.weapon;
+    if (weapon !== null) fx.setTint(RARITY_COLORS[weapon.rarity]);
     fx.play(`${step.fxKey}-play`);
     fx.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => fx.destroy());
 
@@ -884,7 +904,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
 
     const runState = RunState.get();
     const before = runState.getHealth();
-    runState.takeDamage(amount, sourceId);
+    runState.takeDamage(tierDamage(amount, runState.tier), sourceId);
     this.player.grantInvulnerability(now, PLAYER_INVINCIBILITY_MS);
 
     const push = knockbackVelocity(from, this.player, 180);
@@ -1397,6 +1417,16 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     return this.debugTouch().addAugment(augmentId);
   }
 
+  /** Equip a made-up item for the rest of this run only (never saved to the profile). */
+  debugEquipItem(baseId: string, rarity: Rarity = "legendary", itemLevel = 100): boolean {
+    const base = getItemBase(baseId);
+    if (base === undefined) return false;
+    const runState = this.debugTouch();
+    runState.equipForRun({ id: `debug-${baseId}`, baseId, slot: base.slot, rarity, itemLevel: Math.max(1, Math.floor(itemLevel)), quality: 0.5, extras: [] });
+    this.itemRuntime?.equip(runState.loadout);
+    return true;
+  }
+
   /** Jump forward to a later floor of the same run (floors are generated from the run seed). */
   debugJumpToFloor(floor: number): boolean {
     const runState = this.debugTouch();
@@ -1409,7 +1439,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
 
   /** Start a fresh offline run on a chosen seed with the same hero (no submission). */
   debugRestartWithSeed(seed: string): void {
-    const data: DungeonSceneData = { runId: null, seed, heroId: RunState.get().hero.id, mode: "standard" };
+    const data: DungeonSceneData = { runId: null, seed, heroId: RunState.get().hero.id, mode: "standard", tier: RunState.get().tier };
     this.scene.restart(data);
   }
 
@@ -1458,6 +1488,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     let rank: number | null = null;
 
     let soulsEarned = 0;
+    let drops: GameOverData["drops"] = [];
     let officialScore = runState.getScore();
     const runId = runState.getRunId();
     // The last clear has to reach the server before the log that claims it.
@@ -1470,7 +1501,10 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
           rank = response.rank;
           officialScore = response.score;
           soulsEarned = response.soulsEarned;
+          drops = response.drops;
           MetaState.get().setSouls(response.souls);
+          MetaState.get().addItems(response.drops);
+          if (response.maxTier !== undefined) MetaState.get().setMaxTier(response.maxTier);
         }
       } catch (error) {
         // Never block the transition on a failed submission.
@@ -1489,7 +1523,16 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     Analytics.flush();
     getPlatform().gameplayStop();
     EventBus.emit("game-over", officialScore, rank);
-    const data: GameOverData = { score: officialScore, rank, victory, soulsEarned, runId };
+    const data: GameOverData = {
+      score: officialScore,
+      rank,
+      victory,
+      soulsEarned,
+      runId,
+      drops,
+      heroId: runState.hero.id,
+      mode: this.mode,
+    };
     this.scene.start("GameOverScene", data);
   }
 

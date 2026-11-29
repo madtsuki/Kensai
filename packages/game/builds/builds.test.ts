@@ -4,6 +4,7 @@ import { GameplayHooks } from "../core/hooks";
 import { AUGMENTS, getAugment, type AugmentDefinition } from "../content/augments";
 import { draftWeight, isMaxed, rollDraft } from "./draft";
 import { AugmentRuntime } from "./AugmentRuntime";
+import { ItemRuntime } from "./ItemRuntime";
 import type { AugmentEffects } from "./effects";
 import { STATUS_RULES, StatusEffectSet } from "../combat/StatusEffects";
 import { RunState } from "../state/RunState";
@@ -115,6 +116,29 @@ describe("AugmentRuntime", () => {
     new AugmentRuntime(hooks, { ...effects, healPlayer: () => order.push("augment") }).sync(new Map([["second_wind", 1]]));
     hooks.emit("onRoomClear", { roomId: "r", roomType: "combat" });
     expect(order).toEqual(["base", "augment"]);
+  });
+});
+
+describe("ItemRuntime", () => {
+  const hourglass = { id: "r1", baseId: "hourglass", slot: "relic", rarity: "common", itemLevel: 100, quality: 0.5, extras: [] } as const;
+
+  it("subscribes the equipped relic and unsubscribes on re-equip", () => {
+    const hooks = new GameplayHooks();
+    const effects = recordingEffects();
+    const runtime = new ItemRuntime(hooks, effects);
+    runtime.equip({ weapon: null, relic: { ...hourglass, extras: [] } });
+    hooks.emit("onRoomEnter", { roomId: "r", roomType: "combat" });
+    expect(effects.calls).toEqual(["shield:1"]);
+    runtime.equip({ weapon: null, relic: null });
+    expect(hooks.count("onRoomEnter")).toBe(0);
+  });
+
+  it("scales relic effects with item level", () => {
+    const hooks = new GameplayHooks();
+    const effects = recordingEffects();
+    new ItemRuntime(hooks, effects).equip({ weapon: null, relic: { ...hourglass, extras: [], itemLevel: 500, rarity: "legendary" } });
+    hooks.emit("onRoomEnter", { roomId: "r", roomType: "combat" });
+    expect(effects.calls).toEqual(["shield:4"]);
   });
 });
 

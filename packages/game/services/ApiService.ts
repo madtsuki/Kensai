@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { RunLog } from "../shared/runLog";
 import { medalCountsSchema } from "../shared/medals";
+import { EMPTY_LOADOUT, itemInstanceSchema, itemRollSchema, loadoutSchema } from "../shared/loot/items";
 import type { CheckpointRequest } from "../shared/validation/checkpoints";
 import type { CheckpointReply } from "../state/CheckpointQueue";
 import { apiFetch, clearAuthToken, readAuthToken, storeAuthToken } from "@kensai/api-client/apiFetch";
@@ -14,6 +15,7 @@ const leaderboardEntrySchema = z.object({
   /** The run used a rewarded revive; shown with a marker on boards. */
   revived: z.boolean().default(false),
 });
+const salvageResponseSchema = z.object({ souls: z.number() });
 const doubleSoulsResponseSchema = z.object({ souls: z.number(), bonus: z.number() });
 const eventsResponseSchema = z.object({ ok: z.boolean() });
 
@@ -25,12 +27,39 @@ const startRunResponseSchema = z.object({
   floorSeed: z.string(),
   mode: z.string(),
   boardDate: z.string().nullable(),
+  /** Difficulty tier the server accepted (always 1 for daily runs). */
+  tier: z.number().int().default(1),
+  /** The equipped items as the server copied them onto the run. */
+  loadout: loadoutSchema.default(EMPTY_LOADOUT),
 });
-const checkpointResponseSchema = z.object({ ok: z.boolean(), nextFloorSeed: z.string().optional() });
-const completeRunResponseSchema = z.object({ rank: z.number(), score: z.number(), soulsEarned: z.number(), souls: z.number() });
+const checkpointResponseSchema = z.object({
+  ok: z.boolean(),
+  nextFloorSeed: z.string().optional(),
+  /** A boss clear on a standard run: the floor's banked drops (granted when the run is submitted). */
+  floorDrops: z.array(itemRollSchema).optional(),
+});
+const completeRunResponseSchema = z.object({
+  rank: z.number(),
+  score: z.number(),
+  soulsEarned: z.number(),
+  souls: z.number(),
+  /** Items granted for the banked floors. */
+  drops: z.array(itemInstanceSchema).default([]),
+  /** Souls from drops over the inventory cap. */
+  salvageSouls: z.number().default(0),
+  maxTier: z.number().int().optional(),
+});
 const leaderboardResponseSchema = z.object({ leaderboard: z.array(leaderboardEntrySchema) });
 
 export type RunMode = "standard" | "daily";
+
+/** Tier and equipped item ids for a standard run; the server checks both. */
+export interface RunStartOptions {
+  readonly tier: number;
+  readonly loadout: { readonly weapon: string | null; readonly relic: string | null };
+}
+
+export const DEFAULT_RUN_START: RunStartOptions = { tier: 1, loadout: { weapon: null, relic: null } };
 export type LeaderboardBoard = "daily" | "weekly" | "alltime";
 
 export const profileSchema = z.object({
@@ -51,6 +80,8 @@ export const profileSchema = z.object({
   }),
   medalTotals: medalCountsSchema.default({}),
   pendingRewards: z.array(z.object({ unlockId: z.string(), grantAt: z.string() })).default([]),
+  items: z.array(itemInstanceSchema).default([]),
+  maxTier: z.number().int().default(1),
 });
 const profileResponseSchema = z.object({ profile: profileSchema });
 const sessionSchema = z.object({ user: z.object({ id: z.string() }) });
@@ -139,10 +170,10 @@ export class ApiService {
     }
   }
 
-  static async startRun(heroId: string, mode: RunMode = "standard"): Promise<StartRunResponse | null> {
+  static async startRun(heroId: string, mode: RunMode = "standard", options: RunStartOptions = DEFAULT_RUN_START): Promise<StartRunResponse | null> {
     return fetchApi("/api/runs", startRunResponseSchema, {
       method: "POST",
-      body: JSON.stringify({ heroId, mode }),
+      body: JSON.stringify({ heroId, mode, tier: options.tier, loadout: options.loadout }),
     });
   }
 
@@ -187,6 +218,14 @@ export class ApiService {
     return response?.profile ?? null;
   }
 
+  /** Turn an owned item into souls; returns the souls gained and the updated profile. */
+  static async salvageItem(itemId: string): Promise<{ readonly souls: number; readonly profile: Profile } | null> {
+    return fetchApi("/api/profile/salvage", salvageResponseSchema.extend({ profile: profileSchema }), {
+      method: "POST",
+      body: JSON.stringify({ itemId }),
+    });
+  }
+
   static async purchaseUnlock(unlockId: string): Promise<Profile | null> {
     const response = await fetchApi("/api/profile/unlock", profileResponseSchema, {
       method: "POST",
@@ -214,11 +253,12 @@ export class ApiService {
   }
 
   static async getLeaderboard(
-    options: { readonly board?: LeaderboardBoard; readonly mode?: RunMode; readonly limit?: number } = {}
+    options: { readonly board?: LeaderboardBoard; readonly mode?: RunMode; readonly tier?: number; readonly limit?: number } = {}
   ): Promise<LeaderboardEntry[] | null> {
     const query = new URLSearchParams({
       board: options.board ?? "alltime",
       mode: options.mode ?? "standard",
+      tier: String(options.tier ?? 1),
       limit: String(options.limit ?? 10),
     });
     const response = await fetchApi(`/api/leaderboard?${query.toString()}`, leaderboardResponseSchema);

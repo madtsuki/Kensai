@@ -12,6 +12,8 @@ import {
   HUD_ACCENT_COLOR,
 } from "../config/ui";
 import { formatMedalSummary } from "../shared/medals";
+import type { ItemInstance } from "../shared/loot/items";
+import type { RunMode } from "../services/ApiService";
 
 export interface GameOverData {
   score?: number;
@@ -19,10 +21,17 @@ export interface GameOverData {
   victory?: boolean;
   soulsEarned?: number;
   runId?: string | null;
+  /** Items the server granted for the banked floors. */
+  drops?: readonly ItemInstance[];
+  /** Retry replays the same hero and mode (tier and loadout come from MetaState). */
+  heroId?: string;
+  mode?: RunMode;
 }
 
 export class GameOverScene extends Phaser.Scene {
   private starting = false;
+  private retryHeroId: string | undefined = undefined;
+  private retryMode: RunMode = "standard";
 
   constructor() {
     super({ key: "GameOverScene" });
@@ -30,6 +39,8 @@ export class GameOverScene extends Phaser.Scene {
 
   create(data: GameOverData) {
     this.starting = false;
+    this.retryHeroId = data.heroId;
+    this.retryMode = data.mode ?? "standard";
     this.cameras.main.setBackgroundColor("#0a0a0f");
 
     getAudioManager(this)?.stopMusic();
@@ -159,7 +170,7 @@ export class GameOverScene extends Phaser.Scene {
     this.starting = true;
     void getPlatform()
       .showInterstitial()
-      .finally(() => void startRun(this));
+      .finally(() => void startRun(this, this.retryHeroId, this.retryMode));
   }
 
   private onMenu() {
