@@ -14,6 +14,7 @@ import { ItemToast } from "../ui/ItemToast";
 import { MINIMAP_STYLE } from "../config/ui";
 import { TouchControls } from "../ui/TouchControls";
 import { isTouchDevice } from "../input/touch";
+import { onSceneTeardown } from "./sceneTeardown";
 
 type OpenOverlay = "none" | "pause" | "talentsBrowse" | "floorComplete" | "draft" | "revive";
 
@@ -37,7 +38,7 @@ export class UIScene extends Phaser.Scene {
   }
 
   create() {
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanup());
+    onSceneTeardown(this, () => this.cleanup());
     this.open = "none";
     const width = this.scale.width;
 
@@ -161,7 +162,7 @@ export class UIScene extends Phaser.Scene {
     this.touchControls?.setVisible(this.open === "none");
   }
 
-  /** Bound to Phaser's SHUTDOWN event in create(); Phaser never calls a `shutdown()` method. */
+  /** Bound in create() to SHUTDOWN and to DESTROY (the game torn down without a shutdown); Phaser never calls a `shutdown()` method. */
   private cleanup(): void {
     this.scale.off("resize", this.onResize, this);
     this.touchControls?.destroy();

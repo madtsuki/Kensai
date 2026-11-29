@@ -7,6 +7,7 @@ import { LeaderboardPanel } from "../ui/LeaderboardPanel";
 import { ControlsPanel } from "../ui/ControlsPanel";
 import { MetaState } from "../state/MetaState";
 import type { HeroSelectData } from "./HeroSelectScene";
+import { onSceneTeardown } from "./sceneTeardown";
 
 /** Vertical gap between main menu buttons. */
 const MENU_BUTTON_SPACING = 50;
@@ -29,7 +30,7 @@ export class MenuScene extends Phaser.Scene {
   create() {
     this.starting = false;
     this.cameras.main.setBackgroundColor("#0a0a0f");
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+    onSceneTeardown(this, () => {
       this.leaderboard?.destroy();
       this.leaderboard = null;
       this.controls?.destroy();
