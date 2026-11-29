@@ -18,8 +18,8 @@ Schema lives in `packages/db/schema.ts`. After changing it, run `pnpm db:create`
 | Environment | Trigger | Database | `VERCEL_ENV` |
 |-------------|---------|----------|--------------|
 | Local | `pnpm dev` | Docker Postgres from `apps/website/.env.local` | unset (`local`) |
-| Preview | Every pull request | Neon branch per preview (Vercel–Neon integration) | `preview` |
-| Production | Merge to `main` | Neon `main` branch | `production` |
+| Preview | Off: skipped by `scripts/vercel-ignore-build.sh` (remove its preview check to bring them back) | Neon branch per preview (Vercel–Neon integration) | `preview` |
+| Production | A Release PR merged into `main` that bumps the website version; other pushes to `main` are skipped (`scripts/vercel-ignore-build.sh`) | Neon `main` branch | `production` |
 
 ### Migrations on deploy
 

@@ -104,7 +104,7 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `apps/website/instrumentation.ts`, `apps/website/instrumentation-client.ts`, `apps/website/next.config.ts`, `apps/website/lib/monitoring/` | Sentry error monitoring (server, edge, browser), PII scrubbing, release and source maps; see `docs/MONITORING.md` |
 | `packages/game/services/errorReporting.ts` | Phaser-free seam: game context (scene, seed, floor, room) for error events and `reportError()` |
 | `apps/website/app/api/debug/error/route.ts` | Deliberate API errors to check monitoring (404 in production unless `ENABLE_DEBUG_ERRORS=1`) |
-| `packages/db/migrate.mjs`, `apps/website/vercel.json` | Migrate-on-deploy (Drizzle migrator) and Vercel build config |
+| `packages/db/migrate.mjs`, `apps/website/vercel.json`, `scripts/vercel-ignore-build.sh` | Migrate-on-deploy (Drizzle migrator), Vercel build config, and the ignored-build step (deploy only website releases) |
 | `apps/website/components/PhaserGame.tsx` | Mounts Phaser in a div, manages lifecycle |
 | `apps/website/components/arcade/` | Arcade site chrome: header, game-shell nav, CRT overlay, CSS `PixelSprite`, high-score board |
 | `apps/website/app/globals.css` | Arcade theme tokens (neon palette, `font-display`/`font-arcade`) and utilities (`retro-grid`, `crt-overlay`, `sprite-strip`, …) |
@@ -413,7 +413,7 @@ One package only: `pnpm turbo run test --filter=@kensai/game`. Add a dependency:
 
 Add `apps/website/.env.local` with `DATABASE_URL` and `AUTH_SECRET` (Next reads it from the app folder). `pnpm db:migrate` reads `DATABASE_URL` from the shell environment, falling back to `apps/website/.env.local` (never on Vercel).
 
-**Deploys:** the Vercel project's Root Directory is `apps/website`. Vercel runs `pnpm vercel-build` (`apps/website/vercel.json`), which applies migrations (`packages/db/migrate.mjs`) before `next build`. PRs get preview deploys on their own Neon branch; `main` deploys production. `/api/health` reports DB status, `VERCEL_ENV` and commit. Setup steps: `docs/API_AND_DATABASE.md`.
+**Deploys:** the Vercel project's Root Directory is `apps/website`. Vercel runs `pnpm vercel-build` (`apps/website/vercel.json`), which applies migrations (`packages/db/migrate.mjs`) before `next build`. Only website releases deploy: `scripts/vercel-ignore-build.sh` (`ignoreCommand`) skips PR previews and every push to `main` that does not bump `apps/website/package.json`, so production deploys when a Release PR with a website bump merges. `/api/health` reports DB status, `VERCEL_ENV` and commit. Setup steps: `docs/API_AND_DATABASE.md`.
 
 ### 8.1 Debug tools
 
