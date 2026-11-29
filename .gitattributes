@@ -1,0 +1,2 @@
+# Runner scripts run in Linux containers; CRLF breaks bash.
+ops/ci-runners/*.sh text eol=lf

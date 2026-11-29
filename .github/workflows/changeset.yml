@@ -17,7 +17,8 @@ permissions:
 jobs:
   changeset:
     name: changeset
-    runs-on: ubuntu-latest
+    # vars.CI_RUNNER = copia-runners: our self-hosted runners (ops/ci-runners); unset: GitHub-hosted
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
