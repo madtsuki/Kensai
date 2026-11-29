@@ -1,5 +1,5 @@
 import type * as Phaser from "phaser";
-import { HUD_VALUE_COLOR } from "../config/ui";
+import { HUD_VALUE_COLOR, NEON } from "../config/ui";
 import { OverlayKit } from "./OverlayKit";
 
 export interface RevivePromptCallbacks {
@@ -22,24 +22,24 @@ export class RevivePrompt {
     this.kit.clear();
     const width = 420;
     const height = 220;
-    const { left, top } = this.kit.card(width, height, 0xff4466);
+    const { left, top } = this.kit.card(width, height, NEON.red);
     const centerX = left + width / 2;
-    this.kit.label(centerX, top + 36, "YOU FELL", "12px", "#ff4466").setLetterSpacing(4);
+    this.kit.heading(centerX, top + 36, "You fell", NEON.text.red, "16px");
     this.kit.label(centerX, top + 74, "Watch an ad to revive with full health?", "13px", HUD_VALUE_COLOR);
     this.kit.label(centerX, top + 98, "Once per run. Revived runs are marked on leaderboards.", "10px");
     this.kit.button(centerX - 95, top + height - 50, 170, "REVIVE (AD)", true, () => {
       this.kit.clear();
       this.callbacks.onAccept();
-    });
+    }, NEON.text.green);
     this.kit.button(centerX + 95, top + height - 50, 170, "GIVE UP", true, () => {
       this.kit.clear();
       this.callbacks.onDecline();
-    });
+    }, NEON.text.red);
   }
 
   showWaiting(): void {
     this.kit.clear();
-    const { left, top } = this.kit.card(320, 120, 0xffd23f);
+    const { left, top } = this.kit.card(320, 120, NEON.gold);
     this.kit.label(left + 160, top + 60, "Ad playing...", "14px", HUD_VALUE_COLOR);
   }
 

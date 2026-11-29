@@ -1,7 +1,7 @@
 import type * as Phaser from "phaser";
 import { RunState } from "../state/RunState";
 import { getAudioManager } from "../services/AudioManager";
-import { HUD_ACCENT_COLOR, HUD_FONT_FAMILY, HUD_LABEL_COLOR, HUD_VALUE_COLOR, LOOT_STYLE } from "../config/ui";
+import { HUD_ACCENT_COLOR, HUD_FONT_FAMILY, HUD_LABEL_COLOR, HUD_VALUE_COLOR, LOOT_STYLE, NEON } from "../config/ui";
 import { RARITIES } from "../content/augments";
 import { itemName } from "../shared/loot/items";
 import { getTalentValue, isTalentUnlocked, type TalentNode } from "../content/talents";
@@ -54,11 +54,11 @@ export class TalentTreeOverlay {
     const ranks = runState.getTalentRanks();
     const width = NODE_WIDTH * 3 + COLUMN_GAP * 2 + 80;
     const height = NODE_HEIGHT * 3 + ROW_GAP * 2 + 200;
-    const { left, top } = this.kit.card(width, height);
+    const { left, top } = this.kit.card(width, height, this.mode.kind === "floorComplete" ? NEON.gold : NEON.teal);
     const centerX = left + width / 2;
 
     const heading = this.mode.kind === "floorComplete" ? `FLOOR ${this.mode.floor} CLEARED` : tree.name.toUpperCase();
-    this.kit.label(centerX, top + 30, heading, "11px", HUD_ACCENT_COLOR).setLetterSpacing(4);
+    this.kit.heading(centerX, top + 30, heading, this.mode.kind === "floorComplete" ? NEON.text.gold : HUD_ACCENT_COLOR);
     this.kit.label(
       centerX,
       top + 56,
@@ -85,7 +85,8 @@ export class TalentTreeOverlay {
     if (this.mode.kind === "floorComplete") this.renderBankedLoot(runState, this.mode.floor, centerX, top + height - 70);
 
     const closeLabel = this.mode.kind === "floorComplete" ? "DESCEND  →" : "CLOSE";
-    this.kit.button(centerX, top + height - 34, 200, closeLabel, true, () => this.callbacks.onClose());
+    const closeColor = this.mode.kind === "floorComplete" ? NEON.text.green : NEON.text.amber;
+    this.kit.button(centerX, top + height - 34, 200, closeLabel, true, () => this.callbacks.onClose(), closeColor);
   }
 
   /** The floor's banked drops (from the boss-clear checkpoint), colored by the best rarity. */
@@ -98,10 +99,10 @@ export class TalentTreeOverlay {
   }
 
   private renderNode(node: TalentNode, x: number, y: number, rank: number, unlocked: boolean, canSpend: boolean): void {
-    const border = canSpend ? 0x00d4aa : rank > 0 ? 0x3a8a7a : 0x1e1e30;
-    const background = this.kit.add(
-      this.scene.add.rectangle(x, y, NODE_WIDTH, NODE_HEIGHT, unlocked ? 0x13131f : 0x0a0a10, 1).setStrokeStyle(1, border)
-    );
+    // Spendable nodes glow teal with corner ticks, ranked nodes keep a soft teal frame, locked nodes fade.
+    const frame = this.kit.panel(x, y, NODE_WIDTH, NODE_HEIGHT, canSpend || rank > 0 ? NEON.teal : undefined, canSpend);
+    if (!unlocked) frame.setAlpha(0.55);
+    const background = this.kit.add(this.scene.add.rectangle(x, y, NODE_WIDTH, NODE_HEIGHT, 0x000000, 0));
     const nameColor = unlocked ? HUD_ACCENT_COLOR : HUD_LABEL_COLOR;
     this.kit.add(
       this.scene.add.text(x - NODE_WIDTH / 2 + 8, y - 22, node.name, { fontSize: "11px", color: nameColor, fontFamily: HUD_FONT_FAMILY })
@@ -118,8 +119,8 @@ export class TalentTreeOverlay {
       const filled = index < rank;
       this.kit.add(
         this.scene.add
-          .circle(x - NODE_WIDTH / 2 + 12 + index * 12, y + 20, 4, filled ? 0x00d4aa : 0x2a2a3e)
-          .setStrokeStyle(1, filled ? 0x00d4aa : 0x1e1e30)
+          .circle(x - NODE_WIDTH / 2 + 12 + index * 12, y + 20, 4, filled ? NEON.teal : NEON.panelBottom)
+          .setStrokeStyle(1, filled ? NEON.teal : NEON.divider)
       );
     }
     if (!unlocked) {

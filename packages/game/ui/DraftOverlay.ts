@@ -1,7 +1,8 @@
 import type * as Phaser from "phaser";
 import { RunState } from "../state/RunState";
 import { getAudioManager } from "../services/AudioManager";
-import { DRAFT_OVERLAY_STYLE, HUD_FONT_FAMILY, HUD_LABEL_COLOR, HUD_VALUE_COLOR } from "../config/ui";
+import { DRAFT_OVERLAY_STYLE, HUD_FONT_FAMILY, HUD_LABEL_COLOR, HUD_VALUE_COLOR, NEON } from "../config/ui";
+import { colorToHex, drawPanel } from "./neon";
 import { augmentIconKey, getAugment, RARITY_COLORS, type AugmentDefinition } from "../content/augments";
 import { OverlayKit } from "./OverlayKit";
 import { PickGate } from "./pickGate";
@@ -14,10 +15,6 @@ export interface DraftOverlayCallbacks {
 const CARD_WIDTH = 190;
 const CARD_HEIGHT = 230;
 const CARD_GAP = 20;
-
-function toHex(color: number): string {
-  return `#${color.toString(16).padStart(6, "0")}`;
-}
 
 const SKIP_CHOICE = "skip";
 const REROLL_CHOICE = "reroll";
@@ -48,9 +45,9 @@ export class DraftOverlay {
     const augments = augmentIds.map(getAugment).filter((augment): augment is AugmentDefinition => augment !== undefined);
     const width = Math.max(3, augments.length) * (CARD_WIDTH + CARD_GAP) + 60;
     const height = CARD_HEIGHT + 150;
-    const { left, top } = this.kit.card(width, height, 0xb35cff);
+    const { left, top } = this.kit.card(width, height, NEON.purple);
     const centerX = left + width / 2;
-    this.kit.label(centerX, top + 30, title.toUpperCase(), "11px", "#b35cff").setLetterSpacing(4);
+    this.kit.heading(centerX, top + 30, title, NEON.text.purple, "12px");
     this.kit.label(centerX, top + 54, "Choose an augment", "14px", HUD_VALUE_COLOR);
 
     const rowWidth = augments.length * CARD_WIDTH + (augments.length - 1) * CARD_GAP;
@@ -60,7 +57,7 @@ export class DraftOverlay {
     });
 
     if (canReroll) {
-      const reroll = this.kit.label(centerX - 120, top + height - 26, "Reroll (watch ad)", "11px", "#ffd23f");
+      const reroll = this.kit.label(centerX - 120, top + height - 26, "Reroll (watch ad)", "11px", NEON.text.gold);
       this.bindChoice(reroll, REROLL_CHOICE, () => this.callbacks.onReroll());
     }
     const skip = this.kit.label(canReroll ? centerX + 120 : centerX, top + height - 26, "Skip", "11px", HUD_LABEL_COLOR);
@@ -93,18 +90,20 @@ export class DraftOverlay {
   private renderCard(augment: AugmentDefinition, x: number, y: number): void {
     const color = RARITY_COLORS[augment.rarity];
     const stacks = RunState.get().getAugmentStacks(augment.id);
-    const background = this.kit.add(
-      this.scene.add.rectangle(x, y, CARD_WIDTH, CARD_HEIGHT, 0x13131f, 1).setStrokeStyle(2, color)
-    );
-    background.on("pointerover", () => background.setFillStyle(0x1c1c2e, 1));
-    background.on("pointerout", () => background.setFillStyle(0x13131f, 1));
+    const frame = this.kit.panel(x, y, CARD_WIDTH, CARD_HEIGHT, color);
+    // Invisible hit area over the frame; the frame dims and lights up with the choice.
+    const background = this.kit.add(this.scene.add.rectangle(x, y, CARD_WIDTH, CARD_HEIGHT, 0x000000, 0));
+    frame.setAlpha(DRAFT_OVERLAY_STYLE.unarmedAlpha);
+    this.choices.push(frame);
+    background.on("pointerover", () => drawPanel(frame, CARD_WIDTH, CARD_HEIGHT, { accent: color, corners: true, frameAlpha: 1 }));
+    background.on("pointerout", () => drawPanel(frame, CARD_WIDTH, CARD_HEIGHT, { accent: color }));
     this.bindChoice(background, augment.id, () => {
       getAudioManager(this.scene)?.playSfx("menuAccept");
       this.callbacks.onPick(augment.id);
     });
 
     this.kit.add(this.scene.add.image(x, y - 66, augmentIconKey(augment.icon)).setScale(3));
-    this.kit.label(x, y - 18, augment.name, "14px", toHex(color));
+    this.kit.label(x, y - 18, augment.name, "14px", colorToHex(color));
     this.kit.label(x, y + 2, augment.rarity.toUpperCase(), "8px", HUD_LABEL_COLOR);
     this.kit.add(
       this.scene.add

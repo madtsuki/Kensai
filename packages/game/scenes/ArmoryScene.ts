@@ -4,7 +4,7 @@ import type { Profile } from "../services/ApiService";
 import { getPlatform } from "../platform";
 import { MetaState } from "../state/MetaState";
 import { reportError } from "../services/errorReporting";
-import { HUD_ACCENT_COLOR, HUD_LABEL_COLOR, HUD_VALUE_COLOR, LOOT_STYLE, MEDAL_TOAST_STYLE, MENU_SCREEN_STYLE } from "../config/ui";
+import { HUD_ACCENT_COLOR, HUD_LABEL_COLOR, HUD_VALUE_COLOR, LOOT_STYLE, MEDAL_TOAST_STYLE, MENU_SCREEN_STYLE, NEON } from "../config/ui";
 import { BALANCE } from "../content/balance";
 import { itemIconKey } from "../shared/loot/catalog";
 import { describeItem, itemName, salvageValue, type ItemInstance } from "../shared/loot/items";
@@ -68,7 +68,6 @@ export class ArmoryScene extends Phaser.Scene {
   }
 
   create() {
-    this.cameras.main.setBackgroundColor(MENU_SCREEN_STYLE.background);
     this.kit = new MenuScreenKit(this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.kit?.clear();
@@ -76,6 +75,10 @@ export class ArmoryScene extends Phaser.Scene {
     });
     this.render();
     void this.loadProfile();
+  }
+
+  update(time: number, delta: number): void {
+    this.kit?.update(time, delta);
   }
 
   private async loadProfile(): Promise<void> {
@@ -100,7 +103,7 @@ export class ArmoryScene extends Phaser.Scene {
     kit.clear();
     const meta = MetaState.get();
     const profile = this.state.status === "ready" ? this.state.profile : null;
-    kit.title("Armory", `${profile?.souls ?? meta.getSouls()} souls`);
+    kit.title("Armory", `${profile?.souls ?? meta.getSouls()} souls`, "武器庫  ·  GEAR AND UNLOCKS");
     kit.tabs(TABS, this.tab, (tab) => {
       this.tab = tab;
       this.page = 0;
@@ -156,15 +159,11 @@ export class ArmoryScene extends Phaser.Scene {
     const equipped = meta.getEquipped();
     kit.text(kit.rowLeft, MENU_SCREEN_STYLE.contentTop - 14, `${profile.items.length}/${BALANCE.loot.inventoryCap} items · tier ${profile.maxTier} unlocked`, "12px", HUD_LABEL_COLOR);
     INVENTORY_FILTERS.forEach((filter, index) => {
-      const selected = filter === this.filter;
-      const label = kit.label(kit.rowRight - 260 + index * 100, MENU_SCREEN_STYLE.contentTop - 14, FILTER_LABELS[filter], "12px", selected ? HUD_ACCENT_COLOR : HUD_LABEL_COLOR);
-      if (!selected) {
-        kit.clickable(label, () => {
-          this.filter = filter;
-          this.page = 0;
-          this.render();
-        });
-      }
+      kit.chip(kit.rowRight - 250 + index * 104, MENU_SCREEN_STYLE.contentTop - 14, 96, FILTER_LABELS[filter].toUpperCase(), filter === this.filter, () => {
+        this.filter = filter;
+        this.page = 0;
+        this.render();
+      });
     });
 
     const view = paginate(inventoryView(profile.items, this.filter), this.page, PAGE_SIZE);
@@ -173,7 +172,7 @@ export class ArmoryScene extends Phaser.Scene {
       kit.label(kit.centerX, 368, "Daily runs are gear-free.", "12px");
     }
     view.items.forEach((item, index) => {
-      const y = kit.row(index) + 4;
+      const y = kit.row(index, equipped[item.slot] === item.id ? NEON.teal : undefined) + 4;
       const icon = kit.add(this.add.image(kit.rowLeft + 26, y, itemIconKey(item.baseId)));
       icon.setScale(ICON_SIZE / Math.max(icon.width, icon.height, 1));
       kit.text(kit.rowLeft + 52, y - 9, `${itemName(item)}  ilvl ${item.itemLevel}`, "14px", LOOT_STYLE.rarityTextColors[item.rarity]);
@@ -274,7 +273,7 @@ export class ArmoryScene extends Phaser.Scene {
       const line = Math.floor(index / MEDAL_COLUMNS);
       const x = kit.rowLeft + column * cellWidth + cellWidth / 2;
       const y = MENU_SCREEN_STYLE.contentTop + 20 + line * 52;
-      kit.add(this.add.rectangle(x, y, cellWidth - 10, 44, MENU_SCREEN_STYLE.rowFill, 1).setStrokeStyle(1, MENU_SCREEN_STYLE.rowStroke));
+      kit.panel(x, y, cellWidth - 10, 44);
       kit.add(this.add.image(x - cellWidth / 2 + 24, y, medalIconKey(medal.id)).setScale(1.25).setAlpha(medal.count > 0 ? 1 : 0.35));
       kit.label(x + 10, y - 9, medal.name, "11px", MEDAL_TOAST_STYLE.rarityTextColors[medal.rarity]);
       kit.label(x + 10, y + 10, String(medal.count), "16px", HUD_VALUE_COLOR);
@@ -285,7 +284,7 @@ export class ArmoryScene extends Phaser.Scene {
     kit.text(kit.rowLeft, exclusivesTop, "Exclusives", "13px", MENU_SCREEN_STYLE.warningColor);
     exclusiveEntries(profile).forEach((entry, index) => {
       const y = exclusivesTop + 40 + index * 50;
-      kit.add(this.add.rectangle(kit.centerX, y, MENU_SCREEN_STYLE.rowWidth, 44, MENU_SCREEN_STYLE.rowFill, 1).setStrokeStyle(1, MENU_SCREEN_STYLE.rowStroke));
+      kit.panel(kit.centerX, y, MENU_SCREEN_STYLE.rowWidth, 44, entry.status.kind === "owned" ? NEON.gold : undefined);
       kit.text(kit.rowLeft + 20, y - 8, entry.unlock.name, "14px", HUD_VALUE_COLOR);
       kit.text(kit.rowLeft + 20, y + 11, entry.unlock.description, "11px", HUD_LABEL_COLOR);
       const status = entry.status;

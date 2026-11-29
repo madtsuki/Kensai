@@ -5,13 +5,14 @@ import { getPlatform } from "../platform";
 import { Analytics } from "../services/Analytics";
 import { MetaState } from "../state/MetaState";
 import { getAudioManager } from "../services/AudioManager";
-import { GAME_OVER_STYLE, HUD_FONT_FAMILY, HUD_LABEL_COLOR, LOOT_STYLE } from "../config/ui";
+import { GAME_OVER_STYLE, HUD_FONT_FAMILY, HUD_LABEL_COLOR, LOOT_STYLE, NEON } from "../config/ui";
 import { formatMedalSummary } from "../shared/medals";
 import { itemName, type ItemInstance } from "../shared/loot/items";
 import { itemIconKey } from "../shared/loot/catalog";
 import { heroAnimationPrefix } from "../content/heroes";
 import type { RunMode } from "../services/ApiService";
 import { NeonBackdrop } from "../ui/NeonBackdrop";
+import { drawCorners } from "../ui/neon";
 import { onSceneTeardown } from "./sceneTeardown";
 
 /** Most loot lines listed; the rest are summed up as "+N more". */
@@ -69,7 +70,7 @@ export class GameOverScene extends Phaser.Scene {
     // Died on an endless floor after beating the campaign: still a gold screen.
     const conquered = !victory && RunState.get().isVictory();
     const theme = victory || conquered ? STYLE.victory : STYLE.defeat;
-    this.cameras.main.setBackgroundColor("#07060f");
+    this.cameras.main.setBackgroundColor(NEON.background);
     onSceneTeardown(this, () => {
       this.input.keyboard?.off("keydown", this.onKeyDown);
       this.input.gamepad?.off("down", this.onGamepadDown);
@@ -170,7 +171,7 @@ export class GameOverScene extends Phaser.Scene {
       const frame = this.add.graphics({ x: cardX, y });
       frame.fillStyle(STYLE.cards.fill, STYLE.cards.fillAlpha).fillRect(-width / 2, -height / 2, width, height);
       frame.lineStyle(1, color, STYLE.cards.frameAlpha).strokeRect(-width / 2, -height / 2, width, height);
-      this.drawCorners(frame, width, height, color);
+      drawCorners(frame, width, height, color);
       const label = this.add
         .text(cardX, y - 28, card.label, { fontSize: "11px", color: STYLE.cards.labelColor, fontFamily: HUD_FONT_FAMILY, fontStyle: "bold" })
         .setOrigin(0.5, 0.5)
@@ -202,21 +203,6 @@ export class GameOverScene extends Phaser.Scene {
     });
   }
 
-  /** Corner ticks, as on the HUD's floor badge. */
-  private drawCorners(frame: Phaser.GameObjects.Graphics, width: number, height: number, color: number): void {
-    const tick = 9;
-    frame.lineStyle(2, color, 1);
-    for (const [cornerX, cornerY, directionX, directionY] of [
-      [-width / 2, -height / 2, 1, 1],
-      [width / 2, -height / 2, -1, 1],
-      [-width / 2, height / 2, 1, -1],
-      [width / 2, height / 2, -1, -1],
-    ] as const) {
-      frame.lineBetween(cornerX, cornerY, cornerX + tick * directionX, cornerY);
-      frame.lineBetween(cornerX, cornerY, cornerX, cornerY + tick * directionY);
-    }
-  }
-
   /** "Double (watch ad)" under the souls card when the platform has a rewarded ad. */
   private offerDoubleSouls(centerX: number, data: GameOverData, soulsText: Phaser.GameObjects.Text | null): void {
     const soulsEarned = data.soulsEarned ?? 0;
@@ -226,7 +212,7 @@ export class GameOverScene extends Phaser.Scene {
     const { width, gap, y, height } = STYLE.cards;
     const cardX = centerX + width * 1.5 + gap * 1.5;
     const doubleButton = this.add
-      .text(cardX, y + height / 2 + 18, "▶ DOUBLE (WATCH AD)", { fontSize: "12px", color: "#ffd23f", fontFamily: HUD_FONT_FAMILY, fontStyle: "bold" })
+      .text(cardX, y + height / 2 + 18, "▶ DOUBLE (WATCH AD)", { fontSize: "12px", color: NEON.text.gold, fontFamily: HUD_FONT_FAMILY, fontStyle: "bold" })
       .setOrigin(0.5, 0.5)
       .setInteractive({ useHandCursor: true });
     doubleButton.once("pointerdown", () => {
@@ -263,7 +249,7 @@ export class GameOverScene extends Phaser.Scene {
       this.tweens.add({ targets: hero, y: y - 8, duration: 500, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
       return;
     }
-    hero.setTint(0x9a8090).setAngle(90).setAlpha(0);
+    hero.setTint(STYLE.fallenTint).setAngle(90).setAlpha(0);
     this.tweens.add({ targets: hero, alpha: 0.9, duration: 600, delay: 300 });
   }
 
@@ -275,7 +261,7 @@ export class GameOverScene extends Phaser.Scene {
     this.add
       .rectangle(centerX, top - lineHeight / 2 - 4, 460, lineCount * lineHeight + 16, STYLE.cards.fill, STYLE.cards.fillAlpha)
       .setOrigin(0.5, 0)
-      .setStrokeStyle(1, 0x3a2350, 1);
+      .setStrokeStyle(1, NEON.divider, 1);
     this.add
       .text(centerX, top, "LOOT BROUGHT OUT", { fontSize: "11px", color: STYLE.cards.labelColor, fontFamily: HUD_FONT_FAMILY, fontStyle: "bold" })
       .setOrigin(0.5, 0.5)
@@ -337,8 +323,8 @@ export class GameOverScene extends Phaser.Scene {
       const frame = button.frame;
       frame.clear();
       frame.fillStyle(selected ? color : 0xffffff, selected ? 0.14 : 0.04).fillRect(-width / 2, -height / 2, width, height);
-      frame.lineStyle(1, selected ? color : 0x3a2350, selected ? 0.8 : 1).strokeRect(-width / 2, -height / 2, width, height);
-      if (selected) this.drawCorners(frame, width, height, color);
+      frame.lineStyle(1, selected ? color : NEON.divider, selected ? 0.8 : 1).strokeRect(-width / 2, -height / 2, width, height);
+      if (selected) drawCorners(frame, width, height, color);
       button.text
         .setText(selected ? `▶ ${button.label}` : button.label)
         .setColor(selected ? button.color : STYLE.buttons.idleColor)
