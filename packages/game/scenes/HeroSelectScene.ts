@@ -8,9 +8,9 @@ import { HERO_PROFILES, heroFacesetKey, PLAYER_CHARACTER_ID, V1_HERO_IDS } from 
 import { getTalentTree } from "../content/talents";
 import { getUnlock, isHeroUnlocked, requirementLabel, UNLOCKS } from "../shared/meta";
 import { medalCount } from "../shared/medals";
-import { HUD_ACCENT_COLOR, HUD_FONT_FAMILY, HUD_LABEL_COLOR, HUD_VALUE_COLOR, LOOT_STYLE, MENU_SCREEN_STYLE, NEON } from "../config/ui";
-import type { ItemSlot } from "../shared/loot/catalog";
-import { describeItem, itemName, type ItemInstance } from "../shared/loot/items";
+import { HUD_ACCENT_COLOR, HUD_FONT_FAMILY, HUD_LABEL_COLOR, MENU_SCREEN_STYLE, NEON } from "../config/ui";
+import { RARITY_COLORS } from "../content/augments";
+import { itemIconKey, ITEM_SLOT_LABELS, ITEM_SLOTS } from "../shared/loot/catalog";
 import { TIER_COUNT } from "../shared/loot/tiers";
 import { MenuScreenKit } from "../ui/MenuScreenKit";
 import { drawPanel } from "../ui/neon";
@@ -22,8 +22,11 @@ export interface HeroSelectData {
 
 const CARD_WIDTH = 260;
 const CARD_HEIGHT = 320;
-/** Horizontal gap between the tier, weapon and relic pickers. */
-const LOADOUT_SPACING = 360;
+/** Width of the tier and gear strip above the hero cards. */
+const LOADOUT_WIDTH = 1060;
+/** Equipped gear icons in that strip. */
+const GEAR_ICON_BOX = 34;
+const GEAR_ICON_SPACING = 42;
 
 type PointerDownArgs = [Phaser.Input.Pointer, number, number, Phaser.Types.Input.EventData];
 
@@ -167,53 +170,40 @@ export class HeroSelectScene extends Phaser.Scene {
     this.render();
   }
 
-  /** Tier and gear for the next standard run; each label cycles on click. */
+  /** Tier for the next standard run (cycles on click), the equipped gear at a glance and a way to the Armory. */
   private renderLoadout(kit: MenuScreenKit, centerX: number, y: number): void {
     const meta = MetaState.get();
     const tier = meta.getSelectedTier();
     const maxTier = meta.getMaxTier();
-    kit.panel(centerX, y + 8, LOADOUT_SPACING * 3 - 20, 58);
+    kit.panel(centerX, y + 8, LOADOUT_WIDTH, 58);
+    const tierX = centerX - LOADOUT_WIDTH / 2 + 150;
     if (maxTier > 1) {
-      this.cycler(kit, centerX - LOADOUT_SPACING, y, `Tier ${tier} of ${maxTier}  ⟳`, HUD_ACCENT_COLOR, () => meta.selectTier((tier % maxTier) + 1));
+      this.cycler(kit, tierX, y, `Tier ${tier} of ${maxTier}  ⟳`, HUD_ACCENT_COLOR, () => meta.selectTier((tier % maxTier) + 1));
     } else {
-      kit.label(centerX - LOADOUT_SPACING, y, "Tier 1", "13px", HUD_ACCENT_COLOR);
+      kit.label(tierX, y, "Tier 1", "13px", HUD_ACCENT_COLOR);
     }
     const hint = maxTier >= TIER_COUNT ? "Highest tier unlocked" : `Win a run on tier ${maxTier} to unlock tier ${maxTier + 1}`;
-    kit.label(centerX - LOADOUT_SPACING, y + 18, hint, "9px", HUD_LABEL_COLOR);
-    this.renderSlot(kit, "weapon", "Weapon", centerX, y);
-    this.renderSlot(kit, "relic", "Relic", centerX + LOADOUT_SPACING, y);
-  }
+    kit.label(tierX, y + 18, hint, "9px", HUD_LABEL_COLOR);
 
-  private renderSlot(kit: MenuScreenKit, slot: ItemSlot, title: string, x: number, y: number): void {
-    const meta = MetaState.get();
-    const owned = [...meta.getItems()].filter((item) => item.slot === slot).sort((first, second) => second.itemLevel - first.itemLevel);
-    const equipped = meta.getEquippedItem(slot);
-    if (owned.length === 0) {
-      kit.label(x, y, `${title}: none yet`, "13px", HUD_LABEL_COLOR);
-      kit.label(x, y + 18, "Bosses drop loot on standard runs", "9px", HUD_LABEL_COLOR);
-      return;
-    }
-    const options: Array<ItemInstance | null> = [null, ...owned];
-    const label = equipped === null ? `${title}: none` : `${title}: ${itemName(equipped)} (ilvl ${equipped.itemLevel})`;
-    const color = equipped === null ? HUD_VALUE_COLOR : LOOT_STYLE.rarityTextColors[equipped.rarity];
-    this.cycler(kit, x, y, `${label}  ⟳`, color, () => {
-      const index = options.findIndex((option) => option?.id === equipped?.id);
-      const next = options[(index + 1) % options.length] ?? null;
-      meta.equip(slot, next?.id ?? null);
+    const firstSlotX = centerX - ((ITEM_SLOTS.length - 1) * GEAR_ICON_SPACING) / 2;
+    ITEM_SLOTS.forEach((slot, index) => {
+      const x = firstSlotX + index * GEAR_ICON_SPACING;
+      const item = meta.getEquippedItem(slot);
+      kit.panel(x, y, GEAR_ICON_BOX, GEAR_ICON_BOX, item === null ? undefined : RARITY_COLORS[item.rarity]);
+      if (item === null) {
+        kit.label(x, y, ITEM_SLOT_LABELS[slot].charAt(0), "11px", NEON.text.faint);
+      } else {
+        const icon = kit.add(this.add.image(x, y, itemIconKey(item.baseId)));
+        icon.setScale((GEAR_ICON_BOX - 8) / Math.max(icon.width, icon.height, 1));
+      }
     });
-    if (equipped !== null) {
-      kit.add(
-        this.add
-          .text(x, y + 18, describeItem(equipped).join(" · "), {
-            fontSize: "9px",
-            color: HUD_LABEL_COLOR,
-            fontFamily: HUD_FONT_FAMILY,
-            align: "center",
-            wordWrap: { width: LOADOUT_SPACING - 30 },
-          })
-          .setOrigin(0.5, 0)
-      );
-    }
+    const equipped = ITEM_SLOTS.filter((slot) => meta.getEquippedItem(slot) !== null).length;
+    kit.label(centerX, y + 28, `${equipped}/${ITEM_SLOTS.length} slots equipped`, "9px", HUD_LABEL_COLOR);
+
+    kit.button(centerX + LOADOUT_WIDTH / 2 - 120, y + 8, 200, "CHANGE GEAR", true, () => {
+      getAudioManager(this)?.playSfx("menuAccept");
+      this.scene.start("ArmoryScene", { tab: "inventory", returnTo: { scene: "HeroSelectScene", mode: this.mode } });
+    });
   }
 
   private cycler(kit: MenuScreenKit, x: number, y: number, text: string, color: string, onCycle: () => void): void {

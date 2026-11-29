@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BALANCE } from "../../content/balance";
 import { computeStats, DEFAULT_BASE_STATS } from "../../core/stats";
-import { EXTRA_LINES, ITEM_BASES, RELIC_BASES, WEAPON_BASES } from "./catalog";
+import { ARMOR_BASES, ARMOR_SLOTS, EXTRA_LINES, ITEM_BASES, ITEM_SLOTS, RELIC_BASES, WEAPON_BASES, itemBasesFor } from "./catalog";
 import {
   EMPTY_LOADOUT,
   describeItem,
@@ -55,10 +55,15 @@ describe("tiers", () => {
 });
 
 describe("catalog", () => {
-  it("has unique ids and two slots", () => {
+  it("has unique ids and bases for every slot", () => {
     expect(new Set(ITEM_BASES.map((base) => base.id)).size).toBe(ITEM_BASES.length);
     expect(WEAPON_BASES.length).toBeGreaterThan(0);
     expect(RELIC_BASES.length).toBeGreaterThan(0);
+    for (const slot of ITEM_SLOTS) expect(itemBasesFor(slot).length).toBeGreaterThan(0);
+    for (const armor of ARMOR_BASES) {
+      expect(ARMOR_SLOTS).toContain(armor.slot);
+      expect(armor.lines.some((line) => line.stat === "armor")).toBe(true);
+    }
     for (const weapon of WEAPON_BASES) expect(weapon.lines.some((line) => line.stat === "meleeDamage")).toBe(true);
   });
 
@@ -106,7 +111,7 @@ describe("items", () => {
 
   it("measures a loadout's melee damage factor", () => {
     expect(loadoutDamageFactor(EMPTY_LOADOUT)).toBe(1);
-    const geared = { weapon: { ...katana(), id: "a" }, relic: null };
+    const geared = { ...EMPTY_LOADOUT, weapon: { ...katana(), id: "a" }, relic: null };
     expect(loadoutDamageFactor(geared)).toBeCloseTo(1.6, 2);
     expect(loadoutSchema.parse({})).toEqual(EMPTY_LOADOUT);
     const stats = computeStats(DEFAULT_BASE_STATS, itemModifiers(katana()));
@@ -141,6 +146,22 @@ describe("rollFloorDrops", () => {
     }
   });
 
+  it("drops every slot about as often, however many bases it has", () => {
+    const counts = new Map<string, number>();
+    let total = 0;
+    for (let seed = 0; seed < 600; seed += 1) {
+      for (const drop of rollFloorDrops({ lootSeed: `slot${seed}`, tier: 1, clearedRoomIds: ROOMS })) {
+        counts.set(drop.slot, (counts.get(drop.slot) ?? 0) + 1);
+        total += 1;
+      }
+    }
+    for (const slot of ITEM_SLOTS) {
+      const share = (counts.get(slot) ?? 0) / total;
+      expect(share).toBeGreaterThan(0.1);
+      expect(share).toBeLessThan(0.24);
+    }
+  });
+
   it("drops rarer items on higher tiers", () => {
     const legendaryShare = (tier: number): number => {
       let legendary = 0;
@@ -160,7 +181,7 @@ describe("rollFloorDrops", () => {
 describe("gearPower", () => {
   it("is 1 without gear and drops as the tier rises", () => {
     expect(gearPower(EMPTY_LOADOUT, 1)).toBe(1);
-    const strong = { weapon: { ...katana({ itemLevel: 500, rarity: "legendary" }), id: "w" }, relic: null };
+    const strong = { ...EMPTY_LOADOUT, weapon: { ...katana({ itemLevel: 500, rarity: "legendary" }), id: "w" }, relic: null };
     expect(gearPower(strong, 1)).toBeGreaterThan(gearPower(strong, 5));
     expect(gearPower(strong, 5)).toBeGreaterThanOrEqual(1);
   });

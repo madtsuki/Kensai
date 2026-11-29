@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ItemInstance, ItemRoll } from "@kensai/game/shared/loot/items";
+import { EMPTY_LOADOUT, type ItemInstance, type ItemRoll } from "@kensai/game/shared/loot/items";
 import { loadoutRequestSchema, planGrant, resolveLoadout } from "./loot";
 
 const WEAPON_ID = "11111111-1111-4111-8111-111111111111";
@@ -18,8 +18,14 @@ const owned: ItemInstance[] = [
 describe("resolveLoadout", () => {
   it("equips owned items in their slots", () => {
     const result = resolveLoadout({ weapon: WEAPON_ID, relic: RELIC_ID }, owned);
-    expect(result).toEqual({ ok: true, loadout: { weapon: owned[0], relic: owned[1] } });
-    expect(resolveLoadout({}, owned)).toEqual({ ok: true, loadout: { weapon: null, relic: null } });
+    expect(result).toEqual({ ok: true, loadout: { ...EMPTY_LOADOUT, weapon: owned[0], relic: owned[1] } });
+    expect(resolveLoadout({}, owned)).toEqual({ ok: true, loadout: EMPTY_LOADOUT });
+  });
+
+  it("equips armor pieces in their own slots only", () => {
+    const helmet: ItemInstance = { ...roll({ baseId: "kabuto", slot: "helmet" }), id: OTHER_ID };
+    expect(resolveLoadout({ helmet: OTHER_ID }, [...owned, helmet])).toEqual({ ok: true, loadout: { ...EMPTY_LOADOUT, helmet } });
+    expect(resolveLoadout({ boots: OTHER_ID }, [...owned, helmet]).ok).toBe(false);
   });
 
   it("refuses items the player doesn't own or in the wrong slot", () => {

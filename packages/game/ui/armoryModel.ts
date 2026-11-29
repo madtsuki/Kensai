@@ -1,18 +1,35 @@
 import type { Profile } from "../services/ApiService";
-import type { ItemSlot } from "../shared/loot/catalog";
+import { RARITIES, type Rarity } from "../content/augments";
+import { ITEM_SLOTS, type ItemSlot } from "../shared/loot/catalog";
 import type { ItemInstance } from "../shared/loot/items";
 import { isPurchasable, UNLOCKS, type UnlockDefinition } from "../shared/meta";
 
 /**
- * Phaser-free view model for the Armory scene: the same inventory and unlock
- * shop views as the profile page, so both stay in step.
+ * Phaser-free view model for the Armory scene and the profile page's inventory:
+ * the paper doll (one slot per equipment piece), inventory filters and sorting,
+ * and the unlock shop, so the game and the website show the same thing.
  */
 
 export const ARMORY_TABS = ["inventory", "shop"] as const;
 export type ArmoryTab = (typeof ARMORY_TABS)[number];
 
-export const INVENTORY_FILTERS = ["all", "weapon", "relic"] as const;
+export const INVENTORY_FILTERS = ["all", ...ITEM_SLOTS] as const;
 export type InventoryFilter = (typeof INVENTORY_FILTERS)[number];
+
+export const INVENTORY_SORTS = ["slot", "level", "rarity"] as const;
+export type InventorySort = (typeof INVENTORY_SORTS)[number];
+
+export const INVENTORY_SORT_LABELS: Readonly<Record<InventorySort, string>> = { slot: "Slot", level: "Item level", rarity: "Rarity" };
+
+export const INVENTORY_FILTER_LABELS: Readonly<Record<InventoryFilter, string>> = {
+  all: "All",
+  weapon: "Weapons",
+  helmet: "Helmets",
+  chest: "Chests",
+  gloves: "Gloves",
+  boots: "Boots",
+  relic: "Relics",
+};
 
 export interface Page<T> {
   readonly items: readonly T[];
@@ -28,12 +45,59 @@ export function paginate<T>(items: readonly T[], page: number, pageSize: number)
   return { items: items.slice(clamped * pageSize, (clamped + 1) * pageSize), page: clamped, pageCount };
 }
 
-/** Items in one slot (or all), weapons before relics, highest item level first. */
-export function inventoryView(items: readonly ItemInstance[], filter: InventoryFilter): ItemInstance[] {
-  const slotOrder: Readonly<Record<ItemSlot, number>> = { weapon: 0, relic: 1 };
-  return items
-    .filter((item) => filter === "all" || item.slot === filter)
-    .sort((first, second) => slotOrder[first.slot] - slotOrder[second.slot] || second.itemLevel - first.itemLevel);
+const slotRank = (slot: ItemSlot): number => ITEM_SLOTS.indexOf(slot);
+const rarityRank = (rarity: Rarity): number => RARITIES.indexOf(rarity);
+
+function compareBy(sort: InventorySort): (first: ItemInstance, second: ItemInstance) => number {
+  const byLevel = (first: ItemInstance, second: ItemInstance): number => second.itemLevel - first.itemLevel;
+  const byRarity = (first: ItemInstance, second: ItemInstance): number => rarityRank(second.rarity) - rarityRank(first.rarity);
+  const bySlot = (first: ItemInstance, second: ItemInstance): number => slotRank(first.slot) - slotRank(second.slot);
+  switch (sort) {
+    case "slot":
+      return (first, second) => bySlot(first, second) || byLevel(first, second) || byRarity(first, second);
+    case "level":
+      return (first, second) => byLevel(first, second) || byRarity(first, second) || bySlot(first, second);
+    case "rarity":
+      return (first, second) => byRarity(first, second) || byLevel(first, second) || bySlot(first, second);
+    default: {
+      const exhaustiveCheck: never = sort;
+      throw new Error(`Unhandled inventory sort: ${String(exhaustiveCheck)}`);
+    }
+  }
+}
+
+/** Items in one slot (or all), sorted; ties fall back to the other keys. */
+export function inventoryView(items: readonly ItemInstance[], filter: InventoryFilter, sort: InventorySort = "slot"): ItemInstance[] {
+  return items.filter((item) => filter === "all" || item.slot === filter).sort(compareBy(sort));
+}
+
+/** How many owned items each filter shows. */
+export function filterCounts(items: readonly ItemInstance[]): Record<InventoryFilter, number> {
+  const counts: Record<InventoryFilter, number> = { all: items.length, weapon: 0, helmet: 0, chest: 0, gloves: 0, boots: 0, relic: 0 };
+  for (const item of items) counts[item.slot] += 1;
+  return counts;
+}
+
+export interface PaperDollSlot {
+  readonly slot: ItemSlot;
+  readonly item: ItemInstance | null;
+}
+
+/** Every slot with the owned item equipped in it, in paper-doll order. */
+export function paperDoll(items: readonly ItemInstance[], equipped: Readonly<Record<ItemSlot, string | null>>): PaperDollSlot[] {
+  return ITEM_SLOTS.map((slot) => ({ slot, item: items.find((item) => item.id === equipped[slot] && item.slot === slot) ?? null }));
+}
+
+/** The equipped items, empty slots left out. */
+export function equippedItems(items: readonly ItemInstance[], equipped: Readonly<Record<ItemSlot, string | null>>): ItemInstance[] {
+  return paperDoll(items, equipped)
+    .map((entry) => entry.item)
+    .filter((item) => item !== null);
+}
+
+/** Whether an item can go in a slot (drag and drop targets). */
+export function fitsSlot(item: Pick<ItemInstance, "slot">, slot: ItemSlot): boolean {
+  return item.slot === slot;
 }
 
 export type ShopEntryStatus = "owned" | "affordable" | "tooExpensive";

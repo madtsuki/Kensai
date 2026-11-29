@@ -1,45 +1,110 @@
 import * as Phaser from "phaser";
 import { getAudioManager } from "../services/AudioManager";
-import type { Profile } from "../services/ApiService";
+import type { Profile, RunMode } from "../services/ApiService";
 import { getPlatform } from "../platform";
 import { MetaState } from "../state/MetaState";
 import { reportError } from "../services/errorReporting";
-import { HUD_ACCENT_COLOR, HUD_LABEL_COLOR, HUD_VALUE_COLOR, LOOT_STYLE, MENU_SCREEN_STYLE, NEON } from "../config/ui";
+import { ARMORY_STYLE, HUD_ACCENT_COLOR, HUD_FONT_FAMILY, HUD_LABEL_COLOR, HUD_VALUE_COLOR, LOOT_STYLE, MENU_SCREEN_STYLE, NEON } from "../config/ui";
+import { RARITY_COLORS } from "../content/augments";
 import { BALANCE } from "../content/balance";
-import { itemIconKey } from "../shared/loot/catalog";
-import { describeItem, itemName, salvageValue, type ItemInstance } from "../shared/loot/items";
+import { heroFacesetKey, PLAYER_CHARACTER_ID } from "../content/heroes";
+import { itemIconKey, ITEM_SLOT_LABELS, type ItemSlot } from "../shared/loot/catalog";
+import { describeItem, describeLoadout, isItemSlot, itemName, salvageValue, type ItemInstance } from "../shared/loot/items";
 import { MenuScreenKit } from "../ui/MenuScreenKit";
-import { INVENTORY_FILTERS, inventoryView, paginate, shopEntries, type ArmoryTab, type InventoryFilter } from "../ui/armoryModel";
+import {
+  equippedItems,
+  filterCounts,
+  fitsSlot,
+  INVENTORY_FILTERS,
+  INVENTORY_SORT_LABELS,
+  INVENTORY_SORTS,
+  inventoryView,
+  paginate,
+  paperDoll,
+  shopEntries,
+  type ArmoryTab,
+  type InventoryFilter,
+  type InventorySort,
+} from "../ui/armoryModel";
 
-const PAGE_SIZE = 8;
-const ICON_SIZE = 28;
+const SHOP_PAGE_SIZE = 8;
+const STYLE = ARMORY_STYLE;
+const GRID_PAGE_SIZE = STYLE.grid.columns * STYLE.grid.rows;
+const GRID_WIDTH = STYLE.grid.columns * (STYLE.grid.cell + STYLE.grid.gap) - STYLE.grid.gap;
+const GRID_CENTER_X = STYLE.grid.left + GRID_WIDTH / 2;
+const DOLL_CENTER_X = STYLE.doll.left + STYLE.doll.width / 2;
+
+/** Paper-doll position of each slot: column (-1 left, 1 right) and row. */
+const SLOT_POSITIONS: Readonly<Record<ItemSlot, { readonly column: -1 | 1; readonly row: number }>> = {
+  helmet: { column: -1, row: 0 },
+  chest: { column: -1, row: 1 },
+  gloves: { column: -1, row: 2 },
+  weapon: { column: 1, row: 0 },
+  boots: { column: 1, row: 1 },
+  relic: { column: 1, row: 2 },
+};
 
 const TABS: ReadonlyArray<{ readonly id: ArmoryTab; readonly label: string }> = [
   { id: "inventory", label: "Inventory" },
   { id: "shop", label: "Unlocks" },
 ];
 
-const FILTER_LABELS: Readonly<Record<InventoryFilter, string>> = { all: "All", weapon: "Weapons", relic: "Relics" };
+type DragArgs = [Phaser.Input.Pointer, Phaser.GameObjects.GameObject];
+type DragMoveArgs = [Phaser.Input.Pointer, Phaser.GameObjects.GameObject, number, number];
+type DropArgs = [Phaser.Input.Pointer, Phaser.GameObjects.GameObject, Phaser.GameObjects.GameObject];
+
+/** Where a dragged item came from or was dropped: a paper-doll slot or the bag. */
+type DragPlace = ItemSlot | "bag";
 
 type LoadState = { readonly status: "loading" } | { readonly status: "offline" } | { readonly status: "error" } | { readonly status: "ready"; readonly profile: Profile };
 
 export interface ArmoryData {
   readonly tab?: ArmoryTab;
+  /** Back returns here instead of the main menu (hero select's "Change gear"). */
+  readonly returnTo?: { readonly scene: "HeroSelectScene"; readonly mode: RunMode };
+}
+
+function isDragPlace(value: unknown): value is DragPlace {
+  return value === "bag" || (typeof value === "string" && isItemSlot(value));
+}
+
+function slotCenter(slot: ItemSlot): { readonly x: number; readonly y: number } {
+  const position = SLOT_POSITIONS[slot];
+  return { x: DOLL_CENTER_X + position.column * STYLE.slotColumnOffset, y: STYLE.slotRowsTop + position.row * STYLE.slotRowSpacing };
+}
+
+function cellCenter(index: number): { readonly x: number; readonly y: number } {
+  const column = index % STYLE.grid.columns;
+  const row = Math.floor(index / STYLE.grid.columns);
+  const step = STYLE.grid.cell + STYLE.grid.gap;
+  return { x: STYLE.grid.left + column * step + STYLE.grid.cell / 2, y: STYLE.grid.top + row * step + STYLE.grid.cell / 2 };
 }
 
 /**
- * The profile page's inventory and unlock shop, in the game: equip and salvage
- * loot, buy unlocks with souls. Medals and exclusives live in Records.
+ * The profile page's inventory and unlock shop, in the game. The inventory is a
+ * paper doll: equipped items sit in their slots around the hero, the rest fill
+ * the bag grid. Drag an item onto its slot to equip it, drag it back to the bag
+ * to take it off; a click selects it for details, a double click equips it.
+ * Medals and exclusives live in Records.
  */
 export class ArmoryScene extends Phaser.Scene {
   private kit: MenuScreenKit | null = null;
   private state: LoadState = { status: "loading" };
   private tab: ArmoryTab = "inventory";
+  private returnTo: ArmoryData["returnTo"] = undefined;
   private filter: InventoryFilter = "all";
+  private sort: InventorySort = "slot";
   private page = 0;
+  private selectedId: string | null = null;
   private confirmingSalvage: string | null = null;
   private busy = false;
   private notice = "";
+  /** Slot frames, redrawn to light up valid targets while dragging. */
+  private slotFrames = new Map<ItemSlot, Phaser.GameObjects.Graphics>();
+  private dragMoved = false;
+  /** A drop waits for dragend, so the dragged object isn't destroyed mid-event. */
+  private pendingDrop: { readonly itemId: string; readonly from: DragPlace; readonly to: DragPlace } | null = null;
+  private lastClick: { readonly itemId: string; readonly time: number } | null = null;
 
   constructor() {
     super({ key: "ArmoryScene" });
@@ -47,17 +112,32 @@ export class ArmoryScene extends Phaser.Scene {
 
   init(data: ArmoryData) {
     this.tab = data.tab ?? "inventory";
+    this.returnTo = data.returnTo;
     this.filter = "all";
+    this.sort = "slot";
     this.page = 0;
+    this.selectedId = null;
     this.confirmingSalvage = null;
     this.busy = false;
     this.notice = "";
+    this.pendingDrop = null;
+    this.lastClick = null;
     this.state = { status: "loading" };
   }
 
   create() {
     this.kit = new MenuScreenKit(this);
+    this.input.dragDistanceThreshold = STYLE.dragThreshold;
+    this.input.on(Phaser.Input.Events.DRAG_START, this.onDragStart, this);
+    this.input.on(Phaser.Input.Events.DRAG, this.onDrag, this);
+    this.input.on(Phaser.Input.Events.DROP, this.onDrop, this);
+    this.input.on(Phaser.Input.Events.DRAG_END, this.onDragEnd, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.input.off(Phaser.Input.Events.DRAG_START, this.onDragStart, this);
+      this.input.off(Phaser.Input.Events.DRAG, this.onDrag, this);
+      this.input.off(Phaser.Input.Events.DROP, this.onDrop, this);
+      this.input.off(Phaser.Input.Events.DRAG_END, this.onDragEnd, this);
+      this.slotFrames.clear();
       this.kit?.clear();
       this.kit = null;
     });
@@ -89,6 +169,7 @@ export class ArmoryScene extends Phaser.Scene {
     const kit = this.kit;
     if (kit === null) return;
     kit.clear();
+    this.slotFrames.clear();
     const meta = MetaState.get();
     const profile = this.state.status === "ready" ? this.state.profile : null;
     kit.title("Armory", `${profile?.souls ?? meta.getSouls()} souls`, "武器庫  ·  GEAR AND UNLOCKS");
@@ -101,7 +182,8 @@ export class ArmoryScene extends Phaser.Scene {
     });
     kit.back(() => {
       getAudioManager(this)?.playSfx("menuCancel");
-      this.scene.start("MenuScene");
+      if (this.returnTo === undefined) this.scene.start("MenuScene");
+      else this.scene.start(this.returnTo.scene, { mode: this.returnTo.mode });
     });
 
     switch (this.state.status) {
@@ -140,45 +222,217 @@ export class ArmoryScene extends Phaser.Scene {
   }
 
   private renderInventory(kit: MenuScreenKit, profile: Profile): void {
-    const meta = MetaState.get();
-    const equipped = meta.getEquipped();
-    kit.text(kit.rowLeft, MENU_SCREEN_STYLE.contentTop - 14, `${profile.items.length}/${BALANCE.loot.inventoryCap} items · tier ${profile.maxTier} unlocked`, "12px", HUD_LABEL_COLOR);
+    const equipped = MetaState.get().getEquipped();
+    this.renderDoll(kit, profile.items, equipped);
+
+    const equippedIds = new Set(Object.values(equipped).filter((id) => id !== null));
+    const bag = profile.items.filter((item) => !equippedIds.has(item.id));
+    kit.text(STYLE.grid.left, STYLE.headerY, `${profile.items.length}/${BALANCE.loot.inventoryCap} items · tier ${profile.maxTier} unlocked`, "12px", HUD_LABEL_COLOR);
+    kit.button(STYLE.grid.left + GRID_WIDTH - 90, STYLE.headerY, 180, `SORT: ${INVENTORY_SORT_LABELS[this.sort].toUpperCase()}`, true, () => {
+      this.sort = INVENTORY_SORTS[(INVENTORY_SORTS.indexOf(this.sort) + 1) % INVENTORY_SORTS.length] ?? "slot";
+      this.page = 0;
+      this.render();
+    });
+    const counts = filterCounts(bag);
     INVENTORY_FILTERS.forEach((filter, index) => {
-      kit.chip(kit.rowRight - 250 + index * 104, MENU_SCREEN_STYLE.contentTop - 14, 96, FILTER_LABELS[filter].toUpperCase(), filter === this.filter, () => {
+      const x = STYLE.grid.left + STYLE.filterWidth / 2 + index * STYLE.filterSpacing;
+      const label = filter === "all" ? "ALL" : ITEM_SLOT_LABELS[filter].toUpperCase();
+      kit.chip(x, STYLE.filtersY, STYLE.filterWidth, `${label} ${counts[filter]}`, filter === this.filter, () => {
         this.filter = filter;
         this.page = 0;
         this.render();
       });
     });
 
-    const view = paginate(inventoryView(profile.items, this.filter), this.page, PAGE_SIZE);
-    if (view.items.length === 0) {
-      kit.label(kit.centerX, 340, "No loot yet. Clear a floor's boss on a standard run.", "14px");
-      kit.label(kit.centerX, 368, "Daily runs are gear-free.", "12px");
+    // The whole bag area takes items dragged off the doll.
+    const gridHeight = STYLE.grid.rows * (STYLE.grid.cell + STYLE.grid.gap) - STYLE.grid.gap;
+    const bagZone = kit.add(this.add.zone(GRID_CENTER_X, STYLE.grid.top + gridHeight / 2, GRID_WIDTH + 16, gridHeight + 16).setRectangleDropZone(GRID_WIDTH + 16, gridHeight + 16));
+    bagZone.setData("place", "bag");
+
+    const view = paginate(inventoryView(bag, this.filter, this.sort), this.page, GRID_PAGE_SIZE);
+    for (let index = 0; index < GRID_PAGE_SIZE; index += 1) {
+      const center = cellCenter(index);
+      const item = view.items[index];
+      const selected = item !== undefined && item.id === this.selectedId;
+      kit.panel(center.x, center.y, STYLE.grid.cell, STYLE.grid.cell, item === undefined ? undefined : RARITY_COLORS[item.rarity], selected);
+      if (item !== undefined) this.addItemIcon(kit, item, center.x, center.y, STYLE.cellIconSize, "bag");
     }
-    view.items.forEach((item, index) => {
-      const y = kit.row(index, equipped[item.slot] === item.id ? NEON.teal : undefined) + 4;
-      const icon = kit.add(this.add.image(kit.rowLeft + 26, y, itemIconKey(item.baseId)));
-      icon.setScale(ICON_SIZE / Math.max(icon.width, icon.height, 1));
-      kit.text(kit.rowLeft + 52, y - 9, `${itemName(item)}  ilvl ${item.itemLevel}`, "14px", LOOT_STYLE.rarityTextColors[item.rarity]);
-      kit.text(kit.rowLeft + 52, y + 11, describeItem(item).join(" · "), "11px", HUD_LABEL_COLOR);
-      const isEquipped = equipped[item.slot] === item.id;
-      kit.button(kit.rowRight - 250, y, 120, isEquipped ? "EQUIPPED" : "EQUIP", true, () => this.toggleEquip(item));
-      const confirming = this.confirmingSalvage === item.id;
-      kit.button(kit.rowRight - 90, y, 150, confirming ? `CONFIRM +${salvageValue(item)}` : "SALVAGE", !isEquipped && !this.busy, () => void this.salvage(item));
-    });
+    if (bag.length === 0) {
+      const message = profile.items.length === 0 ? "No loot yet. Clear a floor's boss on a standard run." : "Everything you own is equipped.";
+      kit.label(GRID_CENTER_X, STYLE.grid.top + gridHeight / 2, message, "13px", HUD_VALUE_COLOR);
+    }
     kit.pager(view.page, view.pageCount, (page) => {
       this.page = page;
       this.confirmingSalvage = null;
       this.render();
     });
+    this.renderDetail(kit, profile.items, equipped);
+  }
+
+  private renderDoll(kit: MenuScreenKit, items: readonly ItemInstance[], equipped: Readonly<Record<ItemSlot, string | null>>): void {
+    const doll = STYLE.doll;
+    kit.panel(DOLL_CENTER_X, doll.top + doll.height / 2, doll.width, doll.height, NEON.purple);
+    kit.heading(DOLL_CENTER_X, STYLE.headerY, "Equipped");
+    const meta = MetaState.get();
+    const heroId = meta.getSelectedHeroId() ?? PLAYER_CHARACTER_ID;
+    kit.add(this.add.image(DOLL_CENTER_X, STYLE.slotRowsTop + STYLE.slotRowSpacing, heroFacesetKey(meta.getSkin(heroId))).setScale(STYLE.portraitScale));
+
+    for (const entry of paperDoll(items, equipped)) {
+      const center = slotCenter(entry.slot);
+      const frame = kit.panel(center.x, center.y, STYLE.slotSize, STYLE.slotSize, entry.item === null ? undefined : RARITY_COLORS[entry.item.rarity], entry.item?.id === this.selectedId);
+      this.slotFrames.set(entry.slot, frame);
+      const zone = kit.add(this.add.zone(center.x, center.y, STYLE.slotSize, STYLE.slotSize).setRectangleDropZone(STYLE.slotSize, STYLE.slotSize));
+      zone.setData("place", entry.slot);
+      kit.label(center.x, center.y + STYLE.slotSize / 2 + 10, ITEM_SLOT_LABELS[entry.slot].toUpperCase(), "10px", NEON.text.label).setLetterSpacing(2);
+      if (entry.item === null) {
+        kit.label(center.x, center.y, "EMPTY", "9px", NEON.text.faint).setAlpha(STYLE.emptySlotAlpha + 0.4);
+      } else {
+        this.addItemIcon(kit, entry.item, center.x, center.y, STYLE.slotIconSize, entry.slot);
+      }
+    }
+
+    const totals = describeLoadout(equippedItems(items, equipped));
+    kit.label(DOLL_CENTER_X, STYLE.totalsTop, "GEAR TOTALS", "11px", NEON.text.label).setLetterSpacing(3);
+    kit.add(
+      this.add
+        .text(DOLL_CENTER_X, STYLE.totalsTop + 16, totals.length === 0 ? "Nothing equipped. Drag items onto their slots." : totals.join("\n"), {
+          fontSize: "11px",
+          color: totals.length === 0 ? NEON.text.faint : NEON.text.body,
+          fontFamily: HUD_FONT_FAMILY,
+          align: "center",
+          lineSpacing: 3,
+          wordWrap: { width: STYLE.totalsWrap },
+        })
+        .setOrigin(0.5, 0)
+    );
+  }
+
+  /** A draggable item icon; `from` says where it sits (a doll slot or the bag). */
+  private addItemIcon(kit: MenuScreenKit, item: ItemInstance, x: number, y: number, size: number, from: DragPlace): void {
+    const icon = kit.add(this.add.image(x, y, itemIconKey(item.baseId)));
+    icon.setScale(size / Math.max(icon.width, icon.height, 1));
+    icon.setInteractive({ draggable: true, useHandCursor: true });
+    icon.setData("itemId", item.id);
+    icon.setData("from", from);
+    icon.on(Phaser.Input.Events.POINTER_DOWN, () => {
+      this.dragMoved = false;
+    });
+    // The pointer's own timestamp: the scene clock only moves once per frame, too coarse for double clicks.
+    icon.on(Phaser.Input.Events.POINTER_UP, (pointer: Phaser.Input.Pointer) => {
+      if (!this.dragMoved) this.clickItem(item, pointer.upTime);
+    });
+  }
+
+  private clickItem(item: ItemInstance, time: number): void {
+    const doubleClick = this.lastClick !== null && this.lastClick.itemId === item.id && time - this.lastClick.time <= STYLE.doubleClickMs;
+    this.lastClick = doubleClick ? null : { itemId: item.id, time };
+    this.selectedId = item.id;
+    this.confirmingSalvage = null;
+    if (doubleClick) {
+      this.toggleEquip(item);
+      return;
+    }
+    this.render();
+  }
+
+  private renderDetail(kit: MenuScreenKit, items: readonly ItemInstance[], equipped: Readonly<Record<ItemSlot, string | null>>): void {
+    const { centerY, height } = STYLE.detail;
+    const item = items.find((candidate) => candidate.id === this.selectedId) ?? null;
+    kit.panel(GRID_CENTER_X, centerY, GRID_WIDTH, height, item === null ? undefined : RARITY_COLORS[item.rarity]);
+    if (item === null) {
+      kit.label(GRID_CENTER_X, centerY - 8, "Drag an item onto its slot to equip it, or back to the bag to take it off.", "12px", HUD_LABEL_COLOR);
+      kit.label(GRID_CENTER_X, centerY + 14, "Click an item for details · double-click to equip", "11px", NEON.text.faint);
+      return;
+    }
+    const left = GRID_CENTER_X - GRID_WIDTH / 2 + 20;
+    const top = centerY - height / 2;
+    const icon = kit.add(this.add.image(left + 22, centerY, itemIconKey(item.baseId)));
+    icon.setScale(STYLE.slotIconSize / Math.max(icon.width, icon.height, 1));
+    kit.text(left + 56, top + 18, `${itemName(item)}  ·  ${ITEM_SLOT_LABELS[item.slot]}  ·  ilvl ${item.itemLevel}`, "14px", LOOT_STYLE.rarityTextColors[item.rarity]);
+    kit.add(
+      this.add
+        .text(left + 56, top + 34, describeItem(item).join("\n"), { fontSize: "11px", color: NEON.text.body, fontFamily: HUD_FONT_FAMILY, lineSpacing: 2, wordWrap: { width: GRID_WIDTH - 260 } })
+        .setOrigin(0, 0)
+    );
+    const isEquipped = equipped[item.slot] === item.id;
+    const right = GRID_CENTER_X + GRID_WIDTH / 2 - 80;
+    kit.button(right, centerY - 22, 140, isEquipped ? "UNEQUIP" : "EQUIP", !this.busy, () => this.toggleEquip(item));
+    const confirming = this.confirmingSalvage === item.id;
+    kit.button(right, centerY + 22, 140, confirming ? `CONFIRM +${salvageValue(item)}` : "SALVAGE", !isEquipped && !this.busy, () => void this.salvage(item));
+  }
+
+  private onDragStart(...args: DragArgs): void {
+    const [, object] = args;
+    if (!(object instanceof Phaser.GameObjects.Image)) return;
+    const itemId: unknown = object.getData("itemId");
+    const item = this.ownedItem(itemId);
+    if (item === null) return;
+    this.dragMoved = true;
+    object.setDepth(STYLE.dragDepth);
+    object.setScale((STYLE.slotIconSize / Math.max(object.width, object.height, 1)) * 1.1);
+    // Light up the slot this item fits.
+    for (const [slot, frame] of this.slotFrames) {
+      if (fitsSlot(item, slot)) frame.lineStyle(2, STYLE.validSlotColor, 1).strokeRect(-STYLE.slotSize / 2 - 2, -STYLE.slotSize / 2 - 2, STYLE.slotSize + 4, STYLE.slotSize + 4);
+    }
+  }
+
+  private onDrag(...args: DragMoveArgs): void {
+    const [, object, dragX, dragY] = args;
+    if (object instanceof Phaser.GameObjects.Image) object.setPosition(dragX, dragY);
+  }
+
+  private onDrop(...args: DropArgs): void {
+    const [, object, zone] = args;
+    const itemId: unknown = object.getData("itemId");
+    const from: unknown = object.getData("from");
+    const to: unknown = zone.getData("place");
+    if (typeof itemId === "string" && isDragPlace(from) && isDragPlace(to)) this.pendingDrop = { itemId, from, to };
+  }
+
+  private onDragEnd(): void {
+    const drop = this.pendingDrop;
+    this.pendingDrop = null;
+    // Re-render on the next tick: the dragged icon is still in Phaser's hands during this event.
+    this.time.delayedCall(0, () => {
+      if (drop !== null) this.applyDrop(drop.itemId, drop.from, drop.to);
+      else this.render();
+    });
+  }
+
+  private applyDrop(itemId: string, from: DragPlace, to: DragPlace): void {
+    const item = this.ownedItem(itemId);
+    if (item === null || from === to) {
+      this.render();
+      return;
+    }
+    const meta = MetaState.get();
+    this.notice = "";
+    if (to === "bag") {
+      meta.equip(item.slot, null);
+      getAudioManager(this)?.playSfx("menuCancel");
+    } else if (fitsSlot(item, to)) {
+      meta.equip(to, item.id);
+      getAudioManager(this)?.playSfx("menuAccept");
+    } else {
+      this.notice = `${itemName(item)} goes in the ${ITEM_SLOT_LABELS[item.slot].toLowerCase()} slot.`;
+    }
+    this.selectedId = item.id;
+    this.confirmingSalvage = null;
+    this.render();
+  }
+
+  private ownedItem(itemId: unknown): ItemInstance | null {
+    if (typeof itemId !== "string" || this.state.status !== "ready") return null;
+    return this.state.profile.items.find((item) => item.id === itemId) ?? null;
   }
 
   private toggleEquip(item: ItemInstance): void {
     const meta = MetaState.get();
-    meta.equip(item.slot, meta.getEquipped()[item.slot] === item.id ? null : item.id);
-    getAudioManager(this)?.playSfx("menuAccept");
+    const equipping = meta.getEquipped()[item.slot] !== item.id;
+    meta.equip(item.slot, equipping ? item.id : null);
+    getAudioManager(this)?.playSfx(equipping ? "menuAccept" : "menuCancel");
     this.confirmingSalvage = null;
+    this.notice = "";
     this.render();
   }
 
@@ -199,6 +453,7 @@ export class ArmoryScene extends Phaser.Scene {
         MetaState.get().applyServerProfile(result.profile);
         this.state = { status: "ready", profile: result.profile };
         this.notice = `+${result.souls} souls`;
+        this.selectedId = null;
         getAudioManager(this)?.playSfx("coin");
       }
     } catch (error) {
@@ -211,7 +466,7 @@ export class ArmoryScene extends Phaser.Scene {
 
   private renderShop(kit: MenuScreenKit, profile: Profile): void {
     kit.text(kit.rowLeft, MENU_SCREEN_STYLE.contentTop - 14, "Unlocks add no stat power; loot does, on standard runs only.", "12px", HUD_LABEL_COLOR);
-    const view = paginate(shopEntries(profile), this.page, PAGE_SIZE);
+    const view = paginate(shopEntries(profile), this.page, SHOP_PAGE_SIZE);
     view.items.forEach((entry, index) => {
       const y = kit.row(index);
       kit.text(kit.rowLeft + 20, y - 9, entry.unlock.name, "14px", HUD_VALUE_COLOR);
@@ -248,5 +503,4 @@ export class ArmoryScene extends Phaser.Scene {
     this.busy = false;
     this.render();
   }
-
 }
