@@ -169,6 +169,8 @@ export interface StatsTotals {
   readonly deepestFloor: number;
   /** Fighting rooms cleared in unflagged runs: the denominator of lifetime medal rates. Missing on older rows. */
   readonly fightingRoomsCleared?: number;
+  /** Every XP point earned in unflagged runs, never reset (shared/lifetimeXp.ts). Missing on older rows. */
+  readonly lifetimeXp?: number;
 }
 
 /** Persistent meta progression per user. */

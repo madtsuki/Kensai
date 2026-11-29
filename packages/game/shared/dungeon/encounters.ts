@@ -2,6 +2,7 @@ import type { Rng } from "../../core/rng";
 import { MONSTER_PROFILES } from "../../content/enemies/monsters";
 import type { EncounterWave, FloorTheme, RoomType } from "./types";
 import { BALANCE } from "../../content/balance";
+import { endlessDepth } from "./floors";
 
 /** Enemies that can appear on each floor theme. Bosses live in content/bosses.ts. */
 export const THEME_ENEMY_POOLS: Readonly<Record<FloorTheme, readonly string[]>> = {
@@ -18,9 +19,10 @@ export function enemyCost(enemyId: string): number {
   return Math.max(1, profile.xp);
 }
 
-/** Base budget for a combat room on a floor; grows each floor. */
+/** Base budget for a combat room on a floor; grows each floor, and compounds on endless floors. */
 export function floorDifficulty(floor: number): number {
-  return BALANCE.encounters.baseBudget + (floor - 1) * BALANCE.encounters.budgetPerFloor;
+  const linear = BALANCE.encounters.baseBudget + (floor - 1) * BALANCE.encounters.budgetPerFloor;
+  return linear * (1 + BALANCE.endless.budgetGrowth) ** endlessDepth(floor);
 }
 
 export function roomBudget(floor: number, type: RoomType): number {
@@ -29,14 +31,19 @@ export function roomBudget(floor: number, type: RoomType): number {
 
 export const MAX_ENEMIES_PER_WAVE = BALANCE.encounters.maxEnemiesPerWave;
 
+/** Wave size cap on a floor: endless floors allow one more enemy each, up to a ceiling. */
+export function maxEnemiesPerWave(floor: number): number {
+  return Math.min(BALANCE.endless.maxEnemiesPerWave, MAX_ENEMIES_PER_WAVE + endlessDepth(floor));
+}
+
 /**
  * Split a budget into waves of enemies from the theme pool. Deterministic for
  * a given rng state. Every enemy's cost fits the remaining budget.
  */
-export function planWaves(budget: number, theme: FloorTheme, rng: Rng): EncounterWave[] {
+export function planWaves(budget: number, theme: FloorTheme, rng: Rng, maxPerWave: number = MAX_ENEMIES_PER_WAVE): EncounterWave[] {
   if (budget <= 0) return [];
   const pool = THEME_ENEMY_POOLS[theme];
-  const waveCount = budget >= 14 ? 3 : budget >= 7 ? 2 : 1;
+  const waveCount = budget >= 30 ? 4 : budget >= 14 ? 3 : budget >= 7 ? 2 : 1;
   const waves: string[][] = Array.from({ length: waveCount }, () => []);
   let remaining = budget;
   let waveIndex = 0;
@@ -47,8 +54,8 @@ export function planWaves(budget: number, theme: FloorTheme, rng: Rng): Encounte
     if (affordable.length === 0) break;
     const wave = waves[waveIndex];
     if (wave === undefined) break;
-    if (wave.length >= MAX_ENEMIES_PER_WAVE) {
-      if (waves.every((candidate) => candidate.length >= MAX_ENEMIES_PER_WAVE)) break;
+    if (wave.length >= maxPerWave) {
+      if (waves.every((candidate) => candidate.length >= maxPerWave)) break;
       waveIndex = (waveIndex + 1) % waveCount;
       continue;
     }

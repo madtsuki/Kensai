@@ -147,6 +147,7 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `packages/settings/consent.ts`, `apps/website/components/ConsentBanner.tsx`, `apps/website/components/LegalLinks.tsx` | Consent (analytics, ads; off until chosen, GPC honored), banner, footer and legal links; see `docs/CONSENT.md` |
 | `apps/website/lib/legal.ts`, `apps/website/lib/retention.ts` | Minimum age; data retention (analytics events pruned after 13 months) |
 | `docs/LAUNCH.md` | Manual launch checklist (itch.io, CrazyGames, domain, balance pass) |
+| `apps/website/app/admin/layout.tsx`, `apps/website/app/admin/page.tsx`, `apps/website/lib/adminOverview.ts` | Admin menu (Overview, Analytics, Flags & bans) and the admin home: player, run and flag counts, deepest floor, latest runs |
 | `apps/website/app/admin/analytics` | Dashboard (D1 retention, median floor/run length, ad completion, deaths by floor, cheat-signal flags and distributions) for ADMIN_EMAILS |
 | `apps/website/app/admin/flags`, `apps/website/lib/shadowban.ts`, `apps/website/lib/admin.ts` | Shadowbans: suspicious runs are flagged on submit, players with 3 flagged runs are shadowbanned; both are hidden from everyone else's leaderboards but still shown to the player. Admin review page (flag/unflag, ban/unban, medal outliers) via server actions; `currentAdmin()` guards admin pages |
 | `apps/website/lib/rewards.ts`, `apps/website/lib/medalSignals.ts` | Medal persistence: unflagged runs add their cleared rooms' medals to `player_profiles.medal_totals`; exclusive unlocks they earn go to `pending_rewards` and are granted (or voided if the run or player got flagged) on the first profile load after a 24h hold. Lifetime medal rates per fighting room list players for review on `admin/flags` |
@@ -162,21 +163,24 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `apps/website/components/GuestSession.tsx` | Guest sign-in (cookie on web, bearer token on CrazyGames), settings and profile sync for /kensai pages |
 | `packages/game/state/types.ts` | Run counters, initial talent ranks |
 | `packages/game/services/ApiService.ts`, `packages/api-client/apiFetch.ts` | All API calls go through here; `apiFetch` adds the API base URL (`NEXT_PUBLIC_API_BASE_URL`) and the bearer token |
-| `packages/game/ui/` | HUD (HP, level/XP, shield, gold), Minimap, TalentTreeOverlay (also the floor-complete screen, with the floor's banked loot), DraftOverlay, PauseOverlay, DamageNumbers, MedalToast, ItemToast (banked loot), OverlayKit |
+| `packages/game/ui/` | HUD (HP, level/XP, shield, gold), Minimap, TalentTreeOverlay (also the floor-complete screen, with the floor's banked loot), DraftOverlay (choices armed after a grace period, full click to pick: `pickGate.ts`), PauseOverlay, DamageNumbers, MedalToast, ItemToast (banked loot), OverlayKit |
+| `packages/game/shared/lifetimeXp.ts` | Lifetime XP (every XP point earned, from the run log's level and `xp`, tallied server side into `stats_totals.lifetimeXp`) and the unlimited account level |
+| `scripts/generate-ui-sounds.mjs` | Synthesizes Kensai's own UI sounds (level-up ding, room-clear ding, draft chime) into `apps/website/public/assets/Audio/Sounds/Kensai/` |
 | `packages/game/shared/loot/`, `apps/website/lib/loot.ts` | Persistent loot: difficulty tiers (`tiers.ts`: enemy scaling, item level ranges, rarity weights, tier unlock on victory, `gearPower`), weapon and relic bases (`catalog.ts`), item rolls, stat modifiers and relic power (`items.ts`), per-floor drop rolls from a server-only seed (`rollDrops.ts`, `lootSeedFor` in `apps/website/lib/runSeeds.ts`), banked drops from the checkpoints (`banked.ts`: a floor banks on its boss clear). Server helpers: loadout check, inventory cap, grants, salvage |
+| `packages/game/content/medalIcons.ts` | Medal art (pack skill icons), used by the in-game popups (`MedalToast`: left edge, Halo style), the Armory and the profile page |
 | `packages/game/shared/medals.ts`, `packages/game/state/MedalTracker.ts` | Medals (multi-kill chains, rampage streaks, untouchable/flawless rooms, last breath, shadow strike): ids, rarity, rules (`MEDAL_RULES`); the tracker turns kills, damage, dodges and room clears into medals. RunState logs them per room (`RoomLog.medals`), emits `"medal-earned"` and sends each room's counts with its clear checkpoint |
 | `packages/game/builds/` | Augment drafting (`draft.ts`), `AugmentRuntime` (subscribes augment hooks), `ItemRuntime` (subscribes the equipped relic's hooks), `AugmentEffects` interface the scene implements |
 | `packages/game/content/augments.ts` | ~27 augments: rarity, tags, stacks, stat bonuses and/or hook behaviors; shop prices |
 | `packages/game/content/talents.ts` | Per-hero talent trees (ninja, hunter, brawler, monk; 3 tiers, prerequisites) and the XP curve |
 | `packages/game/combat/Volley.ts` | Angle offsets for enemy and boss projectile volleys (fans and evenly spaced rings) |
-| `packages/game/content/bosses.ts` | Giant Slime, Red Samurai, Demon Cyclop: sheets, HP, phases and attack patterns; boss per floor theme |
+| `packages/game/content/bosses.ts` | Giant Slime, Red Samurai, Demon Cyclop: sheets, HP, phases and attack patterns (slam, dash with an end slash, fan, spiral, blade wall `wave`, summon); boss per floor theme. `loaders/assets.test.ts` checks each sheet slices into whole frames |
 | `packages/game/content/balance.ts` | Balance table: enemy/boss scaling, encounter budgets, rewards, shop prices |
 | `packages/game/combat/BossBrain.ts` | Phaser-free boss AI: HP-threshold phases cycling slam/dash/fan/spiral/summon patterns |
 | `packages/game/entities/Boss.ts` | Boss entity executing BossBrain patterns; elites get affixes (fast, shielded, explosive) via `Enemy.affix` |
 | `packages/game/ui/BossHealthBar.ts` | Boss name, faceset and HP bar |
 | `packages/game/combat/StatusEffects.ts` | Burn, poison, bleed, slow (Phaser-free) |
 | `packages/game/entities/Pickup.ts` | Gold, XP gems, hearts, potions with magnet pull |
-| `packages/game/shared/dungeon/` | Phaser-free floor generator (`generateFloor`), room templates, encounter budgets, `FloorPlan` types |
+| `packages/game/shared/dungeon/` | Phaser-free floor generator (`generateFloor`), room templates, encounter budgets, `FloorPlan` types. `floors.ts`: endless floors (`CAMPAIGN_FLOORS` = 3 is the victory, the run goes on to `MAX_FLOOR` = 30; themes and bosses cycle; `endlessDepth` drives the extra scaling in `BALANCE.endless`) |
 | `packages/game/dungeon/` | Runtime: `FloorBuilder` paints a FloorPlan into one tilemap (walls, doors, obstacles); `tiles.ts` theme tile ids |
 | `packages/game/config/scaling.ts` | Enemy HP per floor, rank and tier, `tierDamage` (all damage to the player), room/floor clear points |
 | `packages/game/loaders/DungeonLoader.ts` | Dungeon tilesets, chest, portal, shop heart |
@@ -353,7 +357,7 @@ Anything a player can do or see about their progress on the website, they can do
 |-------|----------|
 | Hero picked in HeroSelectScene | `POST /api/runs` `{ heroId, mode, tier?, loadout?: { weapon?, relic? } }` → `{ runId, seed, floorSeed, boardDate, tier, loadout }`; standard = random seed, daily = the UTC day's seed. Standard runs check the tier against `player_profiles.max_tier` and copy the owned items onto the run; daily runs are tier 1 with no gear. The stored seed stays on the server: `seed` drives the client's random streams, `floorSeed` is floor 1 (`apps/website/lib/runSeeds.ts`) |
 | Room entered or cleared (ranked runs) | `POST /api/runs/:id/checkpoint` `{ seq, kind, floor, roomId, medals? }` (medal counts only on clears), queued in order by `RunState` (`packages/game/state/CheckpointQueue.ts`); the server stamps its own time and checks it (`packages/game/shared/validation/checkpoints.ts`). A boss clear returns `nextFloorSeed` and, on standard runs, `floorDrops` (a preview of the floor's banked loot). A checkpoint that can't be delivered makes the run unranked (never submitted) |
-| Run ends (death, quit, victory) | `POST /api/runs/:id/complete` with `RunState.toRunLog()`; the server regenerates floors, checks the log against the stored checkpoints, validates (`packages/game/shared/validation/validateRun.ts`) and computes the score → rank (on its mode and tier board), score, souls, `drops` (banked loot granted), `salvageSouls`, `maxTier` |
+| Run ends (death, quit, floor 30 cleared) | `POST /api/runs/:id/complete` with `RunState.toRunLog()`; the server regenerates floors, checks the log against the stored checkpoints, validates (`packages/game/shared/validation/validateRun.ts`) and computes the score → rank (on its mode and tier board), score, souls, `drops` (banked loot granted), `salvageSouls`, `maxTier` |
 | Page load (/kensai), Armory opened | `GET /api/profile` → souls, unlocks, items and max tier into `MetaState` |
 | Item salvaged (profile page, Armory) | `POST /api/profile/salvage` `{ itemId }` → souls (`BALANCE.loot.salvageSouls`) |
 | Unlock bought (hero select, Armory or profile page) | `POST /api/profile/unlock` (exclusives with a medal `requirement` are refused: they are earned, never bought) |
@@ -370,7 +374,7 @@ Anything a player can do or see about their progress on the website, they can do
 | `verifications` | Email verification and password reset values |
 | `auth_rate_limits` | Better Auth's per-IP limits on `/api/auth/*` |
 | `runs` | One row per run: seed (server only), mode, hero, `tier`, `loadout` (items equipped at start), status (active → submitted/rejected), result, score, souls, server-timestamped `checkpoints`, `suspicion` report, `flagged` (hidden from others' boards) |
-| `player_profiles` | Souls, unlocks, stat totals (incl. fighting rooms cleared), lifetime medal totals, `max_tier` per user |
+| `player_profiles` | Souls, unlocks, stat totals (incl. fighting rooms cleared and lifetime XP), lifetime medal totals, `max_tier` per user |
 | `player_items` | Loot a player owns: base, slot, rarity, item level, quality, extra lines. Granted on submit for unflagged standard runs (one row per run, floor and drop); over the inventory cap drops become souls. Flagging a run on `admin/flags` deletes its items |
 | `pending_rewards` | Exclusive unlocks earned with medals, on hold until `grant_at`; one per user and unlock |
 | `user_settings` | Game settings JSON |
@@ -461,8 +465,8 @@ If you modify any files/styles/structures/configurations/workflows mentioned in 
 
 | Term | Meaning |
 |---|---|
-| **Run** | One attempt from floor 1 until death or victory. Replaces "session" and "round". |
-| **Floor** | One generated dungeon level (graph of rooms) ending in a boss room. |
+| **Run** | One attempt from floor 1 until death, quit or floor 30. Replaces "session" and "round". |
+| **Floor** | One generated dungeon level (graph of rooms) ending in a boss room. Floors 1-3 are the campaign (beating floor 3 is the victory); deeper floors are endless. |
 | **Room template** | Hand-made room layout (walls, doors, spawn markers, props). |
 | **Talent** | Per-hero tree node; points come from leveling up during a run. Resets each run. |
 | **Augment** | Random drafted modifier (pick 1 of 3) with rarity and tags. Resets each run. |

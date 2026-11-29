@@ -21,6 +21,7 @@ import { checkLogAgainstCheckpoints, CheckpointTracker, type RecordedCheckpoint 
 import { floorPlanner, floorSeedFor, lootSeedFor } from "@/lib/runSeeds";
 import { checkMedals } from "@kensai/game/shared/validation/medals";
 import { addMedalTotals, newExclusives, persistedMedals, REWARD_HOLD_MS } from "@/lib/rewards";
+import { runXp } from "@kensai/game/shared/lifetimeXp";
 
 const idSchema = z.uuid();
 const countSchema = z.object({ value: z.coerce.number() });
@@ -180,6 +181,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
             floorReached: log.floorReached,
             victory: log.victory,
             fightingRoomsCleared: flagged ? 0 : validation.fightingRoomsCleared,
+            xp: flagged ? 0 : runXp(log.level, log.xp),
           }),
           updatedAt: new Date(),
         })

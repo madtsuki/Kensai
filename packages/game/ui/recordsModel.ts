@@ -1,4 +1,5 @@
 import type { Profile, RunHistoryEntry } from "../services/ApiService";
+import { accountLevel } from "../shared/lifetimeXp";
 import { HERO_PROFILES } from "../content/heroes";
 
 /**
@@ -21,6 +22,8 @@ export function totalCells(profile: Pick<Profile, "totals">): TotalCell[] {
     { label: "Kills", value: profile.totals.kills },
     { label: "Best score", value: profile.totals.bestScore },
     { label: "Deepest floor", value: profile.totals.deepestFloor },
+    { label: "Lifetime XP", value: profile.totals.lifetimeXp },
+    { label: "Account level", value: accountLevel(profile.totals.lifetimeXp).level },
   ];
 }
 
@@ -41,7 +44,8 @@ export function historyRow(entry: RunHistoryEntry): HistoryRow {
     Date: new Date(entry.startedAt).toLocaleDateString(),
     Hero: HERO_PROFILES[entry.heroId]?.displayName ?? entry.heroId,
     Mode: entry.mode === "daily" ? "Daily" : `Tier ${entry.tier}`,
-    Floor: result === null ? "-" : result.victory ? "Victory" : String(result.floorReached),
+    // A star marks runs that beat the campaign (they may have gone deeper).
+    Floor: result === null ? "-" : result.victory ? `${result.floorReached}★` : String(result.floorReached),
     Kills: result === null ? "-" : String(result.kills),
     Status: entry.status.charAt(0).toUpperCase() + entry.status.slice(1),
     Souls: String(entry.soulsEarned),

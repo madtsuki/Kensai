@@ -119,6 +119,7 @@ describe("checkLogAgainstCheckpoints", () => {
     damageTaken: 0,
     revives: 0,
     level: 1,
+    xp: 0,
     durationMs: 0,
     clientScore: 0,
   };

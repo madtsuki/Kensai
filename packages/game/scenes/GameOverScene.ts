@@ -60,11 +60,12 @@ export class GameOverScene extends Phaser.Scene {
     const gameState = RunState.get();
     const floorsCleared = gameState.getFloorsCleared();
 
-    // Game Over title
+    // Title: the full descent, a death in the endless floors after a victory, or a plain death.
+    const conquered = data.victory !== true && gameState.isVictory();
     this.add
-      .text(centerX, 120, data.victory === true ? "Victory!" : "Game Over", {
+      .text(centerX, 120, data.victory === true ? "Victory!" : conquered ? `Fell on floor ${gameState.getFloor()}` : "Game Over", {
         fontSize: "36px",
-        color: data.victory === true ? "#ffd23f" : "#ff4444",
+        color: data.victory === true || conquered ? "#ffd23f" : "#ff4444",
         fontFamily: HUD_FONT_FAMILY,
         fontStyle: "bold",
       })

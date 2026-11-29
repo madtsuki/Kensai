@@ -103,6 +103,8 @@ export function addRunToTotals(
     readonly victory: boolean;
     /** Counted only for unflagged runs (pass 0 otherwise), like medal totals. */
     readonly fightingRoomsCleared: number;
+    /** XP the run earned; 0 for flagged runs. */
+    readonly xp: number;
   }
 ): StatsTotals {
   return {
@@ -112,6 +114,7 @@ export function addRunToTotals(
     bestScore: Math.max(totals.bestScore, run.score),
     deepestFloor: Math.max(totals.deepestFloor, run.floorReached),
     fightingRoomsCleared: (totals.fightingRoomsCleared ?? 0) + run.fightingRoomsCleared,
+    lifetimeXp: (totals.lifetimeXp ?? 0) + run.xp,
   };
 }
 

@@ -21,7 +21,7 @@ import { Boss } from "../entities/Boss";
 import { ELITE_AFFIXES, type EliteAffix } from "../entities/Enemy";
 import { BALANCE } from "../content/balance";
 import { ALL_ENEMY_PROFILES } from "../content/enemies";
-import { FLOOR_COUNT } from "../shared/dungeon/generateFloor";
+import { MAX_FLOOR } from "../shared/dungeon/generateFloor";
 import type { EnemyProjectileConfig, HeroProfile } from "../content/types";
 import { Enemy } from "../entities/Enemy";
 import { Monster } from "../entities/Monster";
@@ -682,6 +682,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
   private onBossCleared(room: RoomPlan): void {
     const runState = RunState.get();
     getAudioManager(this)?.playMusic(FLOOR_MUSIC[runState.getFloorPlan().theme]);
+    const center = this.floor.roomCenter(room);
     if (runState.isFinalFloor()) {
       getAudioManager(this)?.playSfx("victory");
       runState.markVictory();
@@ -689,7 +690,12 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
       this.time.delayedCall(800, () => void this.handleGameOver(true));
       return;
     }
-    const center = this.floor.roomCenter(room);
+    if (runState.isCampaignFinale()) {
+      // Victory: tier unlocked and bonus earned, but the dungeon keeps going down.
+      getAudioManager(this)?.playSfx("victory");
+      runState.markVictory();
+      this.announceBanner(center.x, center.y - 40, "VICTORY!  The dungeon goes deeper...", "#ffd23f");
+    }
     const portal = this.add.sprite(center.x, center.y, DUNGEON_TEXTURES.portal).setScale(2).setDepth(4);
     portal.play(PORTAL_ANIMATION);
     let used = false;
@@ -1161,6 +1167,15 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     runState.hooks.emit("onPickup", { kind: pickup.kind, amount: pickup.amount });
   }
 
+  /** Big floating text in the world (victory, endless floors). */
+  private announceBanner(x: number, y: number, message: string, color: string): void {
+    const text = this.add
+      .text(x, y, message, { fontFamily: "monospace", fontSize: "14px", color, stroke: "#000000", strokeThickness: 4 })
+      .setOrigin(0.5, 1)
+      .setDepth(210);
+    this.tweens.add({ targets: text, y: y - 30, alpha: 0, delay: 1800, duration: 1200, onComplete: () => text.destroy() });
+  }
+
   private announceLevelUp(): void {
     getAudioManager(this)?.playSfx("levelUp");
     const text = this.add
@@ -1432,7 +1447,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
   /** Jump forward to a later floor of the same run (floors are generated from the run seed). */
   debugJumpToFloor(floor: number): boolean {
     const runState = this.debugTouch();
-    if (!Number.isInteger(floor) || floor <= runState.getFloor() || floor > FLOOR_COUNT) return false;
+    if (!Number.isInteger(floor) || floor <= runState.getFloor() || floor > MAX_FLOOR) return false;
     while (runState.getFloor() < floor) runState.advanceFloor();
     const data: DungeonSceneData = { runId: this.runId, continueRun: true };
     this.scene.restart(data);

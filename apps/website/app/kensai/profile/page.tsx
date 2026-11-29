@@ -9,6 +9,7 @@ import { MetaState } from "@kensai/game/state/MetaState";
 import { isPurchasable, requirementLabel, UNLOCKS } from "@kensai/game/shared/meta";
 import { MEDAL_IDS, MEDALS, medalCount } from "@kensai/game/shared/medals";
 import { MEDAL_ICONS } from "@kensai/game/content/medalIcons";
+import { accountLevel } from "@kensai/game/shared/lifetimeXp";
 import { AccountCard } from "@/components/AccountCard";
 import { InventoryCard } from "@/components/InventoryCard";
 
@@ -76,13 +77,15 @@ export default function ProfilePage() {
               to keep your runs, souls and unlocks everywhere.
             </div>
           )}
-          <dl className="grid grid-cols-2 sm:grid-cols-5 gap-4 text-center">
+          <dl className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-4 text-center">
             {[
               ["Runs", profile.totals.runs],
               ["Victories", profile.totals.victories],
               ["Kills", profile.totals.kills],
               ["Best score", profile.totals.bestScore],
               ["Deepest floor", profile.totals.deepestFloor],
+              ["Lifetime XP", profile.totals.lifetimeXp ?? 0],
+              ["Account level", accountLevel(profile.totals.lifetimeXp ?? 0).level],
             ].map(([label, value]) => (
               <div key={String(label)} className="rounded-md bg-muted/40 p-3">
                 <dt className="text-xs text-muted-foreground">{label}</dt>

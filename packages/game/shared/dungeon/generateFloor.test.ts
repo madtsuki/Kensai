@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { generateFloor, MAX_ROOMS, MIN_ROOMS, roomAtGrid } from "./generateFloor";
+import { generateFloor, MAX_ROOMS, MIN_ROOMS, roomAtGrid, themeForFloor } from "./generateFloor";
 import { DIRECTION_OFFSETS, OPPOSITE_DIRECTION, type FloorPlan } from "./types";
 import { doorLane, getRoomTemplate, rectsOverlap, ROOM_TEMPLATES } from "./templates";
 import { enemyCost, wavesCost } from "./encounters";
 import { createRng } from "../../core/rng";
-import { planWaves } from "./encounters";
+import { MAX_ENEMIES_PER_WAVE, maxEnemiesPerWave, planWaves } from "./encounters";
 
 const SEEDS = [...Array(60).keys()].map((index) => `SEED${index * 7919}`);
 
@@ -125,6 +125,25 @@ describe("generateFloor", () => {
     expect(generateFloor("X", 1).theme).toBe("dungeon");
     expect(generateFloor("X", 2).theme).toBe("cavern");
     expect(generateFloor("X", 3).theme).toBe("temple");
+  });
+});
+
+describe("endless floors", () => {
+  it("cycle themes and bosses after the campaign", () => {
+    expect(themeForFloor(4)).toBe(themeForFloor(1));
+    expect(themeForFloor(8)).toBe(themeForFloor(2));
+    expect(generateFloor("ENDLESS", 4).theme).toBe("dungeon");
+  });
+
+  it("put more enemies in rooms than the campaign floors", () => {
+    const enemies = (floor: number) =>
+      generateFloor("ENDLESS", floor)
+        .rooms.filter((room) => room.type === "combat")
+        .reduce((sum, room) => sum + room.waves.flat().length, 0) /
+      Math.max(1, generateFloor("ENDLESS", floor).rooms.filter((room) => room.type === "combat").length);
+    expect(enemies(9)).toBeGreaterThan(enemies(3));
+    expect(maxEnemiesPerWave(1)).toBe(MAX_ENEMIES_PER_WAVE);
+    expect(maxEnemiesPerWave(30)).toBeGreaterThan(MAX_ENEMIES_PER_WAVE);
   });
 });
 

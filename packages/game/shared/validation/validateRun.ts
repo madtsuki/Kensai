@@ -1,4 +1,4 @@
-import { generateFloor, FLOOR_COUNT, findRoom } from "../dungeon/generateFloor";
+import { generateFloor, CAMPAIGN_FLOORS, MAX_FLOOR, findRoom } from "../dungeon/generateFloor";
 import { DIRECTION_OFFSETS, type FloorPlan, type RoomPlan } from "../dungeon/types";
 import { computeScore } from "../scoring";
 import { getAugment } from "../../content/augments";
@@ -47,11 +47,16 @@ export function maxKillsForRoom(room: RoomPlan): number {
  * the score. Pure: used by the server; unit tested with synthetic logs.
  */
 export function validateRun(floorSeed: (floor: number) => string, log: RunLog, unlocks: readonly string[] = []): ValidationResult {
-  if (log.floorReached > FLOOR_COUNT) return reject("floor out of range");
-  const expectedCleared = log.victory ? log.floorReached : log.floorReached - 1;
-  if (log.floorsCleared !== expectedCleared) return reject("floors cleared does not match floor reached");
-  if (log.victory && log.floorReached !== FLOOR_COUNT) return reject("victory before the last floor");
-  if (log.bossesKilled > log.floorsCleared) return reject("more bosses than cleared floors");
+  if (log.floorReached > MAX_FLOOR) return reject("floor out of range");
+  // A floor counts as cleared when the player takes its portal. Logs from clients
+  // before endless floors also counted the last floor on victory.
+  const legacyVictory = log.victory && log.floorReached === CAMPAIGN_FLOORS && log.floorsCleared === log.floorReached;
+  if (log.floorsCleared !== log.floorReached - 1 && !legacyVictory) return reject("floors cleared does not match floor reached");
+  // Victory is clearing the campaign's last boss; going deeper requires it.
+  if (log.victory && (log.floorReached < CAMPAIGN_FLOORS || log.bossesKilled < CAMPAIGN_FLOORS)) return reject("victory before the last floor");
+  if (!log.victory && log.floorReached > CAMPAIGN_FLOORS) return reject("past the campaign without a victory");
+  // The current floor's boss may be dead without its portal taken.
+  if (log.bossesKilled > log.floorReached) return reject("more bosses than floors reached");
 
   const plans = new Map<number, FloorPlan>();
   const planFor = (floor: number): FloorPlan => {

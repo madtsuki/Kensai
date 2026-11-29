@@ -4,7 +4,7 @@ import { getDb } from "@kensai/db";
 import { runs, type RunMode } from "@kensai/db/schema";
 import type { FloorPlan } from "@kensai/game/shared/dungeon/types";
 import { floorDropsFor } from "@kensai/game/shared/loot/banked";
-import { FLOOR_COUNT } from "@kensai/game/shared/dungeon/generateFloor";
+import { MAX_FLOOR } from "@kensai/game/shared/dungeon/floors";
 import { sameMedalCounts } from "@kensai/game/shared/medals";
 import {
   checkpointRequestSchema,
@@ -55,7 +55,7 @@ function checkpointResponse(
   const nextFloor = checkpoint.floor + 1;
   return Response.json({
     ok: true,
-    ...(nextFloor <= FLOOR_COUNT ? { nextFloorSeed: floorSeedFor(run.seed, nextFloor) } : {}),
+    ...(nextFloor <= MAX_FLOOR ? { nextFloorSeed: floorSeedFor(run.seed, nextFloor) } : {}),
     ...(banked !== null ? { floorDrops: banked.drops } : {}),
   });
 }

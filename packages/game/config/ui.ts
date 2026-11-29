@@ -164,7 +164,8 @@ export const MEDAL_TOAST_STYLE = {
   inMs: 180,
   holdMs: 2200,
   outMs: 350,
-  depth: 180,
+  /** Above the draft overlay (230), so medals earned by the last kill still show. */
+  depth: 240,
 } as const;
 
 /** Menu screens (Armory, Records, Settings): full-screen scenes off the main menu. */

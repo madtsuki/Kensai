@@ -126,7 +126,7 @@ export function maxScoreForRun(log: RunLog, planFor: (floor: number) => FloorPla
   return computeScore({
     kills,
     eliteKills,
-    bossesKilled: log.floorsCleared,
+    bossesKilled: log.floorReached,
     roomsCleared,
     floorsCleared: log.floorsCleared,
     victory: log.victory,
