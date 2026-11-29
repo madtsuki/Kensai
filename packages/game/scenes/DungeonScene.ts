@@ -545,7 +545,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     if (!runState.clearRoom(room.id)) return;
     runState.hooks.emit("onRoomClear", { roomId: room.id, roomType: room.type });
     Analytics.track("room_clear", { floor: runState.getFloor(), roomType: room.type, kills: runState.getFloorKills() });
-    getAudioManager(this)?.playSfx("roundComplete");
+    getAudioManager(this)?.playSfx("roomClear");
 
     const lootRng = runState.rng.stream("loot");
     const center = this.floor.roomCenter(room);
@@ -998,11 +998,11 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     this.tweens.add({ targets: ring, alpha: 0, duration: 220, onComplete: () => ring.destroy() });
   }
 
-  fireEnemyProjectile(from: Enemy, angle: number, config: EnemyProjectileConfig): void {
+  fireEnemyProjectile(from: Enemy, angle: number, config: EnemyProjectileConfig, origin?: { readonly x: number; readonly y: number }): void {
     getAudioManager(this)?.playSfx("enemyShoot");
     this.enemyProjectiles.fire({
-      x: from.x,
-      y: from.y,
+      x: origin?.x ?? from.x,
+      y: origin?.y ?? from.y,
       angle,
       speed: config.speed,
       damage: config.damage,

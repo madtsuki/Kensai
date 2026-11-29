@@ -5,7 +5,8 @@ import type { Enemy } from "../entities/Enemy";
 /** What enemy and boss AI need from the scene they live in. */
 export interface CombatScene extends Phaser.Scene {
   readonly player: Phaser.Physics.Arcade.Sprite;
-  fireEnemyProjectile(from: Enemy, angle: number, config: EnemyProjectileConfig): void;
+  /** Fired from `from`, or from `origin` when given (boss blade walls). */
+  fireEnemyProjectile(from: Enemy, angle: number, config: EnemyProjectileConfig, origin?: { readonly x: number; readonly y: number }): void;
   summonEnemies(summoner: Enemy, enemyId: string, count: number): void;
   countSummons(summoner: Enemy): number;
   /** Warning circle on the floor (boss slams, explosive elites). */

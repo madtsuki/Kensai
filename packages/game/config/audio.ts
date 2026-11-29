@@ -204,6 +204,13 @@ export const SOUND_CATALOG = {
   },
 } as const;
 
+/** Kensai's own UI sounds, synthesized by scripts/generate-ui-sounds.mjs. */
+export const KENSAI_SOUNDS = {
+  ding: "Sounds/Kensai/Ding.wav",
+  softDing: "Sounds/Kensai/SoftDing.wav",
+  chime: "Sounds/Kensai/Chime.wav",
+} as const;
+
 /** Full catalog of all jingles. Reference when changing bindings. */
 export const JINGLE_CATALOG = {
   gameOver: "Jingles/GameOver.wav",
@@ -253,7 +260,14 @@ export const AUDIO_BINDINGS = {
     doorLock: SOUND_CATALOG.alert.alert,
     heal: SOUND_CATALOG.bonus.powerUp2,
     portal: JINGLE_CATALOG.secret1,
-    levelUp: SOUND_CATALOG.bonus.powerUp1,
+    levelUp: KENSAI_SOUNDS.ding,
+    /** Spending a talent point. */
+    talentRankUp: KENSAI_SOUNDS.ding,
+    /** Buying an unlock (Armory, hero select). */
+    unlock: SOUND_CATALOG.bonus.powerUp1,
+    /** A fighting room cleared; the floor-complete screen keeps the full jingle. */
+    roomClear: KENSAI_SOUNDS.softDing,
+    draftOpen: KENSAI_SOUNDS.chime,
     hit: SOUND_CATALOG.hitImpact.hit1,
     enemyDeath: SOUND_CATALOG.elemental.explosion,
     roundComplete: JINGLE_CATALOG.success1,
@@ -296,6 +310,10 @@ export const AUDIO_MIX = {
     medal: 0.6,
     medalRare: 0.7,
     medalLegendary: 0.75,
+    levelUp: 0.6,
+    talentRankUp: 0.45,
+    roomClear: 0.5,
+    draftOpen: 0.55,
   } satisfies Partial<Record<SfxKey, number>>,
   /** The same effect never plays twice within this many milliseconds. */
   sfxMinIntervalMs: 60,

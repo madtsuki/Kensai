@@ -2,6 +2,7 @@ import { HERO_PROFILES, V1_HERO_IDS } from "../content/heroes";
 import { ALL_ENEMY_PROFILES } from "../content/enemies";
 import { BOSSES } from "../content/bosses";
 import { AUGMENT_ICONS } from "../content/augments";
+import { MEDAL_ICONS } from "../content/medalIcons";
 import { AUDIO_ASSETS } from "../config/audio";
 import { DUNGEON_TILESETS } from "../dungeon/tiles";
 import { PICKUP_TEXTURES } from "../content/pickups";
@@ -44,6 +45,7 @@ export function collectRuntimeAssets(): string[] {
   for (const tileset of Object.values(DUNGEON_TILESETS)) files.add(tileset.path);
   for (const texture of Object.values(PICKUP_TEXTURES)) files.add(texture.path);
   for (const path of Object.values(AUGMENT_ICONS)) files.add(path);
+  for (const path of Object.values(MEDAL_ICONS)) files.add(path);
   for (const base of ITEM_BASES) files.add(base.icon);
   for (const path of EXTRA_ASSETS) files.add(path);
   for (const group of [AUDIO_ASSETS.music, AUDIO_ASSETS.sfx]) {

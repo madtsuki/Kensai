@@ -8,6 +8,7 @@ import { ApiService, type Profile } from "@kensai/game/services/ApiService";
 import { MetaState } from "@kensai/game/state/MetaState";
 import { isPurchasable, requirementLabel, UNLOCKS } from "@kensai/game/shared/meta";
 import { MEDAL_IDS, MEDALS, medalCount } from "@kensai/game/shared/medals";
+import { MEDAL_ICONS } from "@kensai/game/content/medalIcons";
 import { AccountCard } from "@/components/AccountCard";
 import { InventoryCard } from "@/components/InventoryCard";
 
@@ -137,7 +138,17 @@ export default function ProfilePage() {
           <dl className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-center">
             {MEDAL_IDS.map((id) => (
               <div key={id} className="rounded-md bg-muted/40 p-2" title={MEDALS[id].description}>
-                <dt className="text-xs text-muted-foreground">{MEDALS[id].name}</dt>
+                <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- 24px pixel art, no optimization needed */}
+                  <img
+                    src={`/assets/${encodeURI(MEDAL_ICONS[id])}`}
+                    alt=""
+                    width={24}
+                    height={24}
+                    className={medalCount(profile.medalTotals, id) > 0 ? "pixelated" : "opacity-40 pixelated"}
+                  />
+                  {MEDALS[id].name}
+                </dt>
                 <dd className="text-lg font-bold">{medalCount(profile.medalTotals, id)}</dd>
               </div>
             ))}

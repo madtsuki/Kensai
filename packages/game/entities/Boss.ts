@@ -6,7 +6,7 @@ import { bossTextureKey, type BossDefinition } from "../content/bosses";
 import { ENEMY_PROJECTILE_TEXTURE } from "../content/enemies/monsters";
 import type { EnemyProfile } from "../content/types";
 import { TelegraphMarker } from "./TelegraphMarker";
-import { volleyOffsets } from "../combat/Volley";
+import { volleyOffsets, wallOffsets } from "../combat/Volley";
 
 /** Adapts a boss definition to the EnemyProfile shape the shared combat code expects. */
 function bossProfile(boss: BossDefinition): EnemyProfile {
@@ -37,6 +37,8 @@ export class Boss extends Enemy {
   private volleysFired = 0;
   private nextSpiralShotAt = 0;
   private spiralAngle = 0;
+  /** Set while a dash with an end slash is underway; the slash fires when it stops. */
+  private pendingEndSlash: { readonly count: number; readonly speed: number; readonly damage: number } | null = null;
   private readonly marker = new TelegraphMarker(this);
 
   constructor(scene: CombatScene, x: number, y: number, boss: BossDefinition, hp: number) {
@@ -93,6 +95,7 @@ export class Boss extends Enemy {
         return;
       case "recover":
         this.setVelocity(0, 0);
+        this.releaseEndSlash(scene);
         return;
       default: {
         const exhaustiveCheck: never = output.state;
@@ -108,10 +111,12 @@ export class Boss extends Enemy {
     this.aimAngle = Phaser.Math.Angle.Between(this.x, this.y, player.x, player.y);
     this.volleysFired = 0;
     this.spiralAngle = this.aimAngle;
+    this.pendingEndSlash = null;
     if (pattern.kind === "slam") scene.telegraphCircle(this.targetX, this.targetY, pattern.radius, pattern.windupMs);
     if (pattern.kind === "dash") {
       const length = pattern.speed * (pattern.activeMs / 1000);
       scene.telegraphLine(this.x, this.y, this.aimAngle, length, pattern.windupMs);
+      this.pendingEndSlash = pattern.endSlash ?? null;
     }
   }
 
@@ -138,6 +143,27 @@ export class Boss extends Enemy {
       case "dash":
         this.setVelocity(Math.cos(this.aimAngle) * pattern.speed, Math.sin(this.aimAngle) * pattern.speed);
         return;
+      case "wave": {
+        this.setVelocity(0, 0);
+        const due = Math.min(pattern.waves, 1 + Math.floor((this.brain.elapsedInState(time) / Math.max(1, pattern.activeMs)) * pattern.waves));
+        while (this.volleysFired < due) {
+          // Each wall moves its gap, so the player has to read every one.
+          const gapStart = (this.volleysFired * 3 + 1) % pattern.width;
+          this.volleysFired += 1;
+          const aim = Phaser.Math.Angle.Between(this.x, this.y, scene.player.x, scene.player.y);
+          const sidewaysX = -Math.sin(aim);
+          const sidewaysY = Math.cos(aim);
+          for (const offset of wallOffsets(pattern.width, pattern.spacing, pattern.gap, gapStart)) {
+            scene.fireEnemyProjectile(
+              this,
+              aim,
+              { textureKey: ENEMY_PROJECTILE_TEXTURE, speed: pattern.speed, damage: pattern.damage, count: 1, spread: 0 },
+              { x: this.x + sidewaysX * offset, y: this.y + sidewaysY * offset }
+            );
+          }
+        }
+        return;
+      }
       case "fan": {
         this.setVelocity(0, 0);
         const due = Math.min(
@@ -185,6 +211,17 @@ export class Boss extends Enemy {
         throw new Error(`Unhandled boss pattern: ${JSON.stringify(exhaustiveCheck)}`);
       }
     }
+  }
+
+  /** Fire the ring of slashes a dash ends with, once. */
+  private releaseEndSlash(scene: CombatScene): void {
+    const slash = this.pendingEndSlash;
+    if (slash === null) return;
+    this.pendingEndSlash = null;
+    for (const offset of volleyOffsets(slash.count, Math.PI * 2, this.aimAngle)) {
+      scene.fireEnemyProjectile(this, offset, { textureKey: ENEMY_PROJECTILE_TEXTURE, speed: slash.speed, damage: slash.damage, count: 1, spread: 0 });
+    }
+    scene.cameras.main.shake(90, 0.004);
   }
 
   destroy(fromScene?: boolean): void {

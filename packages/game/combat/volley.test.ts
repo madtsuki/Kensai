@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { volleyOffsets } from "./Volley";
+import { volleyOffsets, wallOffsets } from "./Volley";
+
+describe("wallOffsets", () => {
+  it("centres a wall on the aim and cuts out the gap", () => {
+    expect(wallOffsets(5, 10, 0, 0)).toEqual([-20, -10, 0, 10, 20]);
+    expect(wallOffsets(5, 10, 2, 1)).toEqual([-20, 10, 20]);
+  });
+
+  it("wraps the gap start so the gap always fits and never removes every blade", () => {
+    expect(wallOffsets(5, 10, 2, 4)).toEqual([0, 10, 20]);
+    expect(wallOffsets(3, 10, 5, 0)).toHaveLength(1);
+  });
+});
 
 describe("volleyOffsets", () => {
   it("fires a single shot straight at the aim", () => {
