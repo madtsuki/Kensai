@@ -54,8 +54,9 @@ export class MenuScreenKit extends OverlayKit {
     this.label(this.centerX, STYLE.subtitleY, subtitle, "14px", STYLE.soulsColor);
   }
 
-  /** Tab row: the current tab glows teal over a pink underline; the others brighten on hover. */
-  tabs<T extends string>(tabs: ReadonlyArray<{ readonly id: T; readonly label: string }>, current: T, onSelect: (id: T) => void): void {
+  /** Tab row: the current tab glows teal over a pink underline; the others brighten on hover. Returns the row's right edge. */
+  tabs<T extends string>(tabs: ReadonlyArray<{ readonly id: T; readonly label: string }>, current: T, onSelect: (id: T) => void): number {
+    let right = this.centerX;
     const start = this.centerX - ((tabs.length - 1) * STYLE.tabSpacing) / 2;
     tabs.forEach((tab, index) => {
       const x = start + index * STYLE.tabSpacing;
@@ -63,6 +64,7 @@ export class MenuScreenKit extends OverlayKit {
       const text = this.add(
         glowText(this.scene, x, STYLE.tabsY, tab.label.toUpperCase(), { size: "16px", color: selected ? HUD_ACCENT_COLOR : NEON.text.idle, letterSpacing: 3, glow: selected ? 10 : 0 })
       );
+      right = Math.max(right, x + text.width / 2);
       if (selected) {
         const underline = this.add(this.scene.add.graphics({ x, y: STYLE.tabsY + 16 }));
         underline.fillStyle(NEON.pink, 0.25).fillRect(-text.width / 2 - 12, -2, text.width + 24, 6);
@@ -73,6 +75,7 @@ export class MenuScreenKit extends OverlayKit {
       text.on("pointerover", () => text.setColor(NEON.text.bright));
       text.on("pointerout", () => text.setColor(NEON.text.idle));
     });
+    return right;
   }
 
   /** Framed panel for one list row; returns its vertical center. */

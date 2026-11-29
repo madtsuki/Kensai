@@ -14,6 +14,9 @@ import { installTestHook } from "./testing/testHook";
 import { getPlatform } from "./platform";
 import { RunState } from "./state/RunState";
 import { setGameErrorContextProvider } from "./services/errorReporting";
+import { isPhoneLayout } from "./input/touch";
+import { installPhoneText } from "./ui/phoneText";
+import { fullscreenOnFirstTap } from "./ui/fullscreen";
 
 export function startGame(containerId: string): Phaser.Game {
   const settings = getSettings();
@@ -48,6 +51,11 @@ export function startGame(containerId: string): Phaser.Game {
   // Portal SDKs load in the background; the game never waits for them.
   void getPlatform().init();
   const game = new Phaser.Game(config);
+  if (isPhoneLayout()) {
+    installPhoneText(game);
+    const container = document.getElementById(containerId);
+    if (container !== null) fullscreenOnFirstTap(game, container);
+  }
   installTestHook(game);
   // Dev and e2e builds only. The condition is inlined (not DEBUG_TOOLS_ENABLED) so
   // bundlers fold it to false in production and leave the overlay out entirely.

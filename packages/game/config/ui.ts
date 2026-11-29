@@ -117,6 +117,18 @@ export const DEBUG_OVERLAY_STYLE = {
   depth: 10_000,
 } as const;
 
+/**
+ * Text on the phone layout (ui/phoneText.ts): small sizes grow to minPx, mid
+ * sizes by factor up to capPx, sizes above capPx stay as they are.
+ */
+export const PHONE_TEXT = {
+  minPx: 14,
+  factor: 1.45,
+  capPx: 28,
+  /** Cards and cells that hold text grow by this much (ui/phoneText.ts uiSize). */
+  boxScale: 1.3,
+} as const;
+
 /** On-screen touch controls (phones and tablets). Sizes in CSS pixels. */
 export const TOUCH_CONTROLS_STYLE = {
   buttonRadiusCss: 34,

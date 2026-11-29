@@ -1,5 +1,6 @@
 import * as Phaser from "phaser";
 import { joystickVector, touchInput, type TouchButton } from "../input/touch";
+import { enterFullscreen } from "./fullscreen";
 import { HUD_FONT_FAMILY, TOUCH_CONTROLS_STYLE } from "../config/ui";
 
 /** Where a button sits, in multiples of the base button radius. */
@@ -181,13 +182,7 @@ export class TouchControls {
       scale.stopFullscreen();
       return;
     }
-    scale.startFullscreen();
-    // Android Chrome can lock landscape once fullscreen; iOS Safari has no API for it.
-    const orientation = typeof screen === "undefined" ? undefined : screen.orientation;
-    const lock: unknown = orientation === undefined ? undefined : Reflect.get(orientation, "lock");
-    if (typeof lock === "function") {
-      Promise.resolve(Reflect.apply(lock, orientation, ["landscape"])).catch(() => undefined);
-    }
+    enterFullscreen(scale);
   }
 
   destroy(): void {

@@ -43,6 +43,8 @@ export interface KensaiTestHook {
   flushAnalytics: () => void;
   /** Start an offline run on a fixed seed (never submitted). */
   startRunWithSeed: (seed: string, heroId?: string, tier?: number) => void;
+  /** Starts a scene (e.g. ArmoryScene) in place of the active one; false when the key is unknown. */
+  openScene: (sceneKey: string) => boolean;
   /** Difficulty tier of the current run. */
   getTier: () => number;
   getSeed: () => string;
@@ -66,6 +68,7 @@ export interface KensaiTestHook {
     grantXp: (amount: number) => void;
     grantTalentPoints: (count: number) => void;
     grantAugment: (augmentId: string) => boolean;
+    offerDraft: () => void;
     /** Equip a made-up item for this run only (base id from shared/loot/catalog.ts). */
     equipItem: (baseId: string, rarity?: Rarity, itemLevel?: number) => boolean;
     jumpToFloor: (floor: number) => boolean;
@@ -126,6 +129,12 @@ export function installTestHook(game: Phaser.Game): void {
       };
       scene.scene.start("DungeonScene", data);
     },
+    openScene: (sceneKey) => {
+      const scene = game.scene.getScenes(true)[0];
+      if (scene === undefined || game.scene.getScene(sceneKey) === null) return false;
+      scene.scene.start(sceneKey);
+      return true;
+    },
     getSeed: () => RunState.get().seed,
     getTier: () => RunState.get().tier,
     setMuted: (muted) => {
@@ -152,6 +161,7 @@ export function installTestHook(game: Phaser.Game): void {
       grantXp: (amount) => dungeonScene(game)?.debugGrantXp(amount),
       grantTalentPoints: (count) => dungeonScene(game)?.debugGrantTalentPoints(count),
       grantAugment: (augmentId) => dungeonScene(game)?.debugGrantAugment(augmentId) ?? false,
+      offerDraft: () => dungeonScene(game)?.debugOfferDraft(),
       equipItem: (baseId, rarity, itemLevel) => dungeonScene(game)?.debugEquipItem(baseId, rarity, itemLevel) ?? false,
       jumpToFloor: (floor) => dungeonScene(game)?.debugJumpToFloor(floor) ?? false,
       killPlayer: () => dungeonScene(game)?.debugKillPlayer(),

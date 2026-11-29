@@ -107,7 +107,7 @@ export class HeroSelectScene extends Phaser.Scene {
         .setFontStyle("bold")
         .setLetterSpacing(2)
         .setShadow(0, 0, HUD_ACCENT_COLOR, isSelected ? 10 : 0, true, true);
-      kit.add(
+      const description = kit.add(
         this.add
           .text(x, centerY + 40, hero.description ?? "", {
             fontSize: "12px",
@@ -118,10 +118,14 @@ export class HeroSelectScene extends Phaser.Scene {
           })
           .setOrigin(0.5, 0)
       );
+      // Lines below the description move down when it wraps longer (phones enlarge text).
+      const tierY = Math.max(centerY + 112, description.y + description.height + 12);
+      const talentsY = tierY + 18;
+      const footerY = Math.max(centerY + 150, talentsY + 22);
       const tree = getTalentTree(hero.talentTreeId ?? "ninja");
-      kit.label(x, centerY + 112, tree.name.toUpperCase(), "10px", NEON.text.label).setLetterSpacing(3);
+      kit.label(x, tierY, tree.name.toUpperCase(), "10px", NEON.text.label).setLetterSpacing(3);
       // Sits on top of the card, so it is hit first; stop the card from also starting the run.
-      const talentsLabel = kit.label(x, centerY + 130, "View talents  ›", "11px", HUD_ACCENT_COLOR).setInteractive({ useHandCursor: true });
+      const talentsLabel = kit.label(x, talentsY, "View talents  ›", "11px", HUD_ACCENT_COLOR).setInteractive({ useHandCursor: true });
       talentsLabel.on("pointerover", () => talentsLabel.setShadow(0, 0, HUD_ACCENT_COLOR, 10, true, true));
       talentsLabel.on("pointerout", () => talentsLabel.setShadow(0, 0, HUD_ACCENT_COLOR, 0, true, true));
       talentsLabel.on("pointerdown", (...args: PointerDownArgs) => {
@@ -133,7 +137,7 @@ export class HeroSelectScene extends Phaser.Scene {
       if (unlocked) {
         const skins = ownedSkins(heroId, unlocks);
         if (skins.length > 1) {
-          const skinLabel = kit.label(x, centerY + 150, `Skin: ${HERO_PROFILES[skin]?.displayName ?? skin}  ⟳`, "11px", NEON.text.gold).setInteractive({ useHandCursor: true });
+          const skinLabel = kit.label(x, footerY, `Skin: ${HERO_PROFILES[skin]?.displayName ?? skin}  ⟳`, "11px", NEON.text.gold).setInteractive({ useHandCursor: true });
           // The skin label sits on top of the card, so it is hit first; stop the card from also starting the run.
           skinLabel.on("pointerdown", (...args: PointerDownArgs) => {
             args[3].stopPropagation();
@@ -145,13 +149,15 @@ export class HeroSelectScene extends Phaser.Scene {
         const exclusive = UNLOCKS.find((unlock) => unlock.heroId === heroId && unlock.requirement !== undefined && !unlocks.includes(unlock.id));
         if (exclusive?.requirement !== undefined) {
           const progress = Math.min(medalCount(meta.getMedalTotals(), exclusive.requirement.medal), exclusive.requirement.count);
-          kit.label(x, centerY + 168, `Exclusive ${exclusive.name}: ${requirementLabel(exclusive) ?? ""} (${progress}/${exclusive.requirement.count})`, "9px", HUD_LABEL_COLOR);
+          kit
+            .label(x, footerY + (skins.length > 1 ? 20 : 0), `Exclusive ${exclusive.name}: ${requirementLabel(exclusive) ?? ""} (${progress}/${exclusive.requirement.count})`, "9px", HUD_LABEL_COLOR)
+            .setWordWrapWidth(CARD_WIDTH - 20);
         }
         card.on("pointerdown", () => this.choose(heroId));
       } else {
         const unlock = getUnlock(`hero:${heroId}`);
         const cost = unlock?.cost ?? 0;
-        kit.label(x, centerY + 150, `Locked · unlock for ${cost} souls`, "12px", MENU_SCREEN_STYLE.soulsColor);
+        kit.label(x, footerY, `Locked · unlock for ${cost} souls`, "12px", MENU_SCREEN_STYLE.soulsColor);
         card.on("pointerdown", () => void this.unlockHero(heroId));
       }
       card.on("pointerover", () => drawCard(true));

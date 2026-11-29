@@ -117,3 +117,14 @@ export function isTouchDevice(): boolean {
   const coarse = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
   return coarse && navigator.maxTouchPoints > 0;
 }
+
+const PHONE_SHORT_SIDE_CSS = 600;
+
+/**
+ * Phone layout: a touch device whose screen's short side is under 600 CSS
+ * pixels. Tablets show the canvas near full size and keep the desktop layout.
+ */
+export function isPhoneLayout(): boolean {
+  if (!isTouchDevice() || typeof screen === "undefined") return false;
+  return Math.min(screen.width, screen.height) < PHONE_SHORT_SIDE_CSS;
+}

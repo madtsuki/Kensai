@@ -141,7 +141,8 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `packages/game/ui/ControlsPanel.ts` | Controls screen (keys, mouse, gamepad) with "replay tutorial" |
 | `packages/game/input/actions.ts` | Device-independent `ActionFrame` (move, aim, attack, secondary, dodge, interact, talents, pause) and `mergeActionFrames`; scenes never read raw keys for gameplay |
 | `packages/game/input/gamepad.ts` | Gamepad reader (sticks, buttons, one-shot presses) producing an `ActionFrame` |
-| `packages/game/input/touch.ts`, `packages/game/ui/TouchControls.ts` | Touch: joystick math, button state, auto-aim (Phaser-free); on-screen joystick and buttons in UIScene on touch devices, fullscreen and landscape lock |
+| `packages/game/input/touch.ts`, `packages/game/ui/TouchControls.ts` | Touch: joystick math, button state, auto-aim, `isPhoneLayout()` (Phaser-free); on-screen joystick and buttons in UIScene on touch devices, fullscreen and landscape lock |
+| `packages/game/ui/phoneLayout.ts`, `packages/game/ui/phoneText.ts`, `packages/game/ui/fullscreen.ts` | Phone layout (touch screen with a short side under 600 CSS px): every text object is enlarged as scenes add it (`PHONE_TEXT` in `config/ui.ts`); boxes that hold text use `uiSize()`, text resized later uses `uiFontSize()`. Lay out text-holding UI from measured text sizes, not fixed offsets. First tap goes fullscreen; the site bar is hidden over the game (`.kensai-bar` in `globals.css`) |
 | `apps/website/e2e/mobile.spec.ts` | Phone-emulation e2e: touch joystick, buttons, rotate prompt |
 | `packages/game/entities/TelegraphMarker.ts` | Attack warnings: "!" shape always, high-contrast option for colorblind players |
 | `apps/website/app/credits`, `apps/website/app/privacy`, `apps/website/app/terms` | Asset credits (Ninja Adventure, CC0), privacy policy, terms of service |
@@ -456,10 +457,11 @@ Available in `pnpm dev` and e2e builds (`NEXT_PUBLIC_E2E=1`) only. Production bu
 |------|------|
 | `ready`, `getActiveSceneKeys()`, `getSeed()`, `getFloor()`, `getCurrentRoomId()`, `getScore()`, `getHealth()`, `getGold()` | Read state |
 | `startRun()` / `startRunWithSeed(seed, heroId?, tier?)`, `getTier()` | Server run / offline run on a fixed seed and tier |
+| `openScene(key)` | Start a scene (e.g. `ArmoryScene`) in place of the active one |
 | `getFloorPlan()`, `teleportToRoom(id)`, `isRoomCleared(id)`, `interact()`, `continueFloor()` | Move through a floor |
 | `getEnemyCount()`, `getEnemyPositions()`, `killAllEnemies()` | Enemies |
 | `debug.setGodMode(on)`, `debug.setOneHitKills(on)`, `debug.togglePhysicsDebug()` | Cheats and hitboxes |
-| `debug.spawn(id)`, `debug.grantGold(n)`, `debug.grantXp(n)`, `debug.grantTalentPoints(n)`, `debug.grantAugment(id)`, `debug.equipItem(baseId, rarity?, itemLevel?)`, `debug.jumpToFloor(n)`, `debug.killPlayer()` | Same as the overlay |
+| `debug.spawn(id)`, `debug.grantGold(n)`, `debug.grantXp(n)`, `debug.grantTalentPoints(n)`, `debug.grantAugment(id)`, `debug.offerDraft()`, `debug.equipItem(baseId, rarity?, itemLevel?)`, `debug.jumpToFloor(n)`, `debug.killPlayer()` | Same as the overlay |
 | `getSceneTexts(sceneKey)`, `debugState()` | Inspect a scene's text, stuck-state flags |
 | `flushAnalytics()`, `throwSceneError()` | Analytics consent and error-monitoring checks |
 | `setMuted(on)`, `isMuted()` | Mute all game audio without changing saved settings; `?mute=1` on the page URL mutes from boot |

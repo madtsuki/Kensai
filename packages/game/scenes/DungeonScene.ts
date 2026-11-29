@@ -1430,6 +1430,12 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     for (let point = 0; point < count; point += 1) runState.addTalentPoint();
   }
 
+  /** Opens a treasure draft (pick 1 of 3) as if a chest was opened. */
+  debugOfferDraft(): void {
+    this.debugTouch();
+    this.offerDraft("treasure", "Treasure");
+  }
+
   debugGrantAugment(augmentId: string): boolean {
     return this.debugTouch().addAugment(augmentId);
   }

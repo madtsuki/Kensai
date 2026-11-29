@@ -275,3 +275,11 @@
   display: block;
   margin: 0 auto;
 }
+
+/* Phones in landscape: the game gets the whole short side, so the site bar
+   goes while the game is on screen (the game's menu links back to the site). */
+@media (pointer: coarse) and (max-height: 600px) {
+  .kensai-bar:has(~ main #game-container) {
+    display: none;
+  }
+}

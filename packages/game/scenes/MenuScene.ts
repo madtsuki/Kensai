@@ -9,6 +9,7 @@ import { MetaState } from "../state/MetaState";
 import { heroAnimationPrefix, PLAYER_CHARACTER_ID, V1_HERO_IDS } from "../content/heroes";
 import type { HeroSelectData } from "./HeroSelectScene";
 import { onSceneTeardown } from "./sceneTeardown";
+import { uiFontSize } from "../ui/phoneLayout";
 import { NeonBackdrop } from "../ui/NeonBackdrop";
 
 const STYLE = MAIN_MENU_STYLE;
@@ -225,7 +226,7 @@ export class MenuScene extends Phaser.Scene {
       const selected = rowIndex === this.selectedIndex;
       row.slide?.stop();
       row.slide = this.tweens.add({ targets: row.text, x: list.x + (selected ? list.selectedOffset : 0), duration: 140, ease: "Cubic.easeOut" });
-      row.text.setColor(selected ? row.button.color : list.idleColor).setFontSize(selected ? list.selectedFontSize : list.fontSize);
+      row.text.setColor(selected ? row.button.color : list.idleColor).setFontSize(uiFontSize(selected ? list.selectedFontSize : list.fontSize));
       row.text.setShadow(0, 0, row.button.color, selected ? 14 : 0, true, true);
       row.marker.setVisible(selected);
       row.edge.setVisible(selected);
