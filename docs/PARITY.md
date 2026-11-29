@@ -20,10 +20,11 @@ Offline builds (itch.io) have no server: features that need the API show "online
 |---|---|---|---|
 | Leaderboards: daily run, today, this week, all time | `/kensai/stats` | Menu → Leaderboard | Game lacks "Today" (PR 4) |
 | Leaderboards per tier, revive marker | — | Menu → Leaderboard | Website lacks both (PR 4) |
-| Run history (last 25 runs) | `/kensai/stats` | — | Gap (PR 3) |
-| Lifetime totals (runs, victories, kills, best score, deepest floor) | `/kensai/profile` | — | Gap (PR 3) |
-| Name, guest status, souls | `/kensai/profile` | Souls only | Gap (PR 3) |
-| Rename | `/kensai/profile` | — | Gap (PR 3) |
+| Run history (last 25 runs, mode and tier) | `/kensai/stats` | Menu → Records → Run history | Done |
+| Lifetime totals (runs, victories, kills, best score, deepest floor) | `/kensai/profile` | Menu → Records | Done |
+| Name, guest status, souls | `/kensai/profile` | Menu → Records | Done |
+| Rename | `/kensai/profile` | Menu → Records | Done |
+| Account security (sign-up, password, export, delete) | `/kensai/profile` | Records → "Manage account" opens the site (web only) | Exception |
 | Inventory: browse, equip | `/kensai/profile` | Menu → Armory, hero select | Done |
 | Salvage | `/kensai/profile` | Menu → Armory | Done |
 | Unlock shop (heroes, drafts, augment pools, skins) | `/kensai/profile` | Menu → Armory → Unlocks; heroes also in hero select | Done |

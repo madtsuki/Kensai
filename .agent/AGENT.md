@@ -42,7 +42,7 @@ When adding a rule, give it a `paths:` list matching its `globs:` (omit both and
 ### Scene Flow
 
 ```
-BootScene → MenuScene ⇄ ArmoryScene
+BootScene → MenuScene ⇄ ArmoryScene, RecordsScene
               ↓ (Play)
            HeroSelectScene
               ↓ (pick hero)
@@ -111,8 +111,9 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `packages/game/main.ts` | Phaser config (size, physics, scenes) |
 | `packages/game/EventBus.ts` | Event emitter for cross-framework communication |
 | `packages/game/phaserExtensions.ts` | Registers `this.add.enemy()` factory extension |
-| `packages/game/scenes/` | BootScene, MenuScene, HeroSelectScene, ArmoryScene, DungeonScene, UIScene, GameOverScene |
+| `packages/game/scenes/` | BootScene, MenuScene, HeroSelectScene, ArmoryScene, RecordsScene, DungeonScene, UIScene, GameOverScene |
 | `packages/game/scenes/ArmoryScene.ts`, `packages/game/ui/armoryModel.ts`, `packages/game/ui/MenuScreenKit.ts` | Armory (menu): inventory (equip, salvage), unlock shop, medals and exclusives, the profile page's features in game; Phaser-free view model; shared layout for full-screen menu scenes |
+| `packages/game/scenes/RecordsScene.ts`, `packages/game/ui/recordsModel.ts`, `packages/game/ui/TextEntry.ts` | Records (menu): lifetime totals, account summary, rename, link to the site's account page (`PlatformAdapter.accountPageUrl()`), run history; keyboard text entry for menu scenes |
 | `packages/game/config/` | Config/constants |
 | `packages/game/config/ui.ts` | HUD styling (colors, font sizes, positions) |
 | `packages/game/config/gameplay.ts` | PLAYER_SPEED, PROJECTILE_SPEED, ENEMY_SPEED, etc. |
@@ -354,8 +355,8 @@ Anything a player can do or see about their progress on the website, they can do
 | Page load (/kensai), Armory opened | `GET /api/profile` → souls, unlocks, items and max tier into `MetaState` |
 | Item salvaged (profile page, Armory) | `POST /api/profile/salvage` `{ itemId }` → souls (`BALANCE.loot.salvageSouls`) |
 | Unlock bought (hero select, Armory or profile page) | `POST /api/profile/unlock` (exclusives with a medal `requirement` are refused: they are earned, never bought) |
-| Account (auth pages, profile page) | Better Auth through `authClient`: `signUp.email`, `signIn.email`, `signIn.social`, `signIn.anonymous`, `requestPasswordReset`, `resetPassword`, `sendVerificationEmail`, `revokeOtherSessions`, `signOut`. Ours: `PATCH /api/account` (rename), `DELETE /api/account` (`{ confirm: "DELETE" }`), `GET /api/account/export` |
-| Stats page, menu leaderboard | `GET /api/runs` (history), `GET /api/leaderboard?board=daily|weekly|alltime&mode=standard|daily&tier=1-5&date=&limit=` (best per player per tier; flagged runs and shadowbanned players only show to themselves) |
+| Account (auth pages, profile page) | Better Auth through `authClient`: `signUp.email`, `signIn.email`, `signIn.social`, `signIn.anonymous`, `requestPasswordReset`, `resetPassword`, `sendVerificationEmail`, `revokeOtherSessions`, `signOut`. Ours: `PATCH /api/account` (rename, also in Records), `DELETE /api/account` (`{ confirm: "DELETE" }`), `GET /api/account/export` |
+| Stats page, Records, menu leaderboard | `GET /api/runs` (history, `ApiService.getRunHistory()`), `GET /api/leaderboard?board=daily|weekly|alltime&mode=standard|daily&tier=1-5&date=&limit=` (best per player per tier; flagged runs and shadowbanned players only show to themselves) |
 
 ### Database
 

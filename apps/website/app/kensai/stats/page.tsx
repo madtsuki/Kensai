@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { z } from "zod";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { ApiService, type LeaderboardBoard, type LeaderboardEntry, type RunMode } from "@kensai/game/services/ApiService";
+import { ApiService, type LeaderboardBoard, type LeaderboardEntry, type RunHistoryEntry, type RunMode } from "@kensai/game/services/ApiService";
 import { Button } from "@/components/ui/button";
 
 const BOARD_TABS: ReadonlyArray<{ readonly label: string; readonly board: LeaderboardBoard; readonly mode: RunMode }> = [
@@ -14,29 +13,13 @@ const BOARD_TABS: ReadonlyArray<{ readonly label: string; readonly board: Leader
 ];
 import { HERO_PROFILES } from "@kensai/game/content/heroes";
 
-const runHistorySchema = z.object({
-  runs: z.array(
-    z.object({
-      id: z.string(),
-      heroId: z.string(),
-      status: z.string(),
-      score: z.number(),
-      soulsEarned: z.number(),
-      startedAt: z.string(),
-      result: z
-        .object({ floorReached: z.number(), victory: z.boolean(), kills: z.number() })
-        .nullable(),
-    })
-  ),
-});
-type RunRow = z.infer<typeof runHistorySchema>["runs"][number];
 
 function heroName(heroId: string): string {
   return HERO_PROFILES[heroId]?.displayName ?? heroId;
 }
 
 export default function StatsPage() {
-  const [runs, setRuns] = useState<RunRow[] | null>(null);
+  const [runs, setRuns] = useState<RunHistoryEntry[] | null>(null);
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState(3);
@@ -44,9 +27,7 @@ export default function StatsPage() {
   useEffect(() => {
     void (async () => {
       try {
-        const historyResponse = await fetch("/api/runs", { credentials: "include" });
-        const parsed = runHistorySchema.safeParse(historyResponse.ok ? await historyResponse.json() : null);
-        setRuns(parsed.success ? parsed.data.runs : []);
+        setRuns((await ApiService.getRunHistory()) ?? []);
       } catch {
         setError("Could not load stats.");
       }
@@ -131,6 +112,7 @@ export default function StatsPage() {
                 <tr>
                   <th className="py-1">Date</th>
                   <th>Hero</th>
+                  <th>Mode</th>
                   <th>Floor</th>
                   <th>Kills</th>
                   <th>Status</th>
@@ -143,6 +125,7 @@ export default function StatsPage() {
                   <tr key={run.id} className="border-t border-border">
                     <td className="py-1">{new Date(run.startedAt).toLocaleDateString()}</td>
                     <td>{heroName(run.heroId)}</td>
+                    <td>{run.mode === "daily" ? "Daily" : `Tier ${run.tier}`}</td>
                     <td>{run.result ? (run.result.victory ? "Victory" : run.result.floorReached) : "-"}</td>
                     <td>{run.result?.kills ?? "-"}</td>
                     <td className="capitalize">{run.status}</td>

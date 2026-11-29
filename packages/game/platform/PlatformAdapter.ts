@@ -3,6 +3,7 @@ import type {
   LeaderboardBoard,
   LeaderboardEntry,
   Profile,
+  RunHistoryEntry,
   RunMode,
   RunStartOptions,
   StartRunResponse,
@@ -51,6 +52,12 @@ export interface PlatformAdapter {
   getProfile(): Promise<Profile | null>;
   /** Turn an owned item into souls; null when offline or signed out. */
   salvageItem(itemId: string): Promise<{ readonly souls: number; readonly profile: Profile } | null>;
+  /** The player's last 25 runs; null when offline or signed out. */
+  getRunHistory(): Promise<RunHistoryEntry[] | null>;
+  /** Change the display name (accounts only); throws ApiError with the reason when refused. */
+  renameAccount(displayName: string): Promise<string | null>;
+  /** Our website's account page, for what stays on the site (sign-up, password, export, delete); null where there is none. */
+  accountPageUrl(): string | null;
   track(events: readonly AnalyticsEvent[]): Promise<void>;
 }
 
