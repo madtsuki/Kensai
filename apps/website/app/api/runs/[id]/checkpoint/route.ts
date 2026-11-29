@@ -4,6 +4,7 @@ import { getDb } from "@kensai/db";
 import { runs, type RunMode } from "@kensai/db/schema";
 import type { FloorPlan } from "@kensai/game/shared/dungeon/types";
 import { floorDropsFor } from "@kensai/game/shared/loot/banked";
+import { rollRoomDrops } from "@kensai/game/shared/loot/rollDrops";
 import { MAX_FLOOR } from "@kensai/game/shared/dungeon/floors";
 import { sameMedalCounts } from "@kensai/game/shared/medals";
 import {
@@ -36,9 +37,11 @@ interface CheckpointRun {
 }
 
 /**
- * Clearing a boss reveals the next floor's seed (none after the last floor) and,
- * on standard runs, the floor's banked drops. They are a preview: the complete
- * route rolls them again from the same seed and grants them.
+ * On standard runs, entering a room reveals which of its enemies carry an item
+ * (the client drops it where that enemy dies). Clearing a boss reveals the next
+ * floor's seed (none after the last floor) and, on standard runs, the floor's
+ * banked drops. Both are previews: the complete route rolls the drops again
+ * from the same seed and grants those of the cleared rooms on banked floors.
  */
 function checkpointResponse(
   run: CheckpointRun,
@@ -47,6 +50,12 @@ function checkpointResponse(
   planFor: (floor: number) => FloorPlan,
   bossCleared: boolean
 ): Response {
+  if (checkpoint.kind === "enter") {
+    const room = run.mode === "standard" ? planFor(checkpoint.floor).rooms.find((entry) => entry.id === checkpoint.roomId) : undefined;
+    if (room === undefined || room.waves.length === 0) return Response.json({ ok: true });
+    const roomDrops = rollRoomDrops({ lootSeed: lootSeedFor(run.seed, run.id, checkpoint.floor), tier: run.tier, room });
+    return Response.json({ ok: true, roomDrops });
+  }
   if (!bossCleared) return Response.json({ ok: true });
   const banked =
     run.mode === "standard"

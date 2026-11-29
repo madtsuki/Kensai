@@ -155,6 +155,49 @@ export const TOUCH_CONTROLS_STYLE = {
 /** Loot: rarity text colors (match RARITY_COLORS) and the banked-loot toast under the medal toasts. */
 export const LOOT_STYLE = {
   rarityTextColors: { common: "#b8b8d0", rare: "#4aa3ff", epic: "#b35cff", legendary: "#ffd23f" },
+  /** The same colors as Phaser numbers (world glow, tooltip frame). */
+  rarityColors: { common: 0xb8b8d0, rare: NEON.blue, epic: NEON.purple, legendary: NEON.gold },
+  /** Items lying in the dungeon (entities/WorldItem.ts). */
+  world: {
+    depth: 7,
+    /** Icon size in world pixels. */
+    iconSize: 14,
+    /** Halo under the item: radius, and its alpha pulsing between the two values. */
+    haloRadius: { common: 9, rare: 11, epic: 13, legendary: 15 },
+    haloAlpha: { min: 0.25, max: 0.6 },
+    pulseMs: 900,
+    /** Glow FX strength around the icon (WebGL only). */
+    glowStrength: { common: 2, rare: 3, epic: 4, legendary: 6 },
+    /** Epic and legendary items send a column of light up from the floor. */
+    beamHeight: { common: 0, rare: 0, epic: 26, legendary: 40 },
+    beamWidth: 4,
+    beamAlpha: 0.35,
+    bobPixels: 2,
+    bobMs: 1100,
+    /** How far it hops out of the enemy, and for how long. */
+    popDistance: 14,
+    popMs: 320,
+    /** Can't be picked up for this long after it falls, so it is seen first. */
+    armMs: 450,
+    /** Walk this close to pick it up. */
+    pickupDistance: 12,
+    /** The tooltip shows when the mouse is this close (world px), or the player is (touch screens have no hover). */
+    hoverRadius: 12,
+    nearRadius: 36,
+  },
+  /** Stat card next to a hovered item (UIScene, screen space). */
+  tooltip: {
+    depth: 182,
+    width: 220,
+    paddingX: 12,
+    paddingY: 10,
+    lineGap: 4,
+    /** Gap between the item and the card. */
+    offsetY: 18,
+    titleSize: "14px",
+    lineSize: "12px",
+    hintSize: "11px",
+  },
   toast: {
     top: 172,
     spacing: 34,

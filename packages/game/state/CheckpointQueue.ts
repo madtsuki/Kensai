@@ -1,11 +1,14 @@
 import type { MedalCounts } from "../shared/medals";
 import type { ItemRoll } from "../shared/loot/items";
+import type { RoomDrop } from "../shared/loot/rollDrops";
 import type { CheckpointKind, CheckpointRequest } from "../shared/validation/checkpoints";
 
 export interface CheckpointReply {
   readonly nextFloorSeed?: string | undefined;
   /** A boss clear on a standard run: the floor's banked drops. */
   readonly floorDrops?: readonly ItemRoll[] | undefined;
+  /** A room enter on a standard run: the items the room's enemies carry. */
+  readonly roomDrops?: readonly RoomDrop[] | undefined;
   /** The server refused the checkpoint (run rejected or out of sync): retrying cannot help. */
   readonly refused?: boolean;
 }
@@ -18,6 +21,8 @@ export interface CheckpointQueueOptions {
   readonly onFloorSeed: (floor: number, seed: string) => void;
   /** A boss clear banked the drops of `floor`. */
   readonly onFloorDrops?: (floor: number, drops: readonly ItemRoll[]) => void;
+  /** A room enter revealed the items its enemies carry. */
+  readonly onRoomDrops?: (floor: number, roomId: string, drops: readonly RoomDrop[]) => void;
   /** A checkpoint could not be delivered: the run can no longer be ranked. */
   readonly onFailure: () => void;
   /** Waits between retries; tests pass an instant one. */
@@ -73,6 +78,7 @@ export class CheckpointQueue {
         if (reply !== null) {
           if (reply.nextFloorSeed !== undefined) this.options.onFloorSeed(checkpoint.floor + 1, reply.nextFloorSeed);
           if (reply.floorDrops !== undefined) this.options.onFloorDrops?.(checkpoint.floor, reply.floorDrops);
+          if (reply.roomDrops !== undefined) this.options.onRoomDrops?.(checkpoint.floor, checkpoint.roomId, reply.roomDrops);
           return;
         }
       } catch {

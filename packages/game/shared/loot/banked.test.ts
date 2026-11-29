@@ -4,7 +4,7 @@ import type { FloorPlan } from "../dungeon/types";
 import { CheckpointTracker, type RecordedCheckpoint } from "../validation/checkpoints";
 import { walkOrder } from "../validation/fixtures";
 import { MIN_MS_PER_WAVE } from "../validation/validateRun";
-import { bankedDrops, clearedFightingRooms } from "./banked";
+import { bankedDrops, clearedRooms } from "./banked";
 import { rollFloorDrops } from "./rollDrops";
 
 const planFor = (floor: number): FloorPlan => generateFloor(`SEED-${floor}`, floor);
@@ -40,13 +40,13 @@ describe("banked drops", () => {
     expect(banked[0]?.drops.length).toBeGreaterThanOrEqual(1);
   });
 
-  it("excludes the boss room and rolls the same drops as a direct roll", () => {
+  it("includes the boss room and rolls the same drops as a direct roll", () => {
     const tracker = replay(playFloor(1, 0, 0));
-    const rooms = clearedFightingRooms(tracker, planFor, 1);
+    const rooms = clearedRooms(tracker, 1);
     const plan = planFor(1);
-    for (const roomId of rooms) expect(plan.rooms.find((room) => room.id === roomId)?.type).not.toBe("boss");
+    expect(rooms).toContain(plan.bossRoomId);
     const banked = bankedDrops(tracker, planFor, 3, lootSeed);
-    expect(banked[0]?.drops).toEqual(rollFloorDrops({ lootSeed: lootSeed(1), tier: 3, clearedRoomIds: rooms }));
+    expect(banked[0]?.drops).toEqual(rollFloorDrops({ lootSeed: lootSeed(1), tier: 3, plan, clearedRoomIds: rooms }));
   });
 
   it("banks nothing before the first boss", () => {

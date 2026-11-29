@@ -70,8 +70,10 @@ export const BALANCE = {
   loot: {
     /** Item levels per tier. */
     levelsPerTier: 100,
-    /** Chance that a cleared fighting room (not the boss room) drops an item. */
-    roomDropChance: 0.15,
+    /** Chance that an enemy carries an item (it falls where the enemy dies). */
+    enemyDropChance: 0.03,
+    /** The same chance for enemies in elite rooms. */
+    eliteDropChance: 0.1,
     /** The floor boss always drops this many items, never common. */
     bossDrops: 1,
     /** Stat lines and relic power are multiplied by this. */

@@ -18,12 +18,12 @@ paths:
 - Builds: `packages/game/builds/` (draft, AugmentRuntime, effects interface)
 - Config/constants: `packages/game/config/` (gameplay, ui, audio, scaling, CharacterConfig)
 - Combat: `packages/game/combat/` (Damage, Hitbox, MeleeCombo, EnemyBrain, BossBrain, StatusEffects are Phaser-free; Feedback, CombatScene)
-- Entities: `packages/game/entities/` (Player, Enemy, Monster, Boss, Projectile/ProjectilePool, Pickup)
+- Entities: `packages/game/entities/` (Player, Enemy, Monster, Boss, Projectile/ProjectilePool, Pickup, WorldItem)
 - Loaders: `packages/game/loaders/` (CharacterLoader, EnemyLoader, FxLoader, DungeonLoader, BossLoader, assetPath)
-- State: `packages/game/state/RunState.ts` (per run), `packages/game/state/MetaState.ts` (persistent)
+- State: `packages/game/state/RunState.ts` (per run), `packages/game/state/MetaState.ts` (persistent), `RoomLoot.ts` (which enemies carry gear)
 - Scenes: `packages/game/scenes/` (BootScene, MenuScene, HeroSelectScene, DungeonScene, UIScene, GameOverScene, startRun)
 - API calls: `packages/game/services/ApiService.ts`
-- UI components: `packages/game/ui/` (HUD, Minimap, TalentTreeOverlay, DraftOverlay, PauseOverlay, DamageNumbers, BossHealthBar, OverlayKit)
+- UI components: `packages/game/ui/` (HUD, ItemToast, ItemTooltip, Minimap, TalentTreeOverlay, DraftOverlay, PauseOverlay, DamageNumbers, BossHealthBar, OverlayKit)
 - Phaser factory extensions: `packages/game/phaserExtensions.ts` (registers `this.add.enemy()`)
 - Event bus (React/UI only): `packages/game/EventBus.ts`
 - Test seam: `packages/game/testing/testHook.ts`

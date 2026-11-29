@@ -13,13 +13,11 @@ export interface FloorDrops {
   readonly drops: readonly ItemRoll[];
 }
 
-/** Fighting rooms (not the boss room) the checkpoints show cleared on a floor. */
-export function clearedFightingRooms(tracker: CheckpointTracker, planFor: (floor: number) => FloorPlan, floor: number): string[] {
-  const plan = planFor(floor);
+/** Rooms the checkpoints show cleared on a floor (the boss room included). */
+export function clearedRooms(tracker: CheckpointTracker, floor: number): string[] {
   return tracker
     .timings()
     .filter((timing) => timing.floor === floor)
-    .filter((timing) => plan.rooms.find((room) => room.id === timing.roomId)?.type !== "boss")
     .map((timing) => timing.roomId);
 }
 
@@ -32,7 +30,12 @@ export function floorDropsFor(
   lootSeed: (floor: number) => string
 ): FloorDrops | null {
   if (!tracker.isBossCleared(floor)) return null;
-  const drops = rollFloorDrops({ lootSeed: lootSeed(floor), tier, clearedRoomIds: clearedFightingRooms(tracker, planFor, floor) });
+  const drops = rollFloorDrops({
+    lootSeed: lootSeed(floor),
+    tier,
+    plan: planFor(floor),
+    clearedRoomIds: clearedRooms(tracker, floor),
+  });
   return { floor, drops };
 }
 

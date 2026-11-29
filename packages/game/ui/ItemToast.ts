@@ -4,26 +4,38 @@ import { LOOT_STYLE } from "../config/ui";
 import { getAudioManager } from "../services/AudioManager";
 import { itemIconKey } from "../shared/loot/catalog";
 import { itemName, type ItemRoll } from "../shared/loot/items";
+import { RunState } from "../state/RunState";
+import { notPickedUp } from "../state/RoomLoot";
 
 /**
- * "Loot banked" popups: when a boss clear banks a floor's drops, each item
- * shows for a moment under the medal toasts, colored by rarity. The items are
- * the player's once the run is submitted, even if they die on a later floor.
+ * Loot popups under the HUD, colored by rarity: one for each item picked up
+ * off the ground, and when a boss clear banks the floor, one for each banked
+ * item that wasn't picked up (left behind, it is still the player's). Banked
+ * items are the player's once the run is submitted, even if they die later.
  */
 export class ItemToast {
   private readonly toasts: Phaser.GameObjects.Container[] = [];
 
   constructor(private readonly scene: Phaser.Scene) {
     EventBus.on("loot-banked", this.onBanked);
+    EventBus.on("item-picked-up", this.onPickedUp);
   }
 
-  private onBanked = (...[, drops]: EventMap["loot-banked"]): void => {
+  private onPickedUp = (...[item]: EventMap["item-picked-up"]): void => {
+    this.announce([item]);
+  };
+
+  private onBanked = (...[floor, drops]: EventMap["loot-banked"]): void => {
+    this.announce(notPickedUp(drops, RunState.get().getPickedUp(floor)));
+  };
+
+  private announce(drops: readonly ItemRoll[]): void {
     if (drops.length === 0) return;
     getAudioManager(this.scene)?.playSfx(drops.some((drop) => drop.rarity === "legendary") ? "medalLegendary" : "medalRare");
     drops.slice(0, LOOT_STYLE.toast.maxVisible).forEach((drop, index) => {
-      this.scene.time.delayedCall(index * LOOT_STYLE.toast.staggerMs, () => this.show(drop, index));
+      this.scene.time.delayedCall(index * LOOT_STYLE.toast.staggerMs, () => this.show(drop, this.toasts.length % LOOT_STYLE.toast.maxVisible));
     });
-  };
+  }
 
   private show(drop: ItemRoll, slot: number): void {
     const style = LOOT_STYLE.toast;
@@ -68,6 +80,8 @@ export class ItemToast {
 
   destroy(): void {
     EventBus.removeListener("loot-banked", this.onBanked);
+    EventBus.removeListener("item-picked-up", this.onPickedUp);
     for (const container of [...this.toasts]) this.remove(container);
   }
 }
+

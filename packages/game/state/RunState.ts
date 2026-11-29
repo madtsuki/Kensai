@@ -31,6 +31,7 @@ import {
   type RunCounterKey,
 } from "./types";
 import { CheckpointQueue, type SendCheckpoint } from "./CheckpointQueue";
+import { RoomLoot, type FallenItem, type LootCarrier } from "./RoomLoot";
 import { MedalTracker } from "./MedalTracker";
 import { countMedals, type MedalCounts, type MedalEvent } from "../shared/medals";
 import { EMPTY_LOADOUT, itemModifiers, loadoutModifiers, type ItemInstance, type ItemRoll, type Loadout } from "../shared/loot/items";
@@ -125,6 +126,9 @@ export class RunState {
   private readonly checkpoints: CheckpointQueue | null;
   private readonly medals = new MedalTracker();
   private readonly banked: BankedFloor[] = [];
+  private readonly roomLoot = new RoomLoot();
+  /** Items picked up off the ground, per floor (they bank with the floor's boss clear). */
+  private readonly pickedUp = new Map<number, ItemRoll[]>();
 
   private constructor(options: StartRunOptions, now: number) {
     this.hero = options.hero;
@@ -143,6 +147,7 @@ export class RunState {
             send: options.sendCheckpoint,
             onFloorSeed: (floor, seed) => this.floorSeeds.set(floor, seed),
             onFloorDrops: (floor, drops) => this.bankFloor(floor, drops),
+            onRoomDrops: (floor, roomId, drops) => this.revealRoomDrops(floor, roomId, drops),
             onFailure: () => {
               this.unranked = true;
             },
@@ -226,6 +231,27 @@ export class RunState {
   /** Floors whose boss clear banked loot this run, as the server previewed them. */
   getBankedFloors(): readonly BankedFloor[] {
     return this.banked;
+  }
+
+  private revealRoomDrops(floor: number, roomId: string, drops: Parameters<RoomLoot["reveal"]>[2]): void {
+    const fallen = this.roomLoot.reveal(floor, roomId, drops);
+    if (fallen.length > 0) EventBus.emit("loot-dropped", fallen);
+  }
+
+  /** A planned enemy died at (x, y): the items it carried, if any, to drop there. */
+  dropCarriedLoot(carrier: Omit<LootCarrier, "floor">, x: number, y: number): FallenItem[] {
+    return this.roomLoot.onKill({ ...carrier, floor: this.floor }, x, y);
+  }
+
+  /** The player picked an item up. It is theirs once the floor's boss falls and the run is submitted. */
+  pickUpItem(item: ItemRoll): void {
+    this.pickedUp.set(this.floor, [...(this.pickedUp.get(this.floor) ?? []), item]);
+    EventBus.emit("item-picked-up", item);
+  }
+
+  /** Items picked up on a floor. */
+  getPickedUp(floor: number = this.floor): readonly ItemRoll[] {
+    return this.pickedUp.get(floor) ?? [];
   }
 
   private bankFloor(floor: number, drops: readonly ItemRoll[]): void {

@@ -14,10 +14,13 @@ import {
   salvageValue,
   type ItemRoll,
 } from "./items";
-import { rollFloorDrops } from "./rollDrops";
+import { generateFloor } from "../dungeon/generateFloor";
+import { rollFloorDrops, rollRoomDrops } from "./rollDrops";
 import { TIER_COUNT, clampTier, gearPower, getTier, nextMaxTier } from "./tiers";
 
-const ROOMS = ["r1", "r2", "r3", "r4", "r5", "r6"];
+const PLAN = generateFloor("LOOT-PLAN", 1);
+const ROOMS = PLAN.rooms.map((room) => room.id);
+const ENEMY_COUNT = PLAN.rooms.reduce((sum, room) => sum + room.waves.flat().length, 0);
 
 function katana(overrides: Partial<ItemRoll> = {}): ItemRoll {
   return { baseId: "katana", slot: "weapon", rarity: "common", itemLevel: 100, quality: 0.5, extras: [], ...overrides };
@@ -120,7 +123,7 @@ describe("items", () => {
 });
 
 describe("rollFloorDrops", () => {
-  const input = { lootSeed: "seed-1", tier: 1, clearedRoomIds: ROOMS };
+  const input = { lootSeed: "seed-1", tier: 1, plan: PLAN, clearedRoomIds: ROOMS };
 
   it("is deterministic and ignores room order", () => {
     expect(rollFloorDrops(input)).toEqual(rollFloorDrops(input));
@@ -131,10 +134,9 @@ describe("rollFloorDrops", () => {
   it("always drops a non-common boss item and only valid rolls", () => {
     for (let seed = 0; seed < 200; seed += 1) {
       const tier = (seed % TIER_COUNT) + 1;
-      const drops = rollFloorDrops({ lootSeed: `s${seed}`, tier, clearedRoomIds: ROOMS });
+      const drops = rollFloorDrops({ lootSeed: `s${seed}`, tier, plan: PLAN, clearedRoomIds: ROOMS });
       expect(drops.length).toBeGreaterThanOrEqual(BALANCE.loot.bossDrops);
-      expect(drops.length).toBeLessThanOrEqual(ROOMS.length + BALANCE.loot.bossDrops);
-      expect(drops.at(-1)?.rarity).not.toBe("common");
+      expect(drops.length).toBeLessThanOrEqual(ENEMY_COUNT + BALANCE.loot.bossDrops);
       const definition = getTier(tier);
       for (const drop of drops) {
         expect(itemRollSchema.safeParse(drop).success).toBe(true);
@@ -150,7 +152,7 @@ describe("rollFloorDrops", () => {
     const counts = new Map<string, number>();
     let total = 0;
     for (let seed = 0; seed < 600; seed += 1) {
-      for (const drop of rollFloorDrops({ lootSeed: `slot${seed}`, tier: 1, clearedRoomIds: ROOMS })) {
+      for (const drop of rollFloorDrops({ lootSeed: `slot${seed}`, tier: 1, plan: PLAN, clearedRoomIds: ROOMS })) {
         counts.set(drop.slot, (counts.get(drop.slot) ?? 0) + 1);
         total += 1;
       }
@@ -167,7 +169,7 @@ describe("rollFloorDrops", () => {
       let legendary = 0;
       let total = 0;
       for (let seed = 0; seed < 600; seed += 1) {
-        for (const drop of rollFloorDrops({ lootSeed: `t${seed}`, tier, clearedRoomIds: ROOMS })) {
+        for (const drop of rollFloorDrops({ lootSeed: `t${seed}`, tier, plan: PLAN, clearedRoomIds: ROOMS })) {
           total += 1;
           if (drop.rarity === "legendary") legendary += 1;
         }
@@ -175,6 +177,45 @@ describe("rollFloorDrops", () => {
       return legendary / total;
     };
     expect(legendaryShare(TIER_COUNT)).toBeGreaterThan(legendaryShare(1));
+  });
+});
+
+describe("rollRoomDrops", () => {
+  const bossRoom = PLAN.rooms.find((room) => room.type === "boss");
+  const combatRooms = PLAN.rooms.filter((room) => room.type === "combat" || room.type === "elite");
+
+  it("gives the boss a non-common drop and names its carrier", () => {
+    if (bossRoom === undefined) throw new Error("no boss room");
+    for (let seed = 0; seed < 50; seed += 1) {
+      const drops = rollRoomDrops({ lootSeed: `b${seed}`, tier: 1, room: bossRoom });
+      const bossDrops = drops.filter((drop) => drop.wave === 0 && bossRoom.waves[0]?.[drop.slot] !== undefined);
+      expect(bossDrops.length).toBeGreaterThanOrEqual(BALANCE.loot.bossDrops);
+      expect(drops[0]?.item.rarity).not.toBe("common");
+    }
+  });
+
+  it("points every drop at a planned enemy and drops from regular enemies now and then", () => {
+    let drops = 0;
+    let enemies = 0;
+    for (let seed = 0; seed < 400; seed += 1) {
+      for (const room of combatRooms) {
+        enemies += room.waves.flat().length;
+        for (const drop of rollRoomDrops({ lootSeed: `e${seed}`, tier: 1, room })) {
+          expect(room.waves[drop.wave]?.[drop.slot]).toBeDefined();
+          drops += 1;
+        }
+      }
+    }
+    expect(drops).toBeGreaterThan(0);
+    expect(drops / enemies).toBeLessThan(BALANCE.loot.eliteDropChance * 1.5);
+  });
+
+  it("is independent of the order rooms are rolled in", () => {
+    const room = combatRooms[0];
+    if (room === undefined) throw new Error("no combat room");
+    expect(rollRoomDrops({ lootSeed: "x", tier: 2, room })).toEqual(rollRoomDrops({ lootSeed: "x", tier: 2, room }));
+    const floor = rollFloorDrops({ lootSeed: "seed-1", tier: 1, plan: PLAN, clearedRoomIds: [room.id] });
+    expect(floor).toEqual(rollRoomDrops({ lootSeed: "seed-1", tier: 1, room }).map((drop) => drop.item));
   });
 });
 

@@ -38,6 +38,23 @@ describe("CheckpointQueue", () => {
     expect(seeds).toEqual([[2, "FLOOR2"]]);
   });
 
+  it("passes a room's revealed drops on with the room it was entered", async () => {
+    const item = { baseId: "katana", slot: "weapon", rarity: "rare", itemLevel: 40, quality: 0.5, extras: [] } as const;
+    const revealed: Array<[number, string, number]> = [];
+    const queue = new CheckpointQueue({
+      send: async (checkpoint): Promise<CheckpointReply> =>
+        checkpoint.kind === "enter" ? { roomDrops: [{ wave: 0, slot: 1, item: { ...item, extras: [] } }] } : {},
+      onFloorSeed: () => undefined,
+      onRoomDrops: (floor, roomId, drops) => revealed.push([floor, roomId, drops.length]),
+      onFailure: () => undefined,
+      wait: instant,
+    });
+    queue.push("enter", 1, "r1_0");
+    queue.push("clear", 1, "r1_0");
+    await queue.flush();
+    expect(revealed).toEqual([[1, "r1_0", 1]]);
+  });
+
   it("retries a failed checkpoint, then succeeds", async () => {
     let calls = 0;
     const queue = new CheckpointQueue({

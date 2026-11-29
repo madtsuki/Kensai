@@ -75,6 +75,7 @@ export interface KensaiTestHook {
     offerDraft: () => void;
     /** Equip a made-up item for this run only (base id from shared/loot/catalog.ts). */
     equipItem: (baseId: string, rarity?: Rarity, itemLevel?: number) => boolean;
+    dropItem: (baseId: string, rarity?: Rarity, itemLevel?: number) => boolean;
     jumpToFloor: (floor: number) => boolean;
     killPlayer: () => void;
   };
@@ -169,6 +170,7 @@ export function installTestHook(game: Phaser.Game): void {
       grantAugment: (augmentId) => dungeonScene(game)?.debugGrantAugment(augmentId) ?? false,
       offerDraft: () => dungeonScene(game)?.debugOfferDraft(),
       equipItem: (baseId, rarity, itemLevel) => dungeonScene(game)?.debugEquipItem(baseId, rarity, itemLevel) ?? false,
+      dropItem: (baseId, rarity, itemLevel) => dungeonScene(game)?.debugDropItem(baseId, rarity, itemLevel) ?? false,
       jumpToFloor: (floor) => dungeonScene(game)?.debugJumpToFloor(floor) ?? false,
       killPlayer: () => dungeonScene(game)?.debugKillPlayer(),
     },

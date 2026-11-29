@@ -27,6 +27,12 @@ export interface EventMap {
   "medal-earned": [medal: import("./shared/medals").MedalId];
   /** A boss clear banked the floor's loot (server preview; granted on submit). */
   "loot-banked": [floor: number, drops: readonly import("./shared/loot/items").ItemRoll[]];
+  /** A carried item fell to the ground (RunState → DungeonScene spawns it). */
+  "loot-dropped": [items: readonly import("./state/RoomLoot").FallenItem[]];
+  /** The player picked an item up off the ground (DungeonScene → UIScene toast). */
+  "item-picked-up": [item: import("./shared/loot/items").ItemRoll];
+  /** The item under the mouse or next to the player, at a screen point, or null (DungeonScene → UIScene tooltip). */
+  "item-hover": [item: import("./shared/loot/items").ItemRoll | null, screenX: number, screenY: number];
   "pause-requested": [];
   "pause-resume": [];
   "pause-quit": [];

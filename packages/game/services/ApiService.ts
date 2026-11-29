@@ -3,6 +3,7 @@ import type { RunLog } from "../shared/runLog";
 import { medalCountsSchema } from "../shared/medals";
 import { EMPTY_LOADOUT, itemInstanceSchema, itemRollSchema, loadoutSchema } from "../shared/loot/items";
 import type { ItemSlot } from "../shared/loot/catalog";
+import { roomDropSchema } from "../shared/loot/rollDrops";
 import type { CheckpointRequest } from "../shared/validation/checkpoints";
 import type { CheckpointReply } from "../state/CheckpointQueue";
 import { apiFetch, clearAuthToken, readAuthToken, storeAuthToken } from "@kensai/api-client/apiFetch";
@@ -38,6 +39,8 @@ const checkpointResponseSchema = z.object({
   nextFloorSeed: z.string().optional(),
   /** A boss clear on a standard run: the floor's banked drops (granted when the run is submitted). */
   floorDrops: z.array(itemRollSchema).optional(),
+  /** A room enter on a standard run: which of the room's enemies carry an item. */
+  roomDrops: z.array(roomDropSchema).max(200).optional(),
 });
 const completeRunResponseSchema = z.object({
   rank: z.number(),

@@ -13,7 +13,7 @@ import {
   tierDamage,
   type EncounterRank,
 } from "../config/scaling";
-import { DUNGEON_CAMERA } from "../config/ui";
+import { DUNGEON_CAMERA, LOOT_STYLE } from "../config/ui";
 import { DEFAULT_HERO_PROFILE, heroAnimationPrefix, resolveV1Hero } from "../content/heroes";
 import { getBoss, isBossId, THEME_BOSSES } from "../content/bosses";
 import { createBossAnimations, preloadBoss } from "../loaders/BossLoader";
@@ -42,9 +42,11 @@ import { DUNGEON_TEXTURES, PORTAL_ANIMATION } from "../loaders/DungeonLoader";
 import { getSettings, type GameSettings } from "@kensai/settings/settings";
 import { MetaState } from "../state/MetaState";
 import { PickupPool, XP_BASE_MAGNET, type Pickup, type PickupKind } from "../entities/Pickup";
+import { WorldItem } from "../entities/WorldItem";
+import type { FallenItem } from "../state/RoomLoot";
 import { AugmentRuntime } from "../builds/AugmentRuntime";
 import { ItemRuntime } from "../builds/ItemRuntime";
-import { EMPTY_LOADOUT, type Loadout } from "../shared/loot/items";
+import { EMPTY_LOADOUT, type ItemRoll, type Loadout } from "../shared/loot/items";
 import { getItemBase } from "../shared/loot/catalog";
 import type { AugmentEffects } from "../builds/effects";
 import { rollDraft, ROOM_CLEAR_DRAFT_CHANCE, SOURCE_MIN_RARITY, type DraftSource } from "../builds/draft";
@@ -133,6 +135,9 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
   private encounter: Encounter | null = null;
   private interactables: Array<{ readonly sprite: Positioned; readonly onInteract: () => void }> = [];
   private pickups!: PickupPool;
+  /** Gear lying on this floor, waiting to be picked up. */
+  private worldItems: WorldItem[] = [];
+  private hoveredItem: WorldItem | null = null;
   private augmentRuntime: AugmentRuntime | null = null;
   private itemRuntime: ItemRuntime | null = null;
   /** A modal (draft, talents) is open: the world is frozen. */
@@ -188,6 +193,9 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     EventBus.removeListener("draft-reroll-requested", this.onDraftReroll);
     EventBus.removeListener("tutorial-finished", this.onTutorialFinished);
     EventBus.removeListener("revive-chosen", this.onReviveChosen);
+    EventBus.removeListener("loot-dropped", this.onLootDropped);
+    this.setHoveredItem(null);
+    this.worldItems = [];
     getPlatform().gameplayStop();
     this.augmentRuntime?.dispose();
     this.augmentRuntime = null;
@@ -217,6 +225,8 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     this.encounter = null;
     this.interactables = [];
     this.pickups = new PickupPool(this);
+    this.worldItems = [];
+    this.hoveredItem = null;
     this.modalOpen = false;
     this.pendingDrafts = [];
     this.pointerAttackQueued = false;
@@ -286,6 +296,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     EventBus.on("talents-closed", this.onModalClosed);
     EventBus.on("draft-reroll-requested", this.onDraftReroll);
     EventBus.on("revive-chosen", this.onReviveChosen);
+    EventBus.on("loot-dropped", this.onLootDropped);
     getPlatform().gameplayStart();
     if (this.continueRun) {
       Analytics.track("floor_reached", { floor: runState.getFloor(), hero: runState.hero.id });
@@ -472,13 +483,16 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
       const marker = markers[index % markers.length];
       if (marker === undefined) return;
       const point = this.floor.spawnPoint(room, marker);
+      const carrier = { roomId: room.id, wave: waveIndex, slot: index };
       if (isBossWave && isBossId(enemyId)) {
         const center = this.floor.roomCenter(room);
-        this.spawnBoss(enemyId, center.x, center.y - 60);
+        const boss = this.spawnBoss(enemyId, center.x, center.y - 60);
+        if (boss !== null) boss.lootCarrier = carrier;
         return;
       }
       const rank: EncounterRank = room.type === "elite" ? "elite" : "normal";
-      this.spawnEnemy(enemyId, point.x, point.y, rank);
+      const enemy = this.spawnEnemy(enemyId, point.x, point.y, rank);
+      if (enemy !== null) enemy.lootCarrier = carrier;
     });
   }
 
@@ -498,9 +512,9 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     return enemy;
   }
 
-  private spawnBoss(bossId: string, x: number, y: number): void {
+  private spawnBoss(bossId: string, x: number, y: number): Boss | null {
     const boss = getBoss(bossId);
-    if (boss === undefined) return;
+    if (boss === undefined) return null;
     const instance = new Boss(this, x, y, boss, getBossHp(RunState.get().getFloor(), boss.baseHp, RunState.get().tier));
     instance.setAlpha(0);
     this.tweens.add({ targets: instance, alpha: 1, duration: 500 });
@@ -508,6 +522,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     this.cameras.main.shake(300, 0.004);
     getAudioManager(this)?.playMusic("boss", this);
     EventBus.emit("boss-health", boss.id, instance.currentHp, instance.maxHp);
+    return instance;
   }
 
   /** Elite modifiers: fast (speed), shielded (blocks the first hits), explosive (bursts on death). */
@@ -887,6 +902,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     const xp = enemy.profile.xp * (enemy.rank === "elite" ? BALANCE.rewards.eliteXpMultiplier : 1);
     this.dropPickups(enemy.x, enemy.y, "xp", xp);
     if (lootRng.chance(HEART_DROP_CHANCE)) this.dropPickups(enemy.x, enemy.y, "heart", 1);
+    if (enemy.lootCarrier !== null) this.dropItems(runState.dropCarriedLoot(enemy.lootCarrier, enemy.x, enemy.y));
     if (isBoss) {
       runState.recordBossKill();
       EventBus.emit("boss-defeated", enemy.profile.id);
@@ -1124,6 +1140,97 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
       const distance = spawnRng.float(4, 18);
       this.pickups.spawn(x + Math.cos(angle) * distance, y + Math.sin(angle) * distance, kind, value);
     }
+  }
+
+  // ---- Gear on the ground --------------------------------------------------
+
+  private onLootDropped = (items: readonly FallenItem[]): void => {
+    this.dropItems(items);
+  };
+
+  /** Gear falls where its carrier died, hopping a little way out (several items fan out). */
+  private dropItems(items: readonly FallenItem[]): void {
+    if (items.length === 0) return;
+    const rng = RunState.get().rng.stream("loot");
+    const style = LOOT_STYLE.world;
+    items.forEach((fallen, index) => {
+      const angle = rng.float(0, Math.PI * 2) + (index * Math.PI * 2) / items.length;
+      const target = this.insideRoom(fallen.x, fallen.y, fallen.x + Math.cos(angle) * style.popDistance, fallen.y + Math.sin(angle) * style.popDistance);
+      this.worldItems.push(new WorldItem(this, fallen.item, fallen.x, fallen.y, target.x, target.y));
+    });
+    const best = items.some((fallen) => fallen.item.rarity === "legendary" || fallen.item.rarity === "epic");
+    getAudioManager(this)?.playSfx(best ? "medalLegendary" : "medalRare");
+  }
+
+  /** A point near (fromX, fromY) kept a tile and a half inside the room's walls, so gear never lands in one. */
+  private insideRoom(fromX: number, fromY: number, toX: number, toY: number): { x: number; y: number } {
+    const room = this.floor.roomAt(fromX, fromY);
+    if (room === undefined) return { x: fromX, y: fromY };
+    const rect = this.floor.roomRect(room);
+    const margin = 24;
+    return {
+      x: Phaser.Math.Clamp(toX, rect.x + margin, rect.x + rect.width - margin),
+      y: Phaser.Math.Clamp(toY, rect.y + margin, rect.y + rect.height - margin),
+    };
+  }
+
+  /** Walk over gear to pick it up; the mouse (or standing next to it) shows its stats. */
+  private updateWorldItems(): void {
+    const now = this.time.now;
+    const runState = RunState.get();
+    for (let index = this.worldItems.length - 1; index >= 0; index -= 1) {
+      const worldItem = this.worldItems[index];
+      if (worldItem === undefined || !worldItem.canPickUp(now)) continue;
+      const distance = Phaser.Math.Distance.Between(worldItem.x, worldItem.restY, this.player.x, this.player.y);
+      if (distance > LOOT_STYLE.world.pickupDistance) continue;
+      this.worldItems.splice(index, 1);
+      if (this.hoveredItem === worldItem) this.setHoveredItem(null);
+      runState.pickUpItem(worldItem.item);
+      this.tweens.add({
+        targets: worldItem,
+        x: this.player.x,
+        y: this.player.y - 8,
+        scale: 0.4,
+        alpha: 0,
+        duration: 160,
+        onComplete: () => worldItem.destroy(),
+      });
+    }
+    this.setHoveredItem(this.findHoveredItem());
+  }
+
+  private findHoveredItem(): WorldItem | null {
+    const style = LOOT_STYLE.world;
+    const pointer = this.input.activePointer;
+    const camera = this.cameras.main;
+    const usePointer = !pointer.wasTouch && pointer.x > 0 && pointer.y > 0;
+    const world = usePointer ? camera.getWorldPoint(pointer.x, pointer.y) : null;
+    let nearest: WorldItem | null = null;
+    let nearestDistance = Number.POSITIVE_INFINITY;
+    for (const worldItem of this.worldItems) {
+      const fromPointer = world === null ? Number.POSITIVE_INFINITY : Phaser.Math.Distance.Between(world.x, world.y, worldItem.x, worldItem.y);
+      const fromPlayer = Phaser.Math.Distance.Between(this.player.x, this.player.y, worldItem.x, worldItem.restY);
+      const distance = fromPointer <= style.hoverRadius ? fromPointer : fromPlayer <= style.nearRadius ? fromPlayer + style.hoverRadius : Number.POSITIVE_INFINITY;
+      if (distance < nearestDistance) {
+        nearest = worldItem;
+        nearestDistance = distance;
+      }
+    }
+    return nearest;
+  }
+
+  /** Tell UIScene which item to describe, at its screen point. */
+  private setHoveredItem(worldItem: WorldItem | null): void {
+    if (worldItem === null) {
+      if (this.hoveredItem !== null) EventBus.emit("item-hover", null, 0, 0);
+      this.hoveredItem = null;
+      return;
+    }
+    this.hoveredItem = worldItem;
+    const camera = this.cameras.main;
+    const screenX = (worldItem.x - camera.worldView.x) * camera.zoom;
+    const screenY = (worldItem.y - camera.worldView.y) * camera.zoom;
+    EventBus.emit("item-hover", worldItem.item, screenX, screenY);
   }
 
   private updatePickups(deltaMs: number): void {
@@ -1447,6 +1554,17 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     return true;
   }
 
+  /** Drop a made-up item next to the player (debug: it can be picked up but never banks). */
+  debugDropItem(baseId: string, rarity: Rarity = "legendary", itemLevel = 100): boolean {
+    const base = getItemBase(baseId);
+    if (base === undefined) return false;
+    this.debugTouch();
+    const extras: ItemRoll["extras"] = rarity === "common" ? [] : [{ line: "critChance", quality: 0.5 }];
+    const item: ItemRoll = { baseId, slot: base.slot, rarity, itemLevel: Math.max(1, Math.floor(itemLevel)), quality: 0.5, extras };
+    this.dropItems([{ item, x: this.player.x + 40, y: this.player.y }]);
+    return true;
+  }
+
   /** Jump forward to a later floor of the same run (floors are generated from the run seed). */
   debugJumpToFloor(floor: number): boolean {
     const runState = this.debugTouch();
@@ -1568,6 +1686,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
 
   update(time: number, delta: number) {
     this.actions = mergeActionFrames([this.readKeyboardFrame(), this.gamepad.read(this.input.gamepad), touchInput.frame()]);
+    if (this.floorOverlayVisible || this.gameOverTriggered || this.modalOpen || this.paused) this.setHoveredItem(null);
     if (this.floorOverlayVisible || this.gameOverTriggered || this.modalOpen) return;
 
     if (this.actions.pausePressed) {
@@ -1592,6 +1711,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     this.updateRooms();
     this.updateInteractables();
     this.updatePickups(delta);
+    this.updateWorldItems();
     this.updateStatuses(delta);
 
     const bounds = this.physics.world.bounds;
