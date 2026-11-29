@@ -1,7 +1,9 @@
 import type * as Phaser from "phaser";
 import { RunState } from "../state/RunState";
 import { getAudioManager } from "../services/AudioManager";
-import { HUD_ACCENT_COLOR, HUD_FONT_FAMILY, HUD_LABEL_COLOR, HUD_VALUE_COLOR } from "../config/ui";
+import { HUD_ACCENT_COLOR, HUD_FONT_FAMILY, HUD_LABEL_COLOR, HUD_VALUE_COLOR, LOOT_STYLE } from "../config/ui";
+import { RARITIES } from "../content/augments";
+import { itemName } from "../shared/loot/items";
 import { getTalentValue, isTalentUnlocked, type TalentNode } from "../content/talents";
 import { OverlayKit } from "./OverlayKit";
 import { formatMedalSummary } from "../shared/medals";
@@ -80,8 +82,19 @@ export class TalentTreeOverlay {
       });
     }
 
+    if (this.mode.kind === "floorComplete") this.renderBankedLoot(runState, this.mode.floor, centerX, top + height - 70);
+
     const closeLabel = this.mode.kind === "floorComplete" ? "DESCEND  →" : "CLOSE";
     this.kit.button(centerX, top + height - 34, 200, closeLabel, true, () => this.callbacks.onClose());
+  }
+
+  /** The floor's banked drops (from the boss-clear checkpoint), colored by the best rarity. */
+  private renderBankedLoot(runState: RunState, floor: number, x: number, y: number): void {
+    const banked = runState.getBankedFloors().find((entry) => entry.floor === floor);
+    if (banked === undefined || banked.drops.length === 0) return;
+    const best = banked.drops.reduce((top, drop) => (RARITIES.indexOf(drop.rarity) > RARITIES.indexOf(top.rarity) ? drop : top));
+    const names = banked.drops.map((drop) => itemName(drop)).join(", ");
+    this.kit.label(x, y, `Loot banked: ${names}`, "11px", LOOT_STYLE.rarityTextColors[best.rarity]);
   }
 
   private renderNode(node: TalentNode, x: number, y: number, rank: number, unlocked: boolean, canSpend: boolean): void {

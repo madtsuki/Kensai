@@ -125,6 +125,11 @@ export function getItemBase(id: string): ItemBase | undefined {
   return ITEM_BASES_BY_ID.get(id);
 }
 
+/** Texture key of an item base's icon (loaded in BootScene). */
+export function itemIconKey(baseId: string): string {
+  return `item-icon-${baseId}`;
+}
+
 /**
  * Bonus lines a rare or better item can roll on top of its base lines. Keyed so a
  * stored item refers to a line by id and picks up balance changes.

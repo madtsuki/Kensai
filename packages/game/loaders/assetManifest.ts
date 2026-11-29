@@ -7,6 +7,7 @@ import { DUNGEON_TILESETS } from "../dungeon/tiles";
 import { PICKUP_TEXTURES } from "../content/pickups";
 import { UNLOCKS } from "../shared/meta";
 import { SLASH_FX } from "./FxLoader";
+import { ITEM_BASES } from "../shared/loot/catalog";
 
 /** Files loaded outside the content tables (FX sheets, dungeon props). */
 const EXTRA_ASSETS = [
@@ -43,6 +44,7 @@ export function collectRuntimeAssets(): string[] {
   for (const tileset of Object.values(DUNGEON_TILESETS)) files.add(tileset.path);
   for (const texture of Object.values(PICKUP_TEXTURES)) files.add(texture.path);
   for (const path of Object.values(AUGMENT_ICONS)) files.add(path);
+  for (const base of ITEM_BASES) files.add(base.icon);
   for (const path of EXTRA_ASSETS) files.add(path);
   for (const group of [AUDIO_ASSETS.music, AUDIO_ASSETS.sfx]) {
     for (const path of Object.values(group)) files.add(`Audio/${path}`);

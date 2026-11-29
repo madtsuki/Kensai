@@ -10,9 +10,15 @@ import {
   HUD_FONT_FAMILY,
   HUD_LABEL_COLOR,
   HUD_ACCENT_COLOR,
+  LOOT_STYLE,
 } from "../config/ui";
+
+/** Most loot lines listed; the rest are summed up as "+N more". */
+const MAX_LOOT_LINES = 5;
+const LOOT_LINE_HEIGHT = 20;
 import { formatMedalSummary } from "../shared/medals";
-import type { ItemInstance } from "../shared/loot/items";
+import { itemName, type ItemInstance } from "../shared/loot/items";
+import { itemIconKey } from "../shared/loot/catalog";
 import type { RunMode } from "../services/ApiService";
 
 export interface GameOverData {
@@ -63,6 +69,11 @@ export class GameOverScene extends Phaser.Scene {
         fontStyle: "bold",
       })
       .setOrigin(0.5, 0.5);
+    if (gameState.tier > 1) {
+      this.add
+        .text(centerX, 152, `Tier ${gameState.tier}`, { fontSize: "14px", color: HUD_LABEL_COLOR, fontFamily: HUD_FONT_FAMILY })
+        .setOrigin(0.5, 0.5);
+    }
 
     // Score
     this.add
@@ -134,9 +145,11 @@ export class GameOverScene extends Phaser.Scene {
         .setOrigin(0.5, 0.5);
     }
 
+    const lootHeight = this.renderLoot(data.drops ?? [], centerX, centerY + 40);
+
     // Retry button
     const retryText = this.add
-      .text(centerX, centerY + 40, "Retry", {
+      .text(centerX, centerY + 40 + lootHeight, "Retry", {
         fontSize: "24px",
         color: "#39ff14",
         fontFamily: HUD_FONT_FAMILY,
@@ -151,7 +164,7 @@ export class GameOverScene extends Phaser.Scene {
 
     // Back to Menu button
     const menuText = this.add
-      .text(centerX, centerY + 90, "Back to Menu", {
+      .text(centerX, centerY + 90 + lootHeight, "Back to Menu", {
         fontSize: "24px",
         color: "#ffaa00",
         fontFamily: HUD_FONT_FAMILY,
@@ -163,6 +176,40 @@ export class GameOverScene extends Phaser.Scene {
       getAudioManager(this)?.playSfx("menuAccept");
       this.onMenu();
     });
+  }
+
+  /** Items the run brought out, one line each with icon and rarity color. Returns the height used. */
+  private renderLoot(drops: readonly ItemInstance[], centerX: number, top: number): number {
+    if (drops.length === 0) return 0;
+    this.add
+      .text(centerX, top, "LOOT BROUGHT OUT", { fontSize: "11px", color: HUD_ACCENT_COLOR, fontFamily: HUD_FONT_FAMILY })
+      .setOrigin(0.5, 0.5)
+      .setLetterSpacing(3);
+    const shown = drops.slice(0, MAX_LOOT_LINES);
+    shown.forEach((drop, index) => {
+      const y = top + (index + 1) * LOOT_LINE_HEIGHT + 4;
+      const text = this.add
+        .text(centerX + 12, y, `${itemName(drop)} · ilvl ${drop.itemLevel}`, {
+          fontSize: "13px",
+          color: LOOT_STYLE.rarityTextColors[drop.rarity],
+          fontFamily: HUD_FONT_FAMILY,
+        })
+        .setOrigin(0.5, 0.5);
+      const icon = this.add.image(text.x - text.width / 2 - 14, y, itemIconKey(drop.baseId));
+      icon.setScale(16 / Math.max(icon.width, icon.height, 1));
+    });
+    let lines = shown.length + 1;
+    if (drops.length > shown.length) {
+      this.add
+        .text(centerX, top + lines * LOOT_LINE_HEIGHT + 4, `+${drops.length - shown.length} more on your profile`, {
+          fontSize: "11px",
+          color: HUD_LABEL_COLOR,
+          fontFamily: HUD_FONT_FAMILY,
+        })
+        .setOrigin(0.5, 0.5);
+      lines += 1;
+    }
+    return lines * LOOT_LINE_HEIGHT + 16;
   }
 
   private onRetry(): void {

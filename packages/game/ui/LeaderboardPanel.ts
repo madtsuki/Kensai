@@ -4,6 +4,8 @@ import { getPlatform } from "../platform";
 import { HERO_PROFILES } from "../content/heroes";
 import { HUD_ACCENT_COLOR, HUD_FONT_FAMILY, HUD_LABEL_COLOR, HUD_VALUE_COLOR } from "../config/ui";
 import { OverlayKit } from "./OverlayKit";
+import { MetaState } from "../state/MetaState";
+import { TIER_COUNT } from "../shared/loot/tiers";
 
 const TABS: ReadonlyArray<{ readonly label: string; readonly board: LeaderboardBoard; readonly mode: RunMode }> = [
   { label: "Daily run", board: "daily", mode: "daily" },
@@ -11,10 +13,11 @@ const TABS: ReadonlyArray<{ readonly label: string; readonly board: LeaderboardB
   { label: "All time", board: "alltime", mode: "standard" },
 ];
 
-/** In-game leaderboard (MenuScene): tabs for the daily run, this week and all time. */
+/** In-game leaderboard (MenuScene): tabs for the daily run, this week and all time; standard boards per tier. */
 export class LeaderboardPanel {
   private readonly kit: OverlayKit;
   private tabIndex = 0;
+  private tier = 1;
   private requestId = 0;
 
   constructor(
@@ -25,6 +28,7 @@ export class LeaderboardPanel {
   }
 
   show(): void {
+    this.tier = MetaState.get().getSelectedTier();
     void this.render(null);
   }
 
@@ -46,6 +50,17 @@ export class LeaderboardPanel {
       });
     });
 
+    const tab = TABS[this.tabIndex];
+    if (tab?.mode === "standard") {
+      const tierLabel = this.kit.label(centerX, top + 88, `<  Tier ${this.tier}  >`, "12px", "#ffd23f");
+      tierLabel.setInteractive({ useHandCursor: true });
+      tierLabel.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
+        const step = pointer.x < tierLabel.x ? -1 : 1;
+        this.tier = ((this.tier - 1 + step + TIER_COUNT) % TIER_COUNT) + 1;
+        void this.render(null);
+      });
+    }
+
     if (entries === null) {
       void this.load();
       entries = "loading";
@@ -58,7 +73,7 @@ export class LeaderboardPanel {
         this.kit.label(centerX, top + height - 70, "♻ used a revive", "10px");
       }
       entries.forEach((entry, index) => {
-        const y = top + 100 + index * 32;
+        const y = top + 112 + index * 32;
         const color = index === 0 ? "#ffd23f" : HUD_VALUE_COLOR;
         this.kit.add(this.scene.add.text(left + 40, y, `${entry.rank}.`, { fontSize: "14px", color, fontFamily: HUD_FONT_FAMILY }));
         this.kit.add(
@@ -89,7 +104,7 @@ export class LeaderboardPanel {
     const tab = TABS[this.tabIndex] ?? TABS[0];
     if (tab === undefined) return;
     try {
-      const entries = await getPlatform().getLeaderboard(tab.board, tab.mode, 10);
+      const entries = await getPlatform().getLeaderboard(tab.board, tab.mode, 10, tab.mode === "standard" ? this.tier : 1);
       if (requestId === this.requestId) void this.render(entries ?? []);
     } catch {
       if (requestId === this.requestId) void this.render("error");

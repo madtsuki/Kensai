@@ -8,7 +8,10 @@ import { HERO_PROFILES, heroFacesetKey, PLAYER_CHARACTER_ID, V1_HERO_IDS } from 
 import { getTalentTree } from "../content/talents";
 import { getUnlock, isHeroUnlocked, requirementLabel, UNLOCKS } from "../shared/meta";
 import { medalCount } from "../shared/medals";
-import { HUD_ACCENT_COLOR, HUD_FONT_FAMILY, HUD_LABEL_COLOR, HUD_SCORE_COLOR, HUD_VALUE_COLOR } from "../config/ui";
+import { HUD_ACCENT_COLOR, HUD_FONT_FAMILY, HUD_LABEL_COLOR, HUD_SCORE_COLOR, HUD_VALUE_COLOR, LOOT_STYLE } from "../config/ui";
+import type { ItemSlot } from "../shared/loot/catalog";
+import { describeItem, itemName, type ItemInstance } from "../shared/loot/items";
+import { TIER_COUNT } from "../shared/loot/tiers";
 
 export interface HeroSelectData {
   readonly mode: RunMode;
@@ -16,6 +19,10 @@ export interface HeroSelectData {
 
 const CARD_WIDTH = 260;
 const CARD_HEIGHT = 320;
+/** Horizontal gap between the tier, weapon and relic pickers. */
+const LOADOUT_SPACING = 360;
+
+type PointerDownArgs = [Phaser.Input.Pointer, number, number, Phaser.Types.Input.EventData];
 
 /** Skins the player owns for a hero, starting with the hero's own look. */
 function ownedSkins(heroId: string, unlocks: readonly string[]): string[] {
@@ -56,6 +63,8 @@ export class HeroSelectScene extends Phaser.Scene {
     this.add
       .text(centerX, 140, `${meta.getSouls()} souls`, { fontSize: "14px", color: "#b35cff", fontFamily: HUD_FONT_FAMILY })
       .setOrigin(0.5, 0.5);
+    // Daily runs are an equal start: no tiers, no gear. itch.io builds are offline, so no loot either.
+    if (this.mode === "standard" && getPlatform().id !== "itch") this.renderLoadout(centerX, 190);
 
     const selected = meta.getSelectedHeroId() ?? PLAYER_CHARACTER_ID;
     const gap = 40;
@@ -95,7 +104,7 @@ export class HeroSelectScene extends Phaser.Scene {
             .setOrigin(0.5, 0.5)
             .setInteractive({ useHandCursor: true });
           // The skin label sits on top of the card, so it is hit first; stop the card from also starting the run.
-          skinLabel.on("pointerdown", (...args: [Phaser.Input.Pointer, number, number, Phaser.Types.Input.EventData]) => {
+          skinLabel.on("pointerdown", (...args: PointerDownArgs) => {
             args[3].stopPropagation();
             const next = skins[(skins.indexOf(skin) + 1) % skins.length] ?? heroId;
             meta.selectSkin(heroId, next);
@@ -137,6 +146,65 @@ export class HeroSelectScene extends Phaser.Scene {
     back.on("pointerdown", () => {
       getAudioManager(this)?.playSfx("menuCancel");
       this.scene.start("MenuScene");
+    });
+  }
+
+  /** Tier and gear for the next standard run; each label cycles on click. */
+  private renderLoadout(centerX: number, y: number): void {
+    const meta = MetaState.get();
+    const tier = meta.getSelectedTier();
+    const maxTier = meta.getMaxTier();
+    if (maxTier > 1) {
+      this.cycler(centerX - LOADOUT_SPACING, y, `Tier ${tier} of ${maxTier}  ⟳`, HUD_ACCENT_COLOR, () => meta.selectTier((tier % maxTier) + 1));
+    } else {
+      this.add.text(centerX - LOADOUT_SPACING, y, "Tier 1", { fontSize: "13px", color: HUD_ACCENT_COLOR, fontFamily: HUD_FONT_FAMILY }).setOrigin(0.5, 0.5);
+    }
+    const hint = maxTier >= TIER_COUNT ? "Highest tier unlocked" : `Win a run on tier ${maxTier} to unlock tier ${maxTier + 1}`;
+    this.add.text(centerX - LOADOUT_SPACING, y + 18, hint, { fontSize: "9px", color: HUD_LABEL_COLOR, fontFamily: HUD_FONT_FAMILY }).setOrigin(0.5, 0.5);
+    this.renderSlot("weapon", "Weapon", centerX, y);
+    this.renderSlot("relic", "Relic", centerX + LOADOUT_SPACING, y);
+  }
+
+  private renderSlot(slot: ItemSlot, title: string, x: number, y: number): void {
+    const meta = MetaState.get();
+    const owned = [...meta.getItems()].filter((item) => item.slot === slot).sort((first, second) => second.itemLevel - first.itemLevel);
+    const equipped = meta.getEquippedItem(slot);
+    if (owned.length === 0) {
+      this.add.text(x, y, `${title}: none yet`, { fontSize: "13px", color: HUD_LABEL_COLOR, fontFamily: HUD_FONT_FAMILY }).setOrigin(0.5, 0.5);
+      this.add.text(x, y + 18, "Bosses drop loot on standard runs", { fontSize: "9px", color: HUD_LABEL_COLOR, fontFamily: HUD_FONT_FAMILY }).setOrigin(0.5, 0.5);
+      return;
+    }
+    const options: Array<ItemInstance | null> = [null, ...owned];
+    const label = equipped === null ? `${title}: none` : `${title}: ${itemName(equipped)} (ilvl ${equipped.itemLevel})`;
+    const color = equipped === null ? HUD_VALUE_COLOR : LOOT_STYLE.rarityTextColors[equipped.rarity];
+    this.cycler(x, y, `${label}  ⟳`, color, () => {
+      const index = options.findIndex((option) => option?.id === equipped?.id);
+      const next = options[(index + 1) % options.length] ?? null;
+      meta.equip(slot, next?.id ?? null);
+    });
+    if (equipped !== null) {
+      this.add
+        .text(x, y + 18, describeItem(equipped).join(" · "), {
+          fontSize: "9px",
+          color: HUD_LABEL_COLOR,
+          fontFamily: HUD_FONT_FAMILY,
+          align: "center",
+          wordWrap: { width: LOADOUT_SPACING - 30 },
+        })
+        .setOrigin(0.5, 0);
+    }
+  }
+
+  private cycler(x: number, y: number, text: string, color: string, onCycle: () => void): void {
+    const label = this.add
+      .text(x, y, text, { fontSize: "13px", color, fontFamily: HUD_FONT_FAMILY })
+      .setOrigin(0.5, 0.5)
+      .setInteractive({ useHandCursor: true });
+    label.on("pointerdown", (...args: PointerDownArgs) => {
+      args[3].stopPropagation();
+      getAudioManager(this)?.playSfx("menuAccept");
+      onCycle();
+      this.render();
     });
   }
 

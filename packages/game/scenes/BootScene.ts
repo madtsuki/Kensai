@@ -14,6 +14,7 @@ import { createDungeonAnimations, preloadDungeon } from "../loaders/DungeonLoade
 import { UNLOCKS } from "../shared/meta";
 import { PICKUP_TEXTURES } from "../entities/Pickup";
 import { AUGMENT_ICON_IDS, AUGMENT_ICONS, augmentIconKey } from "../content/augments";
+import { ITEM_BASES, itemIconKey } from "../shared/loot/catalog";
 import { assetPath } from "../loaders/assetPath";
 import { ALL_ENEMY_PROFILES } from "../content/enemies";
 import { preloadAudio, AudioManager } from "../services/AudioManager";
@@ -64,6 +65,9 @@ export class BootScene extends Phaser.Scene {
     }
     for (const icon of AUGMENT_ICON_IDS) {
       this.load.image(augmentIconKey(icon), assetPath(AUGMENT_ICONS[icon]));
+    }
+    for (const base of ITEM_BASES) {
+      this.load.image(itemIconKey(base.id), assetPath(base.icon));
     }
 
     // Audio

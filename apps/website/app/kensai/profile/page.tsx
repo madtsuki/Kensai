@@ -9,6 +9,7 @@ import { MetaState } from "@kensai/game/state/MetaState";
 import { isPurchasable, requirementLabel, UNLOCKS } from "@kensai/game/shared/meta";
 import { MEDAL_IDS, MEDALS, medalCount } from "@kensai/game/shared/medals";
 import { AccountCard } from "@/components/AccountCard";
+import { InventoryCard } from "@/components/InventoryCard";
 
 type LoadState =
   | { status: "loading" }
@@ -96,10 +97,12 @@ export default function ProfilePage() {
         onRenamed={(displayName) => setState({ status: "ready", profile: { ...profile, displayName } })}
       />
 
+      <InventoryCard profile={profile} onProfile={(next) => setState({ status: "ready", profile: next })} />
+
       <Card>
         <CardHeader>
           <CardTitle>Unlocks</CardTitle>
-          <CardDescription>Spend souls on new heroes, augment pools, wider drafts and skins. No permanent stat power.</CardDescription>
+          <CardDescription>Spend souls on new heroes, augment pools, wider drafts and skins. Unlocks add no stat power; loot does, on standard runs only.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           {message && <p className="text-sm text-destructive">{message}</p>}
