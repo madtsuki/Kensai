@@ -338,3 +338,10 @@ function clamp01(value: number): number {
 export function getAudioPath(relativePath: string): string {
   return `/assets/Audio/${encodeURI(relativePath)}`;
 }
+
+/** Each floor theme's track (DungeonScene). */
+export const FLOOR_MUSIC: Readonly<Record<"dungeon" | "cavern" | "temple", MusicKey>> = {
+  dungeon: "dungeon",
+  cavern: "cavern",
+  temple: "temple",
+};

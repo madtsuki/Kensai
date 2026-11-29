@@ -11,6 +11,8 @@ import type { HeroSelectData } from "./HeroSelectScene";
 import { onSceneTeardown } from "./sceneTeardown";
 import { uiFontSize } from "../ui/phoneLayout";
 import { isTouchDevice } from "../input/touch";
+import { FLOOR_MUSIC } from "../config/audio";
+import { themeForFloor } from "../shared/dungeon/generateFloor";
 import { NeonBackdrop } from "../ui/NeonBackdrop";
 
 const STYLE = MAIN_MENU_STYLE;
@@ -59,7 +61,9 @@ export class MenuScene extends Phaser.Scene {
       this.input.gamepad?.off("down", this.onGamepadDown);
     });
 
-    getAudioManager(this)?.playMusic("menu");
+    getAudioManager(this)?.playMusic("menu", this);
+    // The first floor's track, so a run starts with its music.
+    getAudioManager(this)?.prefetchMusic(this, [FLOOR_MUSIC[themeForFloor(1)]]);
 
     this.backdrop = new NeonBackdrop(this, STYLE.backdrop);
     this.createShowcase();

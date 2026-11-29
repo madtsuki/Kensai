@@ -51,6 +51,10 @@ export interface KensaiTestHook {
   /** Visible text in a scene (e.g. the game-over summary). */
   getSceneTexts: (sceneKey: string) => string[];
   getPlayerPosition: () => { readonly x: number; readonly y: number } | null;
+  /** Frames per second the game loop is reaching (smoothed by Phaser). */
+  getFps: () => number;
+  /** Keys of the music tracks playing now (e.g. "music-dungeon"). */
+  getPlayingMusic: () => string[];
   /** On-screen touch controls are showing (touch devices). */
   isTouchControlsActive: () => boolean;
   /** Page coordinates of a touch button (attack, secondary, dodge, interact, talents, pause). */
@@ -142,6 +146,8 @@ export function installTestHook(game: Phaser.Game): void {
     },
     isMuted: () => game.sound.mute,
     getPlayerPosition: () => dungeonScene(game)?.debugPlayerPosition() ?? null,
+    getFps: () => game.loop.actualFps,
+    getPlayingMusic: () => game.sound.getAllPlaying().map((sound) => sound.key).filter((key) => key.startsWith("music-")),
     isTouchControlsActive: () => touchInput.active,
     getTouchButtonPosition: (id) => {
       const scene = game.scene.getScene("UIScene");
