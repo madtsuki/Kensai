@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { RARITIES, type Rarity } from "../../content/augments";
+import { RARITIES } from "../../content/augments";
 import { BALANCE } from "../../content/balance";
 import type { StatModifier } from "../../core/stats";
 import {
@@ -22,16 +22,29 @@ const MAX_ITEM_LEVEL = 10_000;
 
 const qualitySchema = z.number().min(0).max(1);
 
+/** Item rarities: the augment rarities plus Mythic (fixed supply, numbered copies). */
+export const ITEM_RARITIES = [...RARITIES, "mythic"] as const;
+export type ItemRarity = (typeof ITEM_RARITIES)[number];
+
+/** A Mythic copy's number and the Mythic's supply ("#3 / 10"). */
+export const mythicCopySchema = z.object({
+  serial: z.number().int().min(1).max(10_000),
+  supply: z.number().int().min(1).max(10_000),
+});
+export type MythicCopy = z.infer<typeof mythicCopySchema>;
+
 export const itemRollSchema = z.object({
   baseId: z.string().min(1).max(40),
   slot: z.enum(ITEM_SLOTS),
-  rarity: z.enum(RARITIES),
+  rarity: z.enum(ITEM_RARITIES),
   itemLevel: z.number().int().min(1).max(MAX_ITEM_LEVEL),
   /** Quality of the base lines and relic power. */
   quality: qualitySchema,
   extras: z
     .array(z.object({ line: z.enum(EXTRA_LINE_IDS), quality: qualitySchema }))
     .max(4),
+  /** Set on a Mythic once a copy is reserved or owned. */
+  mythic: mythicCopySchema.optional(),
 });
 export type ItemRoll = z.infer<typeof itemRollSchema>;
 
@@ -118,17 +131,32 @@ export function loadoutDamageFactor(loadout: Loadout, baseMeleeDamage = 1): numb
   return Math.max(1, ((baseMeleeDamage + flat) * (1 + percent)) / baseMeleeDamage);
 }
 
-const RARITY_LABELS: Readonly<Record<Rarity, string>> = {
+const RARITY_LABELS: Readonly<Record<ItemRarity, string>> = {
   common: "Common",
   rare: "Rare",
   epic: "Epic",
   legendary: "Legendary",
+  mythic: "Mythic",
 };
 
-/** "Rare Katana"; a named unique goes by its own name ("Kagemaru"). */
+export function rarityLabel(rarity: ItemRarity): string {
+  return RARITY_LABELS[rarity];
+}
+
+/** Higher is rarer (sorting, "best drop"). */
+export function rarityRank(rarity: ItemRarity): number {
+  return ITEM_RARITIES.indexOf(rarity);
+}
+
+/** "#3 / 10" for a Mythic copy. */
+export function mythicSerialText(copy: MythicCopy): string {
+  return `#${copy.serial} / ${copy.supply}`;
+}
+
+/** "Rare Katana"; a named unique goes by its own name ("Kagemaru"), a Mythic adds its serial ("Muramasa #3 / 10"). */
 export function itemName(item: ItemRoll): string {
   const base = itemBaseFor(item);
-  if (base?.unique !== undefined) return base.name;
+  if (base?.unique !== undefined) return item.mythic === undefined ? base.name : `${base.name} ${mythicSerialText(item.mythic)}`;
   return `${RARITY_LABELS[item.rarity]} ${base?.name ?? "Unknown item"}`;
 }
 

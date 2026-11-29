@@ -154,22 +154,22 @@ export const TOUCH_CONTROLS_STYLE = {
 
 /** Loot: rarity text colors (match RARITY_COLORS) and the banked-loot toast under the medal toasts. */
 export const LOOT_STYLE = {
-  rarityTextColors: { common: "#b8b8d0", rare: "#4aa3ff", epic: "#b35cff", legendary: "#ffd23f" },
+  rarityTextColors: { common: "#b8b8d0", rare: "#4aa3ff", epic: "#b35cff", legendary: "#ffd23f", mythic: "#ff2e88" },
   /** The same colors as Phaser numbers (world glow, tooltip frame). */
-  rarityColors: { common: 0xb8b8d0, rare: NEON.blue, epic: NEON.purple, legendary: NEON.gold },
+  rarityColors: { common: 0xb8b8d0, rare: NEON.blue, epic: NEON.purple, legendary: NEON.gold, mythic: NEON.pink },
   /** Items lying in the dungeon (entities/WorldItem.ts). */
   world: {
     depth: 7,
     /** Icon size in world pixels. */
     iconSize: 14,
     /** Halo under the item: radius, and its alpha pulsing between the two values. */
-    haloRadius: { common: 9, rare: 11, epic: 13, legendary: 15 },
+    haloRadius: { common: 9, rare: 11, epic: 13, legendary: 15, mythic: 18 },
     haloAlpha: { min: 0.25, max: 0.6 },
     pulseMs: 900,
     /** Glow FX strength around the icon (WebGL only). */
-    glowStrength: { common: 2, rare: 3, epic: 4, legendary: 6 },
+    glowStrength: { common: 2, rare: 3, epic: 4, legendary: 6, mythic: 8 },
     /** Epic and legendary items send a column of light up from the floor. */
-    beamHeight: { common: 0, rare: 0, epic: 26, legendary: 40 },
+    beamHeight: { common: 0, rare: 0, epic: 26, legendary: 40, mythic: 64 },
     beamWidth: 4,
     beamAlpha: 0.35,
     bobPixels: 2,

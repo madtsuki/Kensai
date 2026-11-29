@@ -776,7 +776,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
       .setScale(step.radius / 24);
     // An equipped weapon colors the slash by its rarity.
     const weapon = RunState.get().loadout.weapon;
-    if (weapon !== null) fx.setTint(RARITY_COLORS[weapon.rarity]);
+    if (weapon !== null) fx.setTint(LOOT_STYLE.rarityColors[weapon.rarity]);
     fx.play(`${step.fxKey}-play`);
     fx.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => fx.destroy());
 
@@ -1628,6 +1628,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
 
     let soulsEarned = 0;
     let drops: GameOverData["drops"] = [];
+    let mythicsOnHold: GameOverData["mythicsOnHold"] = [];
     let officialScore = runState.getScore();
     const runId = runState.getRunId();
     // The last clear has to reach the server before the log that claims it.
@@ -1641,8 +1642,13 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
           officialScore = response.score;
           soulsEarned = response.soulsEarned;
           drops = response.drops;
+          mythicsOnHold = response.mythicsOnHold;
           MetaState.get().setSouls(response.souls);
           MetaState.get().addItems(response.drops);
+          if (response.mythicsOnHold.length > 0) {
+            const grantAt = new Date(Date.now() + BALANCE.loot.mythicHoldHours * 60 * 60 * 1000).toISOString();
+            MetaState.get().addMythicsOnHold(response.mythicsOnHold, grantAt);
+          }
           if (response.maxTier !== undefined) MetaState.get().setMaxTier(response.maxTier);
         }
       } catch (error) {
@@ -1669,6 +1675,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
       soulsEarned,
       runId,
       drops,
+      mythicsOnHold,
       heroId: runState.hero.id,
       mode: this.mode,
     };

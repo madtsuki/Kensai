@@ -8,8 +8,7 @@ import { HERO_PROFILES, heroFacesetKey, PLAYER_CHARACTER_ID, V1_HERO_IDS } from 
 import { getTalentTree } from "../content/talents";
 import { getUnlock, isHeroUnlocked, requirementLabel, UNLOCKS } from "../shared/meta";
 import { medalCount } from "../shared/medals";
-import { HUD_ACCENT_COLOR, HUD_FONT_FAMILY, HUD_LABEL_COLOR, MENU_SCREEN_STYLE, NEON } from "../config/ui";
-import { RARITY_COLORS } from "../content/augments";
+import { HUD_ACCENT_COLOR, HUD_FONT_FAMILY, HUD_LABEL_COLOR, LOOT_STYLE, MENU_SCREEN_STYLE, NEON } from "../config/ui";
 import { itemIconKey, ITEM_SLOT_LABELS, ITEM_SLOTS } from "../shared/loot/catalog";
 import { TIER_COUNT } from "../shared/loot/tiers";
 import { MenuScreenKit } from "../ui/MenuScreenKit";
@@ -195,7 +194,7 @@ export class HeroSelectScene extends Phaser.Scene {
     ITEM_SLOTS.forEach((slot, index) => {
       const x = firstSlotX + index * GEAR_ICON_SPACING;
       const item = meta.getEquippedItem(slot);
-      kit.panel(x, y, GEAR_ICON_BOX, GEAR_ICON_BOX, item === null ? undefined : RARITY_COLORS[item.rarity]);
+      kit.panel(x, y, GEAR_ICON_BOX, GEAR_ICON_BOX, item === null ? undefined : LOOT_STYLE.rarityColors[item.rarity]);
       if (item === null) {
         kit.label(x, y, ITEM_SLOT_LABELS[slot].charAt(0), "11px", NEON.text.faint);
       } else {

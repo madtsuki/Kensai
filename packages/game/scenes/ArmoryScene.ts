@@ -5,7 +5,6 @@ import { getPlatform } from "../platform";
 import { MetaState } from "../state/MetaState";
 import { reportError } from "../services/errorReporting";
 import { ARMORY_STYLE, HUD_ACCENT_COLOR, HUD_FONT_FAMILY, HUD_LABEL_COLOR, HUD_VALUE_COLOR, LOOT_STYLE, MENU_SCREEN_STYLE, NEON } from "../config/ui";
-import { RARITY_COLORS } from "../content/augments";
 import { BALANCE } from "../content/balance";
 import { heroFacesetKey, PLAYER_CHARACTER_ID } from "../content/heroes";
 import { itemIconKey, ITEM_SLOT_LABELS, type ItemSlot } from "../shared/loot/catalog";
@@ -16,6 +15,7 @@ import { isPhoneLayout, isTouchDevice } from "../input/touch";
 import {
   equippedItems,
   filterCounts,
+  heldMythicLines,
   fitsSlot,
   INVENTORY_FILTERS,
   INVENTORY_SORT_LABELS,
@@ -263,7 +263,7 @@ export class ArmoryScene extends Phaser.Scene {
       const center = cellCenter(index);
       const item = view.items[index];
       const selected = item !== undefined && item.id === this.selectedId;
-      kit.panel(center.x, center.y, STYLE.grid.cell, STYLE.grid.cell, item === undefined ? undefined : RARITY_COLORS[item.rarity], selected);
+      kit.panel(center.x, center.y, STYLE.grid.cell, STYLE.grid.cell, item === undefined ? undefined : LOOT_STYLE.rarityColors[item.rarity], selected);
       if (item !== undefined) this.addItemIcon(kit, item, center.x, center.y, STYLE.cellIconSize, "bag");
     }
     if (bag.length === 0) {
@@ -288,7 +288,7 @@ export class ArmoryScene extends Phaser.Scene {
 
     for (const entry of paperDoll(items, equipped)) {
       const center = slotCenter(entry.slot);
-      const frame = kit.panel(center.x, center.y, STYLE.slotSize, STYLE.slotSize, entry.item === null ? undefined : RARITY_COLORS[entry.item.rarity], entry.item?.id === this.selectedId);
+      const frame = kit.panel(center.x, center.y, STYLE.slotSize, STYLE.slotSize, entry.item === null ? undefined : LOOT_STYLE.rarityColors[entry.item.rarity], entry.item?.id === this.selectedId);
       this.slotFrames.set(entry.slot, frame);
       const zone = kit.add(this.add.zone(center.x, center.y, STYLE.slotSize, STYLE.slotSize).setRectangleDropZone(STYLE.slotSize, STYLE.slotSize));
       zone.setData("place", entry.slot);
@@ -347,10 +347,12 @@ export class ArmoryScene extends Phaser.Scene {
   private renderDetail(kit: MenuScreenKit, items: readonly ItemInstance[], equipped: Readonly<Record<ItemSlot, string | null>>): void {
     const { centerY, height } = STYLE.detail;
     const item = items.find((candidate) => candidate.id === this.selectedId) ?? null;
-    kit.panel(GRID_CENTER_X, centerY, GRID_WIDTH, height, item === null ? undefined : RARITY_COLORS[item.rarity]);
+    kit.panel(GRID_CENTER_X, centerY, GRID_WIDTH, height, item === null ? undefined : LOOT_STYLE.rarityColors[item.rarity]);
     if (item === null) {
       const dragHelp = kit.label(GRID_CENTER_X, centerY - 8, "Drag an item onto its slot to equip it, or back to the bag to take it off.", "12px", HUD_LABEL_COLOR).setWordWrapWidth(GRID_WIDTH - 20);
-      kit.label(GRID_CENTER_X, Math.max(centerY + 14, dragHelp.y + dragHelp.height / 2 + 12), isTouchDevice() ? "Tap an item for details · double-tap to equip" : "Click an item for details · double-click to equip", "11px", NEON.text.faint);
+      const hint = kit.label(GRID_CENTER_X, Math.max(centerY + 14, dragHelp.y + dragHelp.height / 2 + 12), isTouchDevice() ? "Tap an item for details · double-tap to equip" : "Click an item for details · double-click to equip", "11px", NEON.text.faint);
+      const held = heldMythicLines(MetaState.get().getMythicsOnHold(), Date.now());
+      if (held.length > 0) kit.label(GRID_CENTER_X, hint.y + hint.height / 2 + 12, `Mythic on hold: ${held.join("  ·  ")}`, "11px", LOOT_STYLE.rarityTextColors.mythic).setWordWrapWidth(GRID_WIDTH - 20);
       return;
     }
     const left = GRID_CENTER_X - GRID_WIDTH / 2 + 20;

@@ -138,7 +138,7 @@ describe("rollFloorDrops", () => {
       expect(drops.length).toBeGreaterThanOrEqual(BALANCE.loot.bossDrops);
       expect(drops.length).toBeLessThanOrEqual(ENEMY_COUNT + BALANCE.loot.bossDrops);
       const definition = getTier(tier);
-      for (const drop of drops) {
+      for (const { item: drop } of drops) {
         expect(itemRollSchema.safeParse(drop).success).toBe(true);
         expect(drop.itemLevel).toBeGreaterThanOrEqual(definition.itemLevelMin);
         expect(drop.itemLevel).toBeLessThanOrEqual(definition.itemLevelMax);
@@ -153,7 +153,7 @@ describe("rollFloorDrops", () => {
     const counts = new Map<string, number>();
     let total = 0;
     for (let seed = 0; seed < 600; seed += 1) {
-      for (const drop of rollFloorDrops({ lootSeed: `slot${seed}`, tier: 1, plan: PLAN, clearedRoomIds: ROOMS })) {
+      for (const { item: drop } of rollFloorDrops({ lootSeed: `slot${seed}`, tier: 1, plan: PLAN, clearedRoomIds: ROOMS })) {
         counts.set(drop.slot, (counts.get(drop.slot) ?? 0) + 1);
         total += 1;
       }
@@ -170,7 +170,7 @@ describe("rollFloorDrops", () => {
       let legendary = 0;
       let total = 0;
       for (let seed = 0; seed < 600; seed += 1) {
-        for (const drop of rollFloorDrops({ lootSeed: `t${seed}`, tier, plan: PLAN, clearedRoomIds: ROOMS })) {
+        for (const { item: drop } of rollFloorDrops({ lootSeed: `t${seed}`, tier, plan: PLAN, clearedRoomIds: ROOMS })) {
           total += 1;
           if (drop.rarity === "legendary") legendary += 1;
         }
@@ -216,7 +216,7 @@ describe("rollRoomDrops", () => {
     if (room === undefined) throw new Error("no combat room");
     expect(rollRoomDrops({ lootSeed: "x", tier: 2, floor: 1, room })).toEqual(rollRoomDrops({ lootSeed: "x", tier: 2, floor: 1, room }));
     const floor = rollFloorDrops({ lootSeed: "seed-1", tier: 1, plan: PLAN, clearedRoomIds: [room.id] });
-    expect(floor).toEqual(rollRoomDrops({ lootSeed: "seed-1", tier: 1, floor: 1, room }).map((drop) => drop.item));
+    expect(floor.map((drop) => drop.item)).toEqual(rollRoomDrops({ lootSeed: "seed-1", tier: 1, floor: 1, room }).map((drop) => drop.item));
   });
 });
 

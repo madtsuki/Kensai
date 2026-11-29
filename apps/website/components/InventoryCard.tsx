@@ -14,6 +14,7 @@ import { describeItem, describeLoadout, isItemSlot, itemName, salvageValue, type
 import {
   equippedItems,
   filterCounts,
+  heldMythicLines,
   fitsSlot,
   INVENTORY_FILTER_LABELS,
   INVENTORY_FILTERS,
@@ -73,6 +74,8 @@ interface InventoryCardProps {
 export function InventoryCard({ profile, onProfile }: InventoryCardProps) {
   const [equipped, setEquipped] = useState(() => MetaState.get().getEquipped());
   const [filter, setFilter] = useState<InventoryFilter>("all");
+  // Hold times are read once per mount; the profile reloads often enough.
+  const [mountedAt] = useState(() => Date.now());
   const [sort, setSort] = useState<InventorySort>("slot");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [dragging, setDragging] = useState<ItemInstance | null>(null);
@@ -232,6 +235,19 @@ export function InventoryCard({ profile, onProfile }: InventoryCardProps) {
               </select>
             </label>
           </div>
+
+          {profile.mythicsOnHold.length > 0 && (
+            <div className="rounded-md border p-2 text-sm" style={{ borderColor: LOOT_STYLE.rarityTextColors.mythic }}>
+              <p className="font-medium" style={{ color: LOOT_STYLE.rarityTextColors.mythic }}>
+                Mythics on hold
+              </p>
+              <ul className="text-xs text-muted-foreground">
+                {heldMythicLines(profile.mythicsOnHold, mountedAt).map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           <div
             className={`grid min-h-32 grid-cols-[repeat(auto-fill,minmax(3.5rem,1fr))] gap-2 rounded-md border border-dashed p-2 ${dragging !== null && equippedIds.has(dragging.id) ? "border-primary" : "border-border"}`}

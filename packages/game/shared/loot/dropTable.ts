@@ -24,9 +24,22 @@ export function uniqueDropsAt(base: ItemBase, context: DropContext): boolean {
   return rules.sources.some((source) => source === context.source || (source === "enemy" && context.source === "elite"));
 }
 
-/** Named uniques that can drop at a spot. */
+/** Named uniques (Mythics excluded) that can drop at a spot. */
 export function uniquesAt(context: DropContext): ItemBase[] {
-  return ITEM_BASES.filter((base) => uniqueDropsAt(base, context));
+  return ITEM_BASES.filter((base) => base.unique?.supply === undefined && uniqueDropsAt(base, context));
+}
+
+/** Mythics whose rules allow them at a spot (supply is the server's business). */
+export function mythicsAt(context: DropContext): ItemBase[] {
+  return ITEM_BASES.filter((base) => base.unique?.supply !== undefined && uniqueDropsAt(base, context));
+}
+
+/** Chance a drop at this spot is a Mythic. */
+export function mythicChanceAt(context: DropContext): number {
+  const chances = BALANCE.loot.mythicChance;
+  if (context.source === "enemy") return chances.enemy;
+  if (context.source === "elite") return chances.elite;
+  return chances.boss;
 }
 
 /** The boss's own uniques (its signature drops), for a boss source. */

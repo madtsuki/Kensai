@@ -64,6 +64,11 @@ export interface UniqueRules {
   readonly minFloor: number;
   /** Relative weight among the uniques that can drop at a spot. */
   readonly weight: number;
+  /**
+   * Set on Mythics: how many copies can ever exist. A Mythic drops as rarity
+   * "mythic" with a serial number; when every copy is taken it can't drop.
+   */
+  readonly supply?: number;
 }
 
 interface ItemBaseFields {
@@ -250,6 +255,50 @@ export const UNIQUE_BASES: readonly ItemBase[] = [
   },
 ];
 
+/**
+ * Mythics: named items with a fixed supply. Each copy is numbered; the server
+ * hands them out one at a time (apps/website/lib/mythics.ts). Accounts only.
+ */
+export const MYTHIC_BASES: readonly ItemBase[] = [
+  {
+    id: "muramasa", slot: "weapon", name: "Muramasa", icon: "Items/Weapons/Sword2/Sprite.png",
+    lines: [melee(1.15), fixed("critChance", "flat", 0.1), fixed("attackSpeed", "percent", 0.06)],
+    unique: { flavor: "It was never forged. It was summoned, and it is still hungry.", sources: ["enemy", "elite", "boss:giant_slime", "boss:giant_red_samurai", "boss:demon_cyclop"], minTier: 1, minFloor: 1, weight: 1, supply: 10 },
+    effect: {
+      describe: (power) => `Kills have a ${percentText(hungerChance(power))} chance to heal 1 and reset your throw`,
+      hooks: (effects, power) => ({ onKill: () => { if (effects.rng.chance(hungerChance(power))) { effects.healPlayer(1); effects.resetRangedCooldown(); } } }),
+    },
+  },
+  {
+    id: "tengu_mask", slot: "helmet", name: "Tengu Mask", icon: "Items/Armor/TenguMask.png",
+    lines: [guard(0.07), fixed("moveSpeed", "percent", 0.08), fixed("dodgeCooldown", "percent", -0.1)],
+    unique: { flavor: "The mountain spirit lends you its face, and asks for nothing. Yet.", sources: ["enemy", "elite", "boss:giant_slime", "boss:giant_red_samurai", "boss:demon_cyclop"], minTier: 1, minFloor: 1, weight: 1, supply: 10 },
+    effect: {
+      describe: (power) => `Dodging leaves a gust that slows enemies within ${tenguRadius(power)} px`,
+      hooks: (effects, power) => ({ onDodge: (dodge) => effects.applyStatusInRadius(dodge.x, dodge.y, tenguRadius(power), "slow") }),
+    },
+  },
+  {
+    id: "heart_of_kensai", slot: "relic", name: "Heart of Kensai", icon: "Items/Resource/GemPurple.png", lines: [],
+    unique: { flavor: "The first sword saint's heart, crystallized. It beats when you fight.", sources: ["enemy", "elite", "boss:giant_slime", "boss:giant_red_samurai", "boss:demon_cyclop"], minTier: 1, minFloor: 1, weight: 1, supply: 10 },
+    describe: (power) => `Gain ${heartShield(power)} shield on entering a room; melee crits burn`,
+    hooks: (effects, power) => ({
+      onRoomEnter: () => effects.addShield(heartShield(power)),
+      onHit: (hit) => { if (hit.isCrit && hit.source === "melee") effects.applyStatus(hit.targetId, "burn"); },
+    }),
+  },
+];
+
+function hungerChance(power: number): number {
+  return Math.min(0.4, 0.12 * power);
+}
+function tenguRadius(power: number): number {
+  return Math.round(Math.min(160, 70 + 12 * power));
+}
+function heartShield(power: number): number {
+  return Math.max(1, Math.round(power * 0.8));
+}
+
 function bleedStacks(power: number): number {
   return Math.min(4, 1 + Math.floor(power / 2));
 }
@@ -266,7 +315,12 @@ function eyeChance(power: number): number {
   return Math.min(0.4, 0.1 * power);
 }
 
-export const ITEM_BASES: readonly ItemBase[] = [...WEAPON_BASES, ...ARMOR_BASES, ...RELIC_BASES, ...UNIQUE_BASES];
+export const ITEM_BASES: readonly ItemBase[] = [...WEAPON_BASES, ...ARMOR_BASES, ...RELIC_BASES, ...UNIQUE_BASES, ...MYTHIC_BASES];
+
+/** A Mythic's supply, or null for any other base. */
+export function mythicSupply(baseId: string): number | null {
+  return getItemBase(baseId)?.unique?.supply ?? null;
+}
 
 /** Bases that fit one slot, named uniques included. */
 export function itemBasesFor(slot: ItemSlot): ItemBase[] {

@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@kensai/db";
 import { playerItems, runs, users } from "@kensai/db/schema";
+import { revokeRunCopies } from "@/lib/mythics";
 import { currentAdmin } from "@/lib/admin";
 
 const toggleSchema = z.object({ id: z.uuid(), value: z.enum(["true", "false"]) });
@@ -16,7 +17,8 @@ function readToggle(formData: FormData): { id: string; value: boolean } | null {
 
 /**
  * Flag or unflag one run (hidden from others' boards while flagged). Flagging
- * also deletes the loot the run granted; unflagging does not bring it back.
+ * also deletes the loot the run granted and returns its Mythics to the supply;
+ * unflagging does not bring them back.
  */
 export async function setRunFlagged(formData: FormData): Promise<void> {
   if ((await currentAdmin()) === null) return;
@@ -24,7 +26,10 @@ export async function setRunFlagged(formData: FormData): Promise<void> {
   if (toggle === null) return;
   const db = getDb();
   await db.update(runs).set({ flagged: toggle.value }).where(eq(runs.id, toggle.id));
-  if (toggle.value) await db.delete(playerItems).where(eq(playerItems.runId, toggle.id));
+  if (toggle.value) {
+    await db.delete(playerItems).where(eq(playerItems.runId, toggle.id));
+    await revokeRunCopies(db, toggle.id);
+  }
   revalidatePath("/admin/flags");
 }
 

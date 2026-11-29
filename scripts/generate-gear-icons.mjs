@@ -98,6 +98,8 @@ const PALETTES = {
   shadow: { o: "#05040c", d: "#17122e", m: "#2b2150", l: "#6a52b8", a: "#ff2e88" },
   dragon: { o: "#1a0c02", d: "#7a2e06", m: "#d4610f", l: "#ffb347", a: "#39ff14" },
   wind: { o: "#04161a", d: "#0f4a55", m: "#1f8fa3", l: "#8ef0ff", a: "#e8e8ff" },
+  // Mythics.
+  tengu: { o: "#14020a", d: "#5c0a2e", m: "#c21858", l: "#ff5fa2", a: "#ffd23f" },
 };
 
 // One icon per armor base: [file name, shape, palette]. Keep in step with catalog.ts.
@@ -118,6 +120,7 @@ const ICONS = [
   ["ShadowGi", "chest", "shadow"],
   ["DragonClaws", "gloves", "dragon"],
   ["WindTabi", "boots", "wind"],
+  ["TenguMask", "helmet", "tengu"],
 ];
 
 function hexToRgba(hex) {

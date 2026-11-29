@@ -1,6 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { headers } from "next/headers";
 import { getAuth, isGuestEmail } from "@/lib/auth";
+import { loadHeldMythics, settleHeldMythics, type HeldMythicView } from "@/lib/mythics";
 import type { Database } from "@kensai/db";
 import { accounts, playerProfiles, users, type PlayerProfile, type StatsTotals } from "@kensai/db/schema";
 import type { MedalCounts } from "@kensai/game/shared/medals";
@@ -56,6 +57,8 @@ export interface ProfileView {
   readonly pendingRewards: readonly PendingRewardView[];
   /** Loot the player owns (shared/loot). */
   readonly items: readonly ItemInstance[];
+  /** Mythics found and banked, on hold until `grantAt`. */
+  readonly mythicsOnHold: readonly HeldMythicView[];
   /** Highest difficulty tier unlocked. */
   readonly maxTier: number;
 }
@@ -74,6 +77,7 @@ export async function loadProfileView(db: Database, userId: string): Promise<Pro
   if (!user) return null;
   await ensureProfile(db, userId);
   await settleDueRewards(db, userId);
+  await settleHeldMythics(db, userId);
   const profile = await ensureProfile(db, userId);
   const signInMethods = await db.select({ providerId: accounts.providerId }).from(accounts).where(eq(accounts.userId, userId));
   return {
@@ -89,6 +93,7 @@ export async function loadProfileView(db: Database, userId: string): Promise<Pro
     medalTotals: profile.medalTotals,
     pendingRewards: await loadPendingRewards(db, userId),
     items: await loadItems(db, userId),
+    mythicsOnHold: await loadHeldMythics(db, userId),
     maxTier: profile.maxTier,
   };
 }

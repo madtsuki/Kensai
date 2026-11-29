@@ -4,9 +4,10 @@ import { getDb } from "@kensai/db";
 import { pendingRewards, playerProfiles, runs, type RunMode } from "@kensai/db/schema";
 import type { FloorPlan } from "@kensai/game/shared/dungeon/types";
 import { bankedDrops } from "@kensai/game/shared/loot/banked";
-import { EMPTY_LOADOUT, type ItemInstance, type Loadout } from "@kensai/game/shared/loot/items";
+import { EMPTY_LOADOUT, type ItemInstance, type ItemRoll, type Loadout } from "@kensai/game/shared/loot/items";
 import { gearPower, nextMaxTier } from "@kensai/game/shared/loot/tiers";
-import { grantDrops } from "@/lib/loot";
+import { grantDrops, lootEligibility } from "@/lib/loot";
+import { resolveFloors, runReservations, settleRunMythics } from "@/lib/mythics";
 import { handleRoute, jsonError, readJson } from "@/lib/api";
 import { addRunToTotals, currentUser, EMPTY_TOTALS, ensureProfile } from "@/lib/profiles";
 import { completeRunSchema } from "@/lib/runSchemas";
@@ -134,7 +135,8 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     // Flagged runs still count for the player (souls, own board view); others never see them.
     const flagged = isSuspicious(validation.suspicion);
     const mode: RunMode = run.mode;
-    const earnsLoot = mode === "standard" && !flagged;
+    const eligibility = lootEligibility(user);
+    const earnsLoot = mode === "standard" && !flagged && eligibility.items;
     const submitted = await db.transaction(async (transaction) => {
       const [claimed] = await transaction
         .update(runs)
@@ -143,14 +145,15 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
         .returning({ id: runs.id });
       if (!claimed) return null;
       const current = await ensureProfile(transaction, user.id);
-      const loot = earnsLoot
-        ? await grantDrops(
-            transaction,
-            user.id,
-            id,
-            bankedDrops(validation.tracker, validation.planFor, run.tier, (floor) => lootSeedFor(run.seed, id, floor))
+      // Mythic candidates resolve to the copies this run reserved (none for guests): banked ones are held, the rest released.
+      const banked = earnsLoot
+        ? resolveFloors(
+            bankedDrops(validation.tracker, validation.planFor, run.tier, (floor) => lootSeedFor(run.seed, id, floor)),
+            await runReservations(transaction, id, user.id)
           )
-        : { granted: [], salvageSouls: 0 };
+        : [];
+      const mythicsOnHold: ItemRoll[] = await settleRunMythics(transaction, { userId: user.id, runId: id, banked, keep: earnsLoot && eligibility.mythics });
+      const loot = earnsLoot ? await grantDrops(transaction, user.id, id, banked) : { granted: [], salvageSouls: 0 };
       const maxTier = earnsLoot ? nextMaxTier(current.maxTier, run.tier, log.victory) : current.maxTier;
       // Only unflagged runs add medals; exclusives they earn wait out a hold before they are granted.
       const medalTotals = flagged ? current.medalTotals : addMedalTotals(current.medalTotals, persistedMedals(log));
@@ -187,7 +190,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
         })
         .where(eq(playerProfiles.userId, user.id));
       const drops: ItemInstance[] = loot.granted;
-      return { drops, salvageSouls: loot.salvageSouls, maxTier };
+      return { drops, mythicsOnHold, salvageSouls: loot.salvageSouls, maxTier };
     });
     if (submitted === null) return jsonError(403, "Run already finished");
     if (flagged) await recordFlaggedRun(db, user.id);
@@ -205,6 +208,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       soulsEarned,
       souls: updated.souls,
       drops: submitted.drops,
+      mythicsOnHold: submitted.mythicsOnHold,
       salvageSouls: submitted.salvageSouls,
       maxTier: submitted.maxTier,
     });

@@ -1,6 +1,6 @@
 import type { FloorPlan } from "../dungeon/types";
 import type { CheckpointTracker } from "../validation/checkpoints";
-import { rollFloorDrops } from "./rollDrops";
+import { rollFloorDrops, type RolledFloorDrop } from "./rollDrops";
 import type { ItemRoll } from "./items";
 
 /**
@@ -11,6 +11,12 @@ import type { ItemRoll } from "./items";
 export interface FloorDrops {
   readonly floor: number;
   readonly drops: readonly ItemRoll[];
+}
+
+/** A floor's drops as rolled, before the server resolves Mythic candidates (rollDrops.ts `resolveDrop`). */
+export interface RolledFloor {
+  readonly floor: number;
+  readonly drops: readonly RolledFloorDrop[];
 }
 
 /** Rooms the checkpoints show cleared on a floor (the boss room included). */
@@ -28,7 +34,7 @@ export function floorDropsFor(
   floor: number,
   tier: number,
   lootSeed: (floor: number) => string
-): FloorDrops | null {
+): RolledFloor | null {
   if (!tracker.isBossCleared(floor)) return null;
   const drops = rollFloorDrops({
     lootSeed: lootSeed(floor),
@@ -45,8 +51,8 @@ export function bankedDrops(
   planFor: (floor: number) => FloorPlan,
   tier: number,
   lootSeed: (floor: number) => string
-): FloorDrops[] {
-  const floors: FloorDrops[] = [];
+): RolledFloor[] {
+  const floors: RolledFloor[] = [];
   for (let floor = 1; floor <= tracker.currentFloor; floor += 1) {
     const banked = floorDropsFor(tracker, planFor, floor, tier, lootSeed);
     if (banked !== null) floors.push(banked);

@@ -1,7 +1,6 @@
 import type { Profile } from "../services/ApiService";
-import { RARITIES, type Rarity } from "../content/augments";
 import { ITEM_SLOTS, type ItemSlot } from "../shared/loot/catalog";
-import type { ItemInstance } from "../shared/loot/items";
+import { itemName, rarityRank, type ItemInstance, type ItemRoll } from "../shared/loot/items";
 import { isPurchasable, UNLOCKS, type UnlockDefinition } from "../shared/meta";
 
 /**
@@ -46,7 +45,6 @@ export function paginate<T>(items: readonly T[], page: number, pageSize: number)
 }
 
 const slotRank = (slot: ItemSlot): number => ITEM_SLOTS.indexOf(slot);
-const rarityRank = (rarity: Rarity): number => RARITIES.indexOf(rarity);
 
 function compareBy(sort: InventorySort): (first: ItemInstance, second: ItemInstance) => number {
   const byLevel = (first: ItemInstance, second: ItemInstance): number => second.itemLevel - first.itemLevel;
@@ -113,4 +111,12 @@ export function shopEntries(profile: Pick<Profile, "souls" | "unlocks">): ShopEn
     unlock,
     status: profile.unlocks.includes(unlock.id) ? "owned" : profile.souls >= unlock.cost ? "affordable" : "tooExpensive",
   }));
+}
+
+/** "Muramasa #3 / 10 · yours in 23h" for each Mythic on hold (Armory and profile page). */
+export function heldMythicLines(held: readonly { readonly item: ItemRoll; readonly grantAt: string }[], now: number): string[] {
+  return held.map((entry) => {
+    const hours = Math.max(0, Math.ceil((Date.parse(entry.grantAt) - now) / (60 * 60 * 1000)));
+    return `${itemName(entry.item)} · ${hours > 0 ? `yours in ${hours}h` : "yours on your next visit"}`;
+  });
 }

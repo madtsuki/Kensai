@@ -7,7 +7,8 @@ import { MetaState } from "../state/MetaState";
 import { getAudioManager } from "../services/AudioManager";
 import { GAME_OVER_STYLE, HUD_FONT_FAMILY, HUD_LABEL_COLOR, LOOT_STYLE, NEON } from "../config/ui";
 import { formatMedalSummary } from "../shared/medals";
-import { itemName, type ItemInstance } from "../shared/loot/items";
+import { itemName, type ItemInstance, type ItemRoll } from "../shared/loot/items";
+import { BALANCE } from "../content/balance";
 import { itemIconKey } from "../shared/loot/catalog";
 import { heroAnimationPrefix } from "../content/heroes";
 import type { RunMode } from "../services/ApiService";
@@ -28,6 +29,8 @@ export interface GameOverData {
   runId?: string | null;
   /** Items the server granted for the banked floors. */
   drops?: readonly ItemInstance[];
+  /** Mythics the run banked, on hold before they are the player's. */
+  mythicsOnHold?: readonly ItemRoll[];
   /** Retry replays the same hero and mode (tier and loadout come from MetaState). */
   heroId?: string;
   mode?: RunMode;
@@ -104,7 +107,7 @@ export class GameOverScene extends Phaser.Scene {
         .setShadow(0, 0, STYLE.medalsColor, 8, true, true);
     }
 
-    this.renderLoot(data.drops ?? [], centerX, STYLE.lootTop);
+    this.renderLoot([...(data.mythicsOnHold ?? []), ...(data.drops ?? [])], centerX, STYLE.lootTop);
     this.createHero(centerX, victory, gameState);
     this.createButtons(centerX);
     this.select(0);
@@ -256,7 +259,7 @@ export class GameOverScene extends Phaser.Scene {
   }
 
   /** Items the run brought out, one line each with icon and rarity color. */
-  private renderLoot(drops: readonly ItemInstance[], centerX: number, top: number): void {
+  private renderLoot(drops: readonly ItemRoll[], centerX: number, top: number): void {
     if (drops.length === 0) return;
     const lineHeight = STYLE.lootLineHeight;
     const lineCount = Math.min(drops.length, MAX_LOOT_LINES) + (drops.length > MAX_LOOT_LINES ? 2 : 1);
@@ -273,7 +276,7 @@ export class GameOverScene extends Phaser.Scene {
       const y = top + (index + 1) * lineHeight + 4;
       const color = LOOT_STYLE.rarityTextColors[drop.rarity];
       const text = this.add
-        .text(centerX + 12, y, `${itemName(drop)} · ilvl ${drop.itemLevel}`, { fontSize: "14px", color, fontFamily: HUD_FONT_FAMILY })
+        .text(centerX + 12, y, drop.mythic === undefined ? `${itemName(drop)} · ilvl ${drop.itemLevel}` : `${itemName(drop)} · yours in ${BALANCE.loot.mythicHoldHours}h`, { fontSize: "14px", color, fontFamily: HUD_FONT_FAMILY })
         .setOrigin(0.5, 0.5)
         .setShadow(0, 0, color, 6, true, true);
       const icon = this.add.image(text.x - text.width / 2 - 14, y, itemIconKey(drop.baseId));

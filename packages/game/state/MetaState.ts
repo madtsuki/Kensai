@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { EventBus } from "../EventBus";
 import { medalCountsSchema, type MedalCounts } from "../shared/medals";
-import { itemInstanceSchema, type ItemInstance } from "../shared/loot/items";
+import { itemInstanceSchema, itemRollSchema, type ItemInstance, type ItemRoll } from "../shared/loot/items";
 import { ITEM_SLOTS, type ItemSlot } from "../shared/loot/catalog";
 import { clampTier } from "../shared/loot/tiers";
 
@@ -40,6 +40,8 @@ export const metaSnapshotSchema = z.object({
   medalTotals: medalCountsSchema.default({}),
   /** Loot owned, mirrored from the server profile. */
   items: z.array(itemInstanceSchema).default([]),
+  /** Mythics on hold, mirrored from the server profile. */
+  mythicsOnHold: z.array(z.object({ item: itemRollSchema, grantAt: z.string() })).default([]),
   /** Highest difficulty tier unlocked (server profile). */
   maxTier: z.number().int().min(1).default(1),
   /** Tier picked for the next standard run. */
@@ -58,6 +60,7 @@ export const metaSnapshotSchema = z.object({
 });
 
 export type EquippedIds = MetaSnapshot["equipped"];
+export type HeldMythic = MetaSnapshot["mythicsOnHold"][number];
 
 export type MetaSnapshot = z.infer<typeof metaSnapshotSchema>;
 
@@ -73,6 +76,7 @@ export function createEmptyMeta(): MetaSnapshot {
     tutorialDone: false,
     medalTotals: {},
     items: [],
+    mythicsOnHold: [],
     maxTier: 1,
     selectedTier: 1,
     equipped: { ...EMPTY_EQUIPPED },
@@ -189,12 +193,14 @@ export class MetaState {
     readonly unlocks: readonly string[];
     readonly medalTotals?: MedalCounts;
     readonly items?: readonly ItemInstance[];
+    readonly mythicsOnHold?: readonly HeldMythic[];
     readonly maxTier?: number;
   }): void {
     this.snapshot.souls = Math.max(0, Math.floor(profile.souls));
     this.snapshot.unlocks = [...profile.unlocks];
     if (profile.medalTotals !== undefined) this.snapshot.medalTotals = { ...profile.medalTotals };
     if (profile.items !== undefined) this.snapshot.items = [...profile.items];
+    if (profile.mythicsOnHold !== undefined) this.snapshot.mythicsOnHold = [...profile.mythicsOnHold];
     if (profile.maxTier !== undefined) this.snapshot.maxTier = clampTier(profile.maxTier);
     this.dropStaleChoices();
     this.persist();
@@ -204,6 +210,17 @@ export class MetaState {
 
   getItems(): readonly ItemInstance[] {
     return this.snapshot.items;
+  }
+
+  /** Mythics found and banked, still on hold. */
+  getMythicsOnHold(): readonly HeldMythic[] {
+    return this.snapshot.mythicsOnHold;
+  }
+
+  /** A submitted run banked Mythics: on hold until the server grants them. */
+  addMythicsOnHold(items: readonly ItemRoll[], grantAt: string): void {
+    this.snapshot.mythicsOnHold = [...this.snapshot.mythicsOnHold, ...items.map((item) => ({ item, grantAt }))];
+    this.persist();
   }
 
   /** Items granted by a submitted run; the next profile load replaces the list anyway. */

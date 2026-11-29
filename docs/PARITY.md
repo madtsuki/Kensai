@@ -26,6 +26,7 @@ Offline builds (itch.io) have no server: features that need the API show "online
 | Rename | `/kensai/profile` | Menu → Records | Done |
 | Account security (sign-up, password, export, delete) | `/kensai/profile` | Records → "Manage account" opens the site (web only) | Exception |
 | Inventory: paper doll (6 slots), bag filters and sorting, drag-and-drop equip | `/kensai/profile` | Menu → Armory → Inventory; hero select shows the gear and links there | Done |
+| Mythics on hold (serial, time left) | `/kensai/profile` (inventory card) | Armory (detail panel) and the game over screen | Done |
 | Salvage | `/kensai/profile` | Menu → Armory | Done |
 | Unlock shop (heroes, drafts, augment pools, skins) | `/kensai/profile` | Menu → Armory → Unlocks; heroes also in hero select | Done |
 | Medal totals (with medal art), exclusive progress, pending rewards | `/kensai/profile` | Menu → Records → Medals | Done |

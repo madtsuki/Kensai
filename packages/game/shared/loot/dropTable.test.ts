@@ -5,7 +5,7 @@ import { MAX_FLOOR } from "../dungeon/floors";
 import { ITEM_SLOTS, UNIQUE_BASES, getItemBase, itemEffectOf, regularBasesFor } from "./catalog";
 import { itemLevelRange, itemLore, signatureUniques, uniqueDropsAt, uniquesAt } from "./dropTable";
 import { describeItem, isUniqueItem, itemName, type ItemRoll } from "./items";
-import { rollRoomDrops } from "./rollDrops";
+import { resolveDrop, rollRoomDrops } from "./rollDrops";
 import { TIER_COUNT, getTier } from "./tiers";
 
 describe("named uniques", () => {
@@ -80,5 +80,27 @@ describe("drop table", () => {
     }
     expect(hits / runs).toBeGreaterThan(0.08);
     expect(hits / runs).toBeLessThan(0.3);
+  });
+
+  it("rolls a rare Mythic candidate with a legendary fallback, never as a plain drop", () => {
+    const plan = generateFloor("MYTHIC", 1);
+    const bossRoom = plan.rooms.find((room) => room.type === "boss");
+    if (bossRoom === undefined) throw new Error("no boss room");
+    let candidates = 0;
+    for (let seed = 0; seed < 3000; seed += 1) {
+      for (const drop of rollRoomDrops({ lootSeed: `m${seed}`, tier: 1, floor: 1, room: bossRoom })) {
+        if (drop.item.rarity === "mythic") {
+          candidates += 1;
+          expect(drop.fallback?.rarity).toBe("legendary");
+          expect(getItemBase(drop.item.baseId)?.unique?.supply).toBeGreaterThan(0);
+          expect(resolveDrop(drop, null)).toEqual(drop.fallback);
+          expect(resolveDrop(drop, { serial: 2, supply: 10 }).mythic).toEqual({ serial: 2, supply: 10 });
+        } else {
+          expect(drop.fallback).toBeUndefined();
+        }
+      }
+    }
+    expect(candidates).toBeGreaterThan(20);
+    expect(candidates).toBeLessThan(120);
   });
 });

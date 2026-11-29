@@ -18,9 +18,8 @@ import type { RunLog } from "@kensai/game/shared/runLog";
 import type { RecordedCheckpoint } from "@kensai/game/shared/validation/checkpoints";
 import type { SuspicionReport } from "@kensai/game/shared/validation/suspicion";
 import type { MedalCounts } from "@kensai/game/shared/medals";
-import type { ItemRoll, Loadout } from "@kensai/game/shared/loot/items";
+import type { ItemRarity, ItemRoll, Loadout } from "@kensai/game/shared/loot/items";
 import type { ItemSlot } from "@kensai/game/shared/loot/catalog";
-import type { Rarity } from "@kensai/game/content/augments";
 
 export const users = pgTable(
   "users",
@@ -227,18 +226,78 @@ export const playerItems = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     baseId: text("base_id").notNull(),
     slot: text("slot").$type<ItemSlot>().notNull(),
-    rarity: text("rarity").$type<Rarity>().notNull(),
+    rarity: text("rarity").$type<ItemRarity>().notNull(),
     itemLevel: integer("item_level").notNull(),
     quality: real("quality").notNull(),
     extras: jsonb("extras").$type<ItemRoll["extras"]>().notNull().default(sql`'[]'::jsonb`),
     runId: uuid("run_id").references(() => runs.id, { onDelete: "set null" }),
     floor: integer("floor").notNull(),
     dropIndex: integer("drop_index").notNull(),
+    /** Set on a Mythic: its copy's number (the copy row is in mythic_copies). */
+    mythicSerial: integer("mythic_serial"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     index("player_items_user_id_idx").on(table.userId),
     uniqueIndex("player_items_run_drop_idx").on(table.runId, table.floor, table.dropIndex),
+  ]
+);
+
+export const MYTHIC_COPY_STATUSES = ["available", "reserved", "held", "owned"] as const;
+export type MythicCopyStatus = (typeof MYTHIC_COPY_STATUSES)[number];
+
+/**
+ * Every copy of every Mythic, numbered 1..supply (apps/website/lib/mythics.ts).
+ * A copy is available, reserved for a run that found it (until reserved_until),
+ * held after the run banked it (until grant_at, so a flag can still void it) or
+ * owned (player_item_id). A copy whose user is gone counts as available.
+ */
+export const mythicCopies = pgTable(
+  "mythic_copies",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    mythicId: text("mythic_id").notNull(),
+    serial: integer("serial").notNull(),
+    status: text("status").$type<MythicCopyStatus>().notNull().default("available"),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    runId: uuid("run_id").references(() => runs.id, { onDelete: "set null" }),
+    floor: integer("floor"),
+    /** The drop that found it: room, wave and slot (shared/loot/rollDrops.ts `dropKey`). */
+    dropKey: text("drop_key"),
+    /** The rolled item (item level, quality) while reserved or held. */
+    item: jsonb("item").$type<ItemRoll>(),
+    /** Index among the floor's banked drops, for the player_items row. */
+    dropIndex: integer("drop_index"),
+    reservedUntil: timestamp("reserved_until", { withTimezone: true }),
+    grantAt: timestamp("grant_at", { withTimezone: true }),
+    playerItemId: uuid("player_item_id").references(() => playerItems.id, { onDelete: "set null" }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("mythic_copies_serial_idx").on(table.mythicId, table.serial),
+    uniqueIndex("mythic_copies_drop_idx").on(table.runId, table.floor, table.dropKey),
+    index("mythic_copies_user_idx").on(table.userId),
+  ]
+);
+
+export const MYTHIC_EVENT_KINDS = ["found", "granted", "voided", "released", "salvaged", "revoked"] as const;
+export type MythicEventKind = (typeof MYTHIC_EVENT_KINDS)[number];
+
+/** What happened to each Mythic copy, in order: its provenance (and the "found" feed). */
+export const mythicEvents = pgTable(
+  "mythic_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    mythicId: text("mythic_id").notNull(),
+    serial: integer("serial").notNull(),
+    kind: text("kind").$type<MythicEventKind>().notNull(),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    runId: uuid("run_id").references(() => runs.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("mythic_events_created_idx").on(table.createdAt),
+    index("mythic_events_copy_idx").on(table.mythicId, table.serial),
   ]
 );
 
@@ -262,6 +321,7 @@ export type NewRun = typeof runs.$inferInsert;
 export type PlayerProfile = typeof playerProfiles.$inferSelect;
 export type PendingReward = typeof pendingRewards.$inferSelect;
 export type PlayerItem = typeof playerItems.$inferSelect;
+export type MythicCopyRow = typeof mythicCopies.$inferSelect;
 /** Product analytics events (run_start, room_clear, death, ad_completed, ...). */
 export const events = pgTable(
   "events",

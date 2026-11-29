@@ -49,6 +49,8 @@ const completeRunResponseSchema = z.object({
   souls: z.number(),
   /** Items granted for the banked floors. */
   drops: z.array(itemInstanceSchema).default([]),
+  /** Mythics the run banked: the player's after the hold (BALANCE.loot.mythicHoldHours). */
+  mythicsOnHold: z.array(itemRollSchema).default([]),
   /** Souls from drops over the inventory cap. */
   salvageSouls: z.number().default(0),
   maxTier: z.number().int().optional(),
@@ -89,6 +91,8 @@ export const profileSchema = z.object({
   medalTotals: medalCountsSchema.default({}),
   pendingRewards: z.array(z.object({ unlockId: z.string(), grantAt: z.string() })).default([]),
   items: z.array(itemInstanceSchema).default([]),
+  /** Mythics found and banked, on hold until `grantAt` (then they join `items`). */
+  mythicsOnHold: z.array(z.object({ item: itemRollSchema, grantAt: z.string() })).default([]),
   maxTier: z.number().int().default(1),
 });
 const profileResponseSchema = z.object({ profile: profileSchema });
