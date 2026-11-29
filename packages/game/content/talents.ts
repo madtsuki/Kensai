@@ -72,10 +72,27 @@ export const BRAWLER_TREE: TalentTree = {
   ],
 };
 
+export const MONK_TREE: TalentTree = {
+  id: "monk",
+  name: "Way of the Lotus",
+  nodes: [
+    { id: "light_step", name: "Light Step", description: "Run speed", tier: 1, requires: [], maxRanks: 3, values: [0.08, 0.16, 0.25], stat: "moveSpeed", kind: "percent" },
+    { id: "open_palm", name: "Open Palm", description: "Melee damage", tier: 1, requires: [], maxRanks: 3, values: [0.1, 0.2, 0.3], stat: "meleeDamage", kind: "percent" },
+    { id: "calm_mind", name: "Calm Mind", description: "Dodge cooldown", tier: 1, requires: [], maxRanks: 3, values: [-0.1, -0.2, -0.3], stat: "dodgeCooldown", kind: "percent" },
+    { id: "spirit_pull", name: "Spirit Pull", description: "Pickup radius", tier: 2, requires: ["light_step"], maxRanks: 3, values: [20, 40, 64], stat: "pickupRadius", kind: "flat" },
+    { id: "hundred_fists", name: "Hundred Fists", description: "Attack speed", tier: 2, requires: ["open_palm"], maxRanks: 3, values: [0.12, 0.24, 0.36], stat: "attackSpeed", kind: "percent" },
+    { id: "pressure_points", name: "Pressure Points", description: "Crit chance", tier: 2, requires: ["open_palm"], maxRanks: 3, values: [0.05, 0.1, 0.15], stat: "critChance", kind: "flat" },
+    { id: "lotus_guard", name: "Lotus Guard", description: "Damage taken", tier: 3, requires: ["calm_mind"], maxRanks: 2, values: [0.08, 0.16], stat: "armor", kind: "flat" },
+    { id: "whirlwind", name: "Whirlwind", description: "Chance to throw all around", tier: 3, requires: ["hundred_fists"], maxRanks: 2, values: [0.1, 0.22], stat: "burstShotChance", kind: "flat" },
+    { id: "iron_palm", name: "Iron Palm", description: "Crit damage", tier: 3, requires: ["pressure_points"], maxRanks: 2, values: [0.5, 1], stat: "critMultiplier", kind: "flat" },
+  ],
+};
+
 export const TALENT_TREES: Readonly<Record<string, TalentTree>> = {
   [NINJA_TREE.id]: NINJA_TREE,
   [HUNTER_TREE.id]: HUNTER_TREE,
   [BRAWLER_TREE.id]: BRAWLER_TREE,
+  [MONK_TREE.id]: MONK_TREE,
 };
 
 export const DEFAULT_TALENT_TREE_ID = NINJA_TREE.id;

@@ -5,9 +5,9 @@ import { BALANCE } from "../../content/balance";
 
 /** Enemies that can appear on each floor theme. Bosses live in content/bosses.ts. */
 export const THEME_ENEMY_POOLS: Readonly<Record<FloorTheme, readonly string[]>> = {
-  dungeon: ["skull_blue", "slime", "blue_bat", "spider_yellow"],
-  cavern: ["slime", "bear", "mushroom", "cyclope", "blue_bat"],
-  temple: ["cyclope", "bear", "spider_yellow", "mushroom", "skull_blue"],
+  dungeon: ["skull_blue", "slime", "blue_bat", "spider_yellow", "snake"],
+  cavern: ["slime", "bear", "mushroom", "cyclope", "blue_bat", "mole", "owl"],
+  temple: ["cyclope", "bear", "spider_yellow", "mushroom", "skull_blue", "owl", "spirit"],
 };
 
 

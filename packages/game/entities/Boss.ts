@@ -6,6 +6,7 @@ import { bossTextureKey, type BossDefinition } from "../content/bosses";
 import { ENEMY_PROJECTILE_TEXTURE } from "../content/enemies/monsters";
 import type { EnemyProfile } from "../content/types";
 import { TelegraphMarker } from "./TelegraphMarker";
+import { volleyOffsets } from "../combat/Volley";
 
 /** Adapts a boss definition to the EnemyProfile shape the shared combat code expects. */
 function bossProfile(boss: BossDefinition): EnemyProfile {
@@ -146,13 +147,7 @@ export class Boss extends Enemy {
         while (this.volleysFired < due) {
           this.volleysFired += 1;
           const aim = Phaser.Math.Angle.Between(this.x, this.y, scene.player.x, scene.player.y);
-          const full = pattern.spread >= Math.PI * 2 - 0.001;
-          for (let index = 0; index < pattern.count; index += 1) {
-            const offset = full
-              ? (index / pattern.count) * Math.PI * 2 + this.volleysFired * 0.3
-              : pattern.count === 1
-                ? 0
-                : -pattern.spread / 2 + (pattern.spread * index) / (pattern.count - 1);
+          for (const offset of volleyOffsets(pattern.count, pattern.spread, this.volleysFired * 0.3)) {
             scene.fireEnemyProjectile(this, aim + offset, {
               textureKey: ENEMY_PROJECTILE_TEXTURE,
               speed: pattern.speed,
