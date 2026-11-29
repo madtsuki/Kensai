@@ -1,6 +1,6 @@
 import type { FloorPlan } from "../dungeon/types";
 import type { CheckpointTracker } from "../validation/checkpoints";
-import { rollFloorDrops } from "./rollDrops";
+import { rollFloorDrops, type RolledFloorDrop } from "./rollDrops";
 import type { ItemRoll } from "./items";
 
 /**
@@ -13,13 +13,17 @@ export interface FloorDrops {
   readonly drops: readonly ItemRoll[];
 }
 
-/** Fighting rooms (not the boss room) the checkpoints show cleared on a floor. */
-export function clearedFightingRooms(tracker: CheckpointTracker, planFor: (floor: number) => FloorPlan, floor: number): string[] {
-  const plan = planFor(floor);
+/** A floor's drops as rolled, before the server resolves Mythic candidates (rollDrops.ts `resolveDrop`). */
+export interface RolledFloor {
+  readonly floor: number;
+  readonly drops: readonly RolledFloorDrop[];
+}
+
+/** Rooms the checkpoints show cleared on a floor (the boss room included). */
+export function clearedRooms(tracker: CheckpointTracker, floor: number): string[] {
   return tracker
     .timings()
     .filter((timing) => timing.floor === floor)
-    .filter((timing) => plan.rooms.find((room) => room.id === timing.roomId)?.type !== "boss")
     .map((timing) => timing.roomId);
 }
 
@@ -30,9 +34,14 @@ export function floorDropsFor(
   floor: number,
   tier: number,
   lootSeed: (floor: number) => string
-): FloorDrops | null {
+): RolledFloor | null {
   if (!tracker.isBossCleared(floor)) return null;
-  const drops = rollFloorDrops({ lootSeed: lootSeed(floor), tier, clearedRoomIds: clearedFightingRooms(tracker, planFor, floor) });
+  const drops = rollFloorDrops({
+    lootSeed: lootSeed(floor),
+    tier,
+    plan: planFor(floor),
+    clearedRoomIds: clearedRooms(tracker, floor),
+  });
   return { floor, drops };
 }
 
@@ -42,8 +51,8 @@ export function bankedDrops(
   planFor: (floor: number) => FloorPlan,
   tier: number,
   lootSeed: (floor: number) => string
-): FloorDrops[] {
-  const floors: FloorDrops[] = [];
+): RolledFloor[] {
+  const floors: RolledFloor[] = [];
   for (let floor = 1; floor <= tracker.currentFloor; floor += 1) {
     const banked = floorDropsFor(tracker, planFor, floor, tier, lootSeed);
     if (banked !== null) floors.push(banked);

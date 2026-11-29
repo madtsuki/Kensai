@@ -5,16 +5,18 @@ import { getPlatform } from "../platform";
 import { MetaState } from "../state/MetaState";
 import { reportError } from "../services/errorReporting";
 import { ARMORY_STYLE, HUD_ACCENT_COLOR, HUD_FONT_FAMILY, HUD_LABEL_COLOR, HUD_VALUE_COLOR, LOOT_STYLE, MENU_SCREEN_STYLE, NEON } from "../config/ui";
-import { RARITY_COLORS } from "../content/augments";
 import { BALANCE } from "../content/balance";
 import { heroFacesetKey, PLAYER_CHARACTER_ID } from "../content/heroes";
 import { itemIconKey, ITEM_SLOT_LABELS, type ItemSlot } from "../shared/loot/catalog";
+import { itemLore } from "../shared/loot/dropTable";
+import { claimedText, codexEntries, findText, type CodexResponse } from "../shared/loot/codex";
 import { describeItem, describeLoadout, isItemSlot, itemName, salvageValue, type ItemInstance } from "../shared/loot/items";
 import { MenuScreenKit } from "../ui/MenuScreenKit";
 import { isPhoneLayout, isTouchDevice } from "../input/touch";
 import {
   equippedItems,
   filterCounts,
+  heldMythicLines,
   fitsSlot,
   INVENTORY_FILTERS,
   INVENTORY_SORT_LABELS,
@@ -48,7 +50,12 @@ const SLOT_POSITIONS: Readonly<Record<ItemSlot, { readonly column: -1 | 1; reado
 const TABS: ReadonlyArray<{ readonly id: ArmoryTab; readonly label: string }> = [
   { id: "inventory", label: "Inventory" },
   { id: "shop", label: "Unlocks" },
+  { id: "codex", label: "Codex" },
 ];
+
+const CODEX_PAGE_SIZE = 5;
+/** Holders listed per Mythic row before "+N more". */
+const CODEX_HOLDERS_SHOWN = 4;
 
 type DragArgs = [Phaser.Input.Pointer, Phaser.GameObjects.GameObject];
 type DragMoveArgs = [Phaser.Input.Pointer, Phaser.GameObjects.GameObject, number, number];
@@ -100,6 +107,8 @@ export class ArmoryScene extends Phaser.Scene {
   private confirmingSalvage: string | null = null;
   private busy = false;
   private notice = "";
+  /** Mythic supply and finds for the Codex tab: loaded on first view, null when offline. */
+  private codex: CodexResponse | "loading" | null | undefined = undefined;
   /** Slot frames, redrawn to light up valid targets while dragging. */
   private slotFrames = new Map<ItemSlot, Phaser.GameObjects.Graphics>();
   private dragMoved = false;
@@ -187,6 +196,12 @@ export class ArmoryScene extends Phaser.Scene {
       else this.scene.start(this.returnTo.scene, { mode: this.returnTo.mode });
     });
 
+    // The codex is the catalog itself: it shows offline too, with supply once the server answers.
+    if (this.tab === "codex") {
+      this.renderCodex(kit);
+      return;
+    }
+
     switch (this.state.status) {
       case "loading":
         kit.label(kit.centerX, 360, "Loading...", "14px");
@@ -262,7 +277,7 @@ export class ArmoryScene extends Phaser.Scene {
       const center = cellCenter(index);
       const item = view.items[index];
       const selected = item !== undefined && item.id === this.selectedId;
-      kit.panel(center.x, center.y, STYLE.grid.cell, STYLE.grid.cell, item === undefined ? undefined : RARITY_COLORS[item.rarity], selected);
+      kit.panel(center.x, center.y, STYLE.grid.cell, STYLE.grid.cell, item === undefined ? undefined : LOOT_STYLE.rarityColors[item.rarity], selected);
       if (item !== undefined) this.addItemIcon(kit, item, center.x, center.y, STYLE.cellIconSize, "bag");
     }
     if (bag.length === 0) {
@@ -287,7 +302,7 @@ export class ArmoryScene extends Phaser.Scene {
 
     for (const entry of paperDoll(items, equipped)) {
       const center = slotCenter(entry.slot);
-      const frame = kit.panel(center.x, center.y, STYLE.slotSize, STYLE.slotSize, entry.item === null ? undefined : RARITY_COLORS[entry.item.rarity], entry.item?.id === this.selectedId);
+      const frame = kit.panel(center.x, center.y, STYLE.slotSize, STYLE.slotSize, entry.item === null ? undefined : LOOT_STYLE.rarityColors[entry.item.rarity], entry.item?.id === this.selectedId);
       this.slotFrames.set(entry.slot, frame);
       const zone = kit.add(this.add.zone(center.x, center.y, STYLE.slotSize, STYLE.slotSize).setRectangleDropZone(STYLE.slotSize, STYLE.slotSize));
       zone.setData("place", entry.slot);
@@ -346,10 +361,12 @@ export class ArmoryScene extends Phaser.Scene {
   private renderDetail(kit: MenuScreenKit, items: readonly ItemInstance[], equipped: Readonly<Record<ItemSlot, string | null>>): void {
     const { centerY, height } = STYLE.detail;
     const item = items.find((candidate) => candidate.id === this.selectedId) ?? null;
-    kit.panel(GRID_CENTER_X, centerY, GRID_WIDTH, height, item === null ? undefined : RARITY_COLORS[item.rarity]);
+    kit.panel(GRID_CENTER_X, centerY, GRID_WIDTH, height, item === null ? undefined : LOOT_STYLE.rarityColors[item.rarity]);
     if (item === null) {
       const dragHelp = kit.label(GRID_CENTER_X, centerY - 8, "Drag an item onto its slot to equip it, or back to the bag to take it off.", "12px", HUD_LABEL_COLOR).setWordWrapWidth(GRID_WIDTH - 20);
-      kit.label(GRID_CENTER_X, Math.max(centerY + 14, dragHelp.y + dragHelp.height / 2 + 12), isTouchDevice() ? "Tap an item for details · double-tap to equip" : "Click an item for details · double-click to equip", "11px", NEON.text.faint);
+      const hint = kit.label(GRID_CENTER_X, Math.max(centerY + 14, dragHelp.y + dragHelp.height / 2 + 12), isTouchDevice() ? "Tap an item for details · double-tap to equip" : "Click an item for details · double-click to equip", "11px", NEON.text.faint);
+      const held = heldMythicLines(MetaState.get().getMythicsOnHold(), Date.now());
+      if (held.length > 0) kit.label(GRID_CENTER_X, hint.y + hint.height / 2 + 12, `Mythic on hold: ${held.join("  ·  ")}`, "11px", LOOT_STYLE.rarityTextColors.mythic).setWordWrapWidth(GRID_WIDTH - 20);
       return;
     }
     const left = GRID_CENTER_X - GRID_WIDTH / 2 + 20;
@@ -359,7 +376,7 @@ export class ArmoryScene extends Phaser.Scene {
     kit.text(left + 56, top + 18, `${itemName(item)}  ·  ${ITEM_SLOT_LABELS[item.slot]}  ·  ilvl ${item.itemLevel}`, "14px", LOOT_STYLE.rarityTextColors[item.rarity]);
     kit.add(
       this.add
-        .text(left + 56, top + 34, describeItem(item).join("\n"), { fontSize: "11px", color: NEON.text.body, fontFamily: HUD_FONT_FAMILY, lineSpacing: 2, wordWrap: { width: GRID_WIDTH - 260 } })
+        .text(left + 56, top + 34, [...describeItem(item), ...itemLore(item)].join("\n"), { fontSize: "11px", color: NEON.text.body, fontFamily: HUD_FONT_FAMILY, lineSpacing: 2, wordWrap: { width: GRID_WIDTH - 260 } })
         .setOrigin(0, 0)
     );
     const isEquipped = equipped[item.slot] === item.id;
@@ -483,6 +500,45 @@ export class ArmoryScene extends Phaser.Scene {
         kit.label(kit.rowRight - 90, y, "Owned", "13px", HUD_ACCENT_COLOR);
       } else {
         kit.button(kit.rowRight - 90, y, 150, `${entry.unlock.cost} SOULS`, entry.status === "affordable" && !this.busy, () => void this.purchase(entry.unlock.id));
+      }
+    });
+    kit.pager(view.page, view.pageCount, (page) => {
+      this.page = page;
+      this.render();
+    });
+  }
+
+  /** Every named item, where it drops; for Mythics the copies claimed and who holds them, and the latest find. */
+  private renderCodex(kit: MenuScreenKit): void {
+    if (this.codex === undefined) {
+      this.codex = "loading";
+      void getPlatform()
+        .getCodex()
+        .then((codex) => {
+          this.codex = codex;
+          if (this.tab === "codex") this.render();
+        });
+    }
+    const codex = this.codex === "loading" || this.codex === undefined ? null : this.codex;
+    const latest = codex?.feed[0];
+    const header =
+      this.codex === "loading" ? "Loading Mythic supply..." : latest !== undefined ? `Latest: ${findText(latest)}` : codex === null ? "Mythic supply needs the Kensai server." : "No Mythic found yet. Be the first.";
+    kit.text(kit.rowLeft, MENU_SCREEN_STYLE.contentTop - 14, header, "12px", latest !== undefined ? LOOT_STYLE.rarityTextColors.mythic : HUD_LABEL_COLOR);
+    const view = paginate(codexEntries(), this.page, CODEX_PAGE_SIZE);
+    view.items.forEach((entry, index) => {
+      const color = LOOT_STYLE.rarityTextColors[entry.rarity];
+      const y = kit.row(index, LOOT_STYLE.rarityColors[entry.rarity]);
+      kit.text(kit.rowLeft + 20, y - 15, `${entry.name}  ·  ${ITEM_SLOT_LABELS[entry.slot]}${entry.rarity === "mythic" ? "  ·  MYTHIC" : ""}`, "14px", color);
+      kit.text(kit.rowLeft + 20, y + 1, `${entry.source}  ·  ${entry.lines[0] ?? ""}`, "11px", HUD_LABEL_COLOR);
+      const supply = codex?.mythics.find((mythic) => mythic.id === entry.id);
+      if (supply !== undefined) {
+        const holders = supply.holders.slice(0, CODEX_HOLDERS_SHOWN).map((holder) => `#${holder.serial} ${holder.name}`);
+        const more = supply.holders.length > CODEX_HOLDERS_SHOWN ? `  +${supply.holders.length - CODEX_HOLDERS_SHOWN} more` : "";
+        kit.text(kit.rowLeft + 20, y + 15, `${claimedText(supply)}${holders.length > 0 ? `  ·  ${holders.join(", ")}${more}` : ""}`, "11px", color);
+      } else if (entry.supply !== null) {
+        kit.text(kit.rowLeft + 20, y + 15, `${entry.supply} copies ever`, "11px", color);
+      } else {
+        kit.text(kit.rowLeft + 20, y + 15, `"${entry.flavor}"`, "11px", NEON.text.purple);
       }
     });
     kit.pager(view.page, view.pageCount, (page) => {

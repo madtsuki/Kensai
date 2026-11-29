@@ -23,6 +23,7 @@ const rowSchema = z.object({
   display_name: z.string(),
   ended_at: z.union([z.string(), z.date()]).nullable(),
   revived: z.boolean().nullable(),
+  mythics: z.coerce.number().nullable(),
 });
 
 /**
@@ -31,6 +32,7 @@ const rowSchema = z.object({
  * name shows once its email is verified (masked until then, matching
  * maskedDisplayName in lib/displayName.ts); guest names are generated.
  * Flagged runs and shadowbanned players show only to themselves (lib/shadowban.ts).
+ * `mythics` is how many Mythics the player owns (a badge next to the name).
  */
 export async function GET(request: Request) {
   return handleRoute(async () => {
@@ -50,7 +52,8 @@ export async function GET(request: Request) {
           : sql``;
 
     const result = await getDb().execute(sql`
-      SELECT best.score, best.hero_id, best.display_name, best.ended_at, best.revived
+      SELECT best.score, best.hero_id, best.display_name, best.ended_at, best.revived,
+        (SELECT count(*) FROM mythic_copies mc WHERE mc.user_id = best.user_id AND mc.status = 'owned')::int AS mythics
       FROM (
         SELECT DISTINCT ON (r.user_id) r.user_id, r.score, r.hero_id, r.ended_at,
           CASE WHEN u.is_guest OR u.email_verified THEN u.display_name
@@ -77,6 +80,7 @@ export async function GET(request: Request) {
           heroId: entry.data.hero_id,
           createdAt: endedAt === null ? "" : new Date(endedAt).toISOString(),
           revived: entry.data.revived === true,
+          mythics: entry.data.mythics ?? 0,
         },
       ];
     });

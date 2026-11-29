@@ -11,6 +11,7 @@ import { RevivePrompt } from "../ui/RevivePrompt";
 import { TutorialGuide } from "../ui/TutorialGuide";
 import { MedalToast } from "../ui/MedalToast";
 import { ItemToast } from "../ui/ItemToast";
+import { ItemTooltip } from "../ui/ItemTooltip";
 import { MINIMAP_STYLE } from "../config/ui";
 import { TouchControls } from "../ui/TouchControls";
 import { isTouchDevice } from "../input/touch";
@@ -30,6 +31,7 @@ export class UIScene extends Phaser.Scene {
   private tutorial: TutorialGuide | null = null;
   private medalToast: MedalToast | null = null;
   private itemToast: ItemToast | null = null;
+  private itemTooltip: ItemTooltip | null = null;
   private open: OpenOverlay = "none";
   private touchControls: TouchControls | null = null;
 
@@ -49,6 +51,7 @@ export class UIScene extends Phaser.Scene {
     this.tutorial = new TutorialGuide(this);
     this.medalToast = new MedalToast(this);
     this.itemToast = new ItemToast(this);
+    this.itemTooltip = new ItemTooltip(this);
 
     this.talentOverlay = new TalentTreeOverlay(this, { onClose: () => this.closeTalents() });
     this.draftOverlay = new DraftOverlay(this, {
@@ -186,6 +189,8 @@ export class UIScene extends Phaser.Scene {
     this.medalToast = null;
     this.itemToast?.destroy();
     this.itemToast = null;
+    this.itemTooltip?.destroy();
+    this.itemTooltip = null;
     this.talentOverlay?.destroy();
     this.draftOverlay?.destroy();
     this.pauseOverlay?.destroy();

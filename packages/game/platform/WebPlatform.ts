@@ -115,6 +115,10 @@ export class WebPlatform implements PlatformAdapter {
     return this.online ? ApiService.salvageItem(itemId) : null;
   }
 
+  async getCodex() {
+    return this.online ? ApiService.getCodex().catch(() => null) : null;
+  }
+
   async getRunHistory() {
     return this.online ? ApiService.getRunHistory() : null;
   }

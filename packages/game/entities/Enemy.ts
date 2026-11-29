@@ -16,6 +16,8 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
   currentHp: number;
   readonly maxHp: number;
   readonly speed: number;
+  /** The planned enemy this is (room, wave, slot): the server may have given it an item to drop. Null for summons. */
+  lootCarrier: { readonly roomId: string; readonly wave: number; readonly slot: number } | null = null;
   /** Set when this enemy was spawned by a summoner. */
   summonerId: string | null = null;
   /** Encounter rank: elites and the floor boss are scaled up. */

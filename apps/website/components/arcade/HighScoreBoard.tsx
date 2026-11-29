@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { LOOT_STYLE } from "@kensai/game/config/ui";
 import { ApiService, type LeaderboardBoard, type LeaderboardEntry } from "@kensai/game/services/ApiService";
 import { HERO_PROFILES } from "@kensai/game/content/heroes";
 import { cn } from "@/lib/utils";
@@ -120,6 +121,11 @@ export function HighScoreBoard() {
                     <img src={faceset} alt="" width={20} height={20} className="pixelated size-5 shrink-0" />
                   )}
                   <span className="truncate uppercase">{entry.username}</span>
+                  {entry.mythics > 0 && (
+                    <span className="text-sm" style={{ color: LOOT_STYLE.rarityTextColors.mythic }} title={`Owns ${entry.mythics} Mythic${entry.mythics === 1 ? "" : "s"}`}>
+                      ◆{entry.mythics > 1 ? entry.mythics : ""}
+                    </span>
+                  )}
                   {entry.revived && <span className="text-sm text-muted-foreground">+REV</span>}
                 </span>
                 <span className="text-right tabular-nums">{String(entry.score).padStart(7, "0")}</span>

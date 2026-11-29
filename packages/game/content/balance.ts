@@ -70,18 +70,38 @@ export const BALANCE = {
   loot: {
     /** Item levels per tier. */
     levelsPerTier: 100,
-    /** Chance that a cleared fighting room (not the boss room) drops an item. */
-    roomDropChance: 0.15,
+    /** Chance that an enemy carries an item (it falls where the enemy dies). */
+    enemyDropChance: 0.03,
+    /** The same chance for enemies in elite rooms. */
+    eliteDropChance: 0.1,
     /** The floor boss always drops this many items, never common. */
     bossDrops: 1,
+    /** Chance a boss's drop is one of its signature uniques (shared/loot/catalog.ts UNIQUE_BASES). */
+    bossSignatureChance: 0.15,
+    /** Share of legendary drops that become a named unique, where one can drop. */
+    uniqueShare: 0.4,
+    /**
+     * Chance a drop is a Mythic, by source, where one can drop. A Mythic has a
+     * fixed supply; when no copy is left (or the player is a guest) the drop
+     * is a legendary instead.
+     */
+    mythicChance: { enemy: 0.0015, elite: 0.004, boss: 0.02 },
+    /** Hours a found Mythic is held before it is the player's (a flag in that time voids it). */
+    mythicHoldHours: 24,
+    /** Hours a Mythic stays reserved for an unfinished run before it can drop for someone else. */
+    mythicReserveHours: 3,
+    /** Which loot guests can receive: everything, everything but Mythics, or nothing. */
+    guestLoot: "noMythics",
+    /** How far deeper floors push item levels up a tier's range (0.5: floor 1 the lower half, the last floor the upper half). */
+    depthLevelShift: 0.5,
     /** Stat lines and relic power are multiplied by this. */
-    rarityPower: { common: 1, rare: 1.15, epic: 1.3, legendary: 1.5 },
+    rarityPower: { common: 1, rare: 1.15, epic: 1.3, legendary: 1.5, mythic: 1.8 },
     /** Rolled bonus lines on top of a base's own lines. */
-    extraLines: { common: 0, rare: 1, epic: 2, legendary: 2 },
+    extraLines: { common: 0, rare: 1, epic: 2, legendary: 2, mythic: 0 },
     /** A roll's quality (0..1) maps to this range of its line's value. */
     qualityRange: { min: 0.85, max: 1.15 },
     /** Items a player can hold; drops beyond it are salvaged into souls. */
     inventoryCap: 60,
-    salvageSouls: { common: 2, rare: 5, epic: 12, legendary: 30 },
+    salvageSouls: { common: 2, rare: 5, epic: 12, legendary: 30, mythic: 250 },
   },
 } as const;

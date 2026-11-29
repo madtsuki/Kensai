@@ -304,4 +304,30 @@ describe("RunState loot", () => {
     expect(run.getBankedFloors()).toEqual([{ floor: 1, drops: [{ ...drop, extras: [] }] }]);
     expect(banked).toEqual([1]);
   });
+
+  it("drops a revealed item from its carrier and remembers it was picked up", async () => {
+    const drop = { baseId: "katana", slot: "weapon", rarity: "rare", itemLevel: 50, quality: 0.5, extras: [] } as const;
+    const fallen: number[] = [];
+    const listener = (items: readonly unknown[]) => fallen.push(items.length);
+    EventBus.on("loot-dropped", listener);
+    const run = RunState.start({
+      hero: DEFAULT_HERO_PROFILE,
+      runId: "run-2",
+      seed: "RNGSEED",
+      floorSeed: "FLOOR1",
+      sendCheckpoint: async (checkpoint) =>
+        checkpoint.kind === "enter" ? { roomDrops: [{ wave: 0, slot: 0, item: { ...drop, extras: [] } }] } : {},
+    });
+    const room = run.getFloorPlan().rooms.find((candidate) => candidate.waves.length > 0);
+    if (room === undefined) throw new Error("no fighting room");
+    // The carrier dies before the reply lands: the item falls where it died once it does.
+    run.enterRoom(room.id);
+    expect(run.dropCarriedLoot({ roomId: room.id, wave: 0, slot: 0 }, 12, 34)).toEqual([]);
+    await run.flushCheckpoints();
+    EventBus.removeListener("loot-dropped", listener);
+    expect(fallen).toEqual([1]);
+    run.pickUpItem({ ...drop, extras: [] });
+    expect(run.getPickedUp()).toEqual([{ ...drop, extras: [] }]);
+    expect(run.getPickedUp(2)).toEqual([]);
+  });
 });

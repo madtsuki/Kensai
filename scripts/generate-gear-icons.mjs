@@ -93,6 +93,13 @@ const PALETTES = {
   lacquer: { o: "#200a0e", d: "#6b1622", m: "#a32634", l: "#e0505a", a: "#e8c35a" },
   jade: { o: "#0a1f19", d: "#1f5c4a", m: "#2f8c70", l: "#6fd1ad", a: "#e8e8ff" },
   gold: { o: "#2a1a05", d: "#8a5f12", m: "#c8961e", l: "#f2d36b", a: "#5a3a8a" },
+  // Named uniques.
+  oni: { o: "#120406", d: "#3a0a12", m: "#8c1020", l: "#ff3b4e", a: "#ffd23f" },
+  shadow: { o: "#05040c", d: "#17122e", m: "#2b2150", l: "#6a52b8", a: "#ff2e88" },
+  dragon: { o: "#1a0c02", d: "#7a2e06", m: "#d4610f", l: "#ffb347", a: "#39ff14" },
+  wind: { o: "#04161a", d: "#0f4a55", m: "#1f8fa3", l: "#8ef0ff", a: "#e8e8ff" },
+  // Mythics.
+  tengu: { o: "#14020a", d: "#5c0a2e", m: "#c21858", l: "#ff5fa2", a: "#ffd23f" },
 };
 
 // One icon per armor base: [file name, shape, palette]. Keep in step with catalog.ts.
@@ -109,6 +116,11 @@ const ICONS = [
   ["Tabi", "boots", "cloth"],
   ["Greaves", "boots", "iron"],
   ["Sandals", "boots", "jade"],
+  ["OniKabuto", "helmet", "oni"],
+  ["ShadowGi", "chest", "shadow"],
+  ["DragonClaws", "gloves", "dragon"],
+  ["WindTabi", "boots", "wind"],
+  ["TenguMask", "helmet", "tengu"],
 ];
 
 function hexToRgba(hex) {

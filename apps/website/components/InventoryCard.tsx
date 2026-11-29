@@ -9,10 +9,12 @@ import { LOOT_STYLE } from "@kensai/game/config/ui";
 import { BALANCE } from "@kensai/game/content/balance";
 import { HERO_PROFILES, PLAYER_CHARACTER_ID } from "@kensai/game/content/heroes";
 import { getItemBase, ITEM_SLOT_LABELS, type ItemSlot } from "@kensai/game/shared/loot/catalog";
+import { itemLore } from "@kensai/game/shared/loot/dropTable";
 import { describeItem, describeLoadout, isItemSlot, itemName, salvageValue, type ItemInstance } from "@kensai/game/shared/loot/items";
 import {
   equippedItems,
   filterCounts,
+  heldMythicLines,
   fitsSlot,
   INVENTORY_FILTER_LABELS,
   INVENTORY_FILTERS,
@@ -72,6 +74,8 @@ interface InventoryCardProps {
 export function InventoryCard({ profile, onProfile }: InventoryCardProps) {
   const [equipped, setEquipped] = useState(() => MetaState.get().getEquipped());
   const [filter, setFilter] = useState<InventoryFilter>("all");
+  // Hold times are read once per mount; the profile reloads often enough.
+  const [mountedAt] = useState(() => Date.now());
   const [sort, setSort] = useState<InventorySort>("slot");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [dragging, setDragging] = useState<ItemInstance | null>(null);
@@ -232,6 +236,19 @@ export function InventoryCard({ profile, onProfile }: InventoryCardProps) {
             </label>
           </div>
 
+          {profile.mythicsOnHold.length > 0 && (
+            <div className="rounded-md border p-2 text-sm" style={{ borderColor: LOOT_STYLE.rarityTextColors.mythic }}>
+              <p className="font-medium" style={{ color: LOOT_STYLE.rarityTextColors.mythic }}>
+                Mythics on hold
+              </p>
+              <ul className="text-xs text-muted-foreground">
+                {heldMythicLines(profile.mythicsOnHold, mountedAt).map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           <div
             className={`grid min-h-32 grid-cols-[repeat(auto-fill,minmax(3.5rem,1fr))] gap-2 rounded-md border border-dashed p-2 ${dragging !== null && equippedIds.has(dragging.id) ? "border-primary" : "border-border"}`}
             onDragOver={(event) => event.preventDefault()}
@@ -282,6 +299,11 @@ export function InventoryCard({ profile, onProfile }: InventoryCardProps) {
                     <ul className="text-xs text-muted-foreground">
                       {describeItem(selected).map((line) => (
                         <li key={line}>{line}</li>
+                      ))}
+                      {itemLore(selected).map((line) => (
+                        <li key={line} className="italic text-primary/80">
+                          {line}
+                        </li>
                       ))}
                     </ul>
                   </div>

@@ -4,7 +4,8 @@ import type { Database } from "@kensai/db";
 import { playerItems, playerProfiles, type PlayerItem } from "@kensai/db/schema";
 import { BALANCE } from "@kensai/game/content/balance";
 import type { FloorDrops } from "@kensai/game/shared/loot/banked";
-import { ITEM_SLOTS } from "@kensai/game/shared/loot/catalog";
+import { ITEM_SLOTS, mythicSupply } from "@kensai/game/shared/loot/catalog";
+import { releaseOwnedCopy } from "@/lib/mythics";
 import { EMPTY_LOADOUT, itemInstanceSchema, salvageValue, type ItemInstance, type ItemRoll, type Loadout } from "@kensai/game/shared/loot/items";
 
 const requestedId = z.uuid().nullable().optional();
@@ -37,8 +38,17 @@ export function resolveLoadout(request: LoadoutRequest, owned: readonly ItemInst
   return { ok: true, loadout };
 }
 
+/** Who can receive which loot. Guests get no Mythics (BALANCE.loot.guestLoot can widen this to all items). Pure. */
+export function lootEligibility(user: { readonly isGuest: boolean }): { readonly items: boolean; readonly mythics: boolean } {
+  if (!user.isGuest) return { items: true, mythics: true };
+  const rule: string = BALANCE.loot.guestLoot;
+  if (rule === "none") return { items: false, mythics: false };
+  return { items: true, mythics: rule === "all" };
+}
+
 /** A stored row as the item the game and API use. Rows that no longer parse (an old base) are dropped. */
 export function itemFromRow(row: PlayerItem): ItemInstance | null {
+  const supply = row.mythicSerial === null ? null : mythicSupply(row.baseId);
   const parsed = itemInstanceSchema.safeParse({
     id: row.id,
     baseId: row.baseId,
@@ -47,6 +57,7 @@ export function itemFromRow(row: PlayerItem): ItemInstance | null {
     itemLevel: row.itemLevel,
     quality: row.quality,
     extras: row.extras,
+    ...(row.mythicSerial !== null && supply !== null ? { mythic: { serial: row.mythicSerial, supply } } : {}),
   });
   return parsed.success ? parsed.data : null;
 }
@@ -79,9 +90,14 @@ export interface GrantPlan {
   readonly salvageSouls: number;
 }
 
-/** Split banked drops into what fits the inventory and what is salvaged. Pure. */
+/**
+ * Split banked drops into what fits the inventory and what is salvaged. Mythics
+ * are left out: they are held, then granted outside the cap (lib/mythics.ts). Pure.
+ */
 export function planGrant(banked: readonly FloorDrops[], ownedCount: number, cap: number = BALANCE.loot.inventoryCap): GrantPlan {
-  const all = banked.flatMap((floor) => floor.drops.map((item, dropIndex) => ({ floor: floor.floor, dropIndex, item })));
+  const all = banked
+    .flatMap((floor) => floor.drops.map((item, dropIndex) => ({ floor: floor.floor, dropIndex, item })))
+    .filter((drop) => drop.item.mythic === undefined && drop.item.rarity !== "mythic");
   const room = Math.max(0, cap - ownedCount);
   const keep = all.slice(0, room);
   const salvaged = all.slice(room);
@@ -133,6 +149,10 @@ export async function salvageItem(db: Database, userId: string, itemId: string):
       .where(and(eq(playerItems.id, itemId), eq(playerItems.userId, userId)))
       .returning();
     if (!deleted) return null;
+    // A Mythic goes back into the supply for someone else to find.
+    if (deleted.mythicSerial !== null) {
+      await releaseOwnedCopy(transaction, { userId, mythicId: deleted.baseId, serial: deleted.mythicSerial, kind: "salvaged" });
+    }
     const item = itemFromRow(deleted);
     const souls = item === null ? 0 : salvageValue(item);
     await transaction

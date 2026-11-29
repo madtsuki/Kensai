@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { RARITIES, type Rarity } from "../../content/augments";
+import { RARITIES } from "../../content/augments";
 import { BALANCE } from "../../content/balance";
 import type { StatModifier } from "../../core/stats";
 import {
@@ -7,6 +7,7 @@ import {
   EXTRA_LINE_IDS,
   ITEM_SLOTS,
   getItemBase,
+  itemEffectOf,
   type ItemBase,
   type ItemSlot,
   type ItemStatLine,
@@ -21,16 +22,29 @@ const MAX_ITEM_LEVEL = 10_000;
 
 const qualitySchema = z.number().min(0).max(1);
 
+/** Item rarities: the augment rarities plus Mythic (fixed supply, numbered copies). */
+export const ITEM_RARITIES = [...RARITIES, "mythic"] as const;
+export type ItemRarity = (typeof ITEM_RARITIES)[number];
+
+/** A Mythic copy's number and the Mythic's supply ("#3 / 10"). */
+export const mythicCopySchema = z.object({
+  serial: z.number().int().min(1).max(10_000),
+  supply: z.number().int().min(1).max(10_000),
+});
+export type MythicCopy = z.infer<typeof mythicCopySchema>;
+
 export const itemRollSchema = z.object({
   baseId: z.string().min(1).max(40),
   slot: z.enum(ITEM_SLOTS),
-  rarity: z.enum(RARITIES),
+  rarity: z.enum(ITEM_RARITIES),
   itemLevel: z.number().int().min(1).max(MAX_ITEM_LEVEL),
   /** Quality of the base lines and relic power. */
   quality: qualitySchema,
   extras: z
     .array(z.object({ line: z.enum(EXTRA_LINE_IDS), quality: qualitySchema }))
     .max(4),
+  /** Set on a Mythic once a copy is reserved or owned. */
+  mythic: mythicCopySchema.optional(),
 });
 export type ItemRoll = z.infer<typeof itemRollSchema>;
 
@@ -92,7 +106,7 @@ export function itemModifiers(item: ItemRoll): StatModifier[] {
   return modifiers;
 }
 
-/** Strength of a relic's effect: about 1 at item level 100, common, average quality. */
+/** Strength of an item's effect (relics, uniques): about 1 at item level 100, common, average quality. */
 export function relicPower(item: ItemRoll): number {
   const value =
     (item.itemLevel / BALANCE.loot.levelsPerTier) * BALANCE.loot.rarityPower[item.rarity] * qualityFactor(item.quality);
@@ -117,16 +131,43 @@ export function loadoutDamageFactor(loadout: Loadout, baseMeleeDamage = 1): numb
   return Math.max(1, ((baseMeleeDamage + flat) * (1 + percent)) / baseMeleeDamage);
 }
 
-const RARITY_LABELS: Readonly<Record<Rarity, string>> = {
+const RARITY_LABELS: Readonly<Record<ItemRarity, string>> = {
   common: "Common",
   rare: "Rare",
   epic: "Epic",
   legendary: "Legendary",
+  mythic: "Mythic",
 };
 
+export function rarityLabel(rarity: ItemRarity): string {
+  return RARITY_LABELS[rarity];
+}
+
+/** Higher is rarer (sorting, "best drop"). */
+export function rarityRank(rarity: ItemRarity): number {
+  return ITEM_RARITIES.indexOf(rarity);
+}
+
+/** "#3 / 10" for a Mythic copy. */
+export function mythicSerialText(copy: MythicCopy): string {
+  return `#${copy.serial} / ${copy.supply}`;
+}
+
+/** "Rare Katana"; a named unique goes by its own name ("Kagemaru"), a Mythic adds its serial ("Muramasa #3 / 10"). */
 export function itemName(item: ItemRoll): string {
   const base = itemBaseFor(item);
+  if (base?.unique !== undefined) return item.mythic === undefined ? base.name : `${base.name} ${mythicSerialText(item.mythic)}`;
   return `${RARITY_LABELS[item.rarity]} ${base?.name ?? "Unknown item"}`;
+}
+
+/** A named unique's flavor text, if the item is one. */
+export function itemFlavor(item: ItemRoll): string | null {
+  return itemBaseFor(item)?.unique?.flavor ?? null;
+}
+
+/** Whether the item is a named unique. */
+export function isUniqueItem(item: ItemRoll): boolean {
+  return itemBaseFor(item)?.unique !== undefined;
 }
 
 const STAT_LABELS: Readonly<Record<StatModifier["stat"], string>> = {
@@ -157,12 +198,13 @@ function formatModifier(modifier: StatModifier): string {
   return `${sign}${amount}${suffix} ${STAT_LABELS[modifier.stat]}`;
 }
 
-/** Human-readable lines: relic effect first, then stats. */
+/** Human-readable lines: the effect first (relics, uniques), then stats. */
 export function describeItem(item: ItemRoll): string[] {
   const base = itemBaseFor(item);
   if (base === undefined) return [];
   const lines = itemModifiers(item).map(formatModifier);
-  if (base.slot === "relic") lines.unshift(base.describe(relicPower(item)));
+  const effect = itemEffectOf(base);
+  if (effect !== undefined) lines.unshift(effect.describe(relicPower(item)));
   return lines;
 }
 
@@ -175,7 +217,8 @@ export function describeLoadout(items: readonly ItemRoll[]): string[] {
   const effects: string[] = [];
   for (const item of items) {
     const base = itemBaseFor(item);
-    if (base?.slot === "relic") effects.push(base.describe(relicPower(item)));
+    const effect = base === undefined ? undefined : itemEffectOf(base);
+    if (effect !== undefined) effects.push(effect.describe(relicPower(item)));
     for (const modifier of itemModifiers(item)) {
       const key = `${modifier.stat}:${modifier.kind}`;
       const current = totals.get(key);

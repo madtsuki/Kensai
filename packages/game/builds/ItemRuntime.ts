@@ -1,10 +1,12 @@
 import type { GameplayHooks } from "../core/hooks";
 import type { AugmentEffects } from "./effects";
-import { itemBaseFor, relicPower, type Loadout } from "../shared/loot/items";
+import { itemEffectOf } from "../shared/loot/catalog";
+import { itemBaseFor, loadoutItems, relicPower, type Loadout } from "../shared/loot/items";
 
 /**
- * Subscribes an equipped relic's behavior to the run's gameplay hooks. Weapon
- * and relic stats go through the stat pipeline instead (RunState applies them).
+ * Subscribes the behavior of equipped items (the relic, and named uniques with
+ * an effect) to the run's gameplay hooks. Stats go through the stat pipeline
+ * instead (RunState applies them).
  */
 export class ItemRuntime {
   private removeAll: Array<() => void> = [];
@@ -16,12 +18,13 @@ export class ItemRuntime {
 
   equip(loadout: Loadout): void {
     this.dispose();
-    const relic = loadout.relic;
-    if (relic === null) return;
-    const base = itemBaseFor(relic);
-    if (base?.slot !== "relic") return;
-    // Same priority as augments: after the base game handlers.
-    this.removeAll.push(this.hooks.register(base.hooks(this.effects, relicPower(relic)), 10));
+    for (const item of loadoutItems(loadout)) {
+      const base = itemBaseFor(item);
+      const effect = base === undefined ? undefined : itemEffectOf(base);
+      if (effect === undefined) continue;
+      // Same priority as augments: after the base game handlers.
+      this.removeAll.push(this.hooks.register(effect.hooks(this.effects, relicPower(item)), 10));
+    }
   }
 
   dispose(): void {

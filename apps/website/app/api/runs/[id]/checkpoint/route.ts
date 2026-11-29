@@ -1,9 +1,12 @@
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
-import { getDb } from "@kensai/db";
+import { getDb, type Database } from "@kensai/db";
 import { runs, type RunMode } from "@kensai/db/schema";
 import type { FloorPlan } from "@kensai/game/shared/dungeon/types";
 import { floorDropsFor } from "@kensai/game/shared/loot/banked";
+import { rollRoomDrops } from "@kensai/game/shared/loot/rollDrops";
+import { lootEligibility } from "@/lib/loot";
+import { resolveFloors, resolveRoomDrops, runReservations } from "@/lib/mythics";
 import { MAX_FLOOR } from "@kensai/game/shared/dungeon/floors";
 import { sameMedalCounts } from "@kensai/game/shared/medals";
 import {
@@ -36,22 +39,42 @@ interface CheckpointRun {
 }
 
 /**
- * Clearing a boss reveals the next floor's seed (none after the last floor) and,
- * on standard runs, the floor's banked drops. They are a preview: the complete
- * route rolls them again from the same seed and grants them.
+ * On standard runs, entering a room reveals which of its enemies carry an item
+ * (the client drops it where that enemy dies). Clearing a boss reveals the next
+ * floor's seed (none after the last floor) and, on standard runs, the floor's
+ * banked drops. Both are previews: the complete route rolls the drops again
+ * from the same seed and grants those of the cleared rooms on banked floors.
  */
-function checkpointResponse(
+async function checkpointResponse(
+  db: Database,
+  user: { readonly id: string; readonly isGuest: boolean },
   run: CheckpointRun,
   checkpoint: CheckpointRequest,
   tracker: CheckpointTracker,
   planFor: (floor: number) => FloorPlan,
   bossCleared: boolean
-): Response {
+): Promise<Response> {
+  const eligibility = lootEligibility(user);
+  const dropsLoot = run.mode === "standard" && eligibility.items;
+  if (checkpoint.kind === "enter") {
+    const room = dropsLoot ? planFor(checkpoint.floor).rooms.find((entry) => entry.id === checkpoint.roomId) : undefined;
+    if (room === undefined || room.waves.length === 0) return Response.json({ ok: true });
+    const rolled = rollRoomDrops({ lootSeed: lootSeedFor(run.seed, run.id, checkpoint.floor), tier: run.tier, floor: checkpoint.floor, room });
+    // A Mythic candidate reserves a copy now (accounts only), so the player sees its serial when it falls.
+    const roomDrops = await resolveRoomDrops(db, rolled, {
+      userId: user.id,
+      runId: run.id,
+      floor: checkpoint.floor,
+      roomId: room.id,
+      mythicsAllowed: eligibility.mythics,
+    });
+    return Response.json({ ok: true, roomDrops });
+  }
   if (!bossCleared) return Response.json({ ok: true });
-  const banked =
-    run.mode === "standard"
-      ? floorDropsFor(tracker, planFor, checkpoint.floor, run.tier, (floor) => lootSeedFor(run.seed, run.id, floor))
-      : null;
+  const rolledFloor = dropsLoot
+    ? floorDropsFor(tracker, planFor, checkpoint.floor, run.tier, (floor) => lootSeedFor(run.seed, run.id, floor))
+    : null;
+  const banked = rolledFloor === null ? null : (resolveFloors([rolledFloor], await runReservations(db, run.id, user.id))[0] ?? null);
   const nextFloor = checkpoint.floor + 1;
   return Response.json({
     ok: true,
@@ -109,7 +132,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       if (!sameCheckpoint(stored, checkpoint)) return jsonError(409, "Checkpoint does not match the one already recorded");
       const before = CheckpointTracker.replay(history.slice(0, checkpoint.seq), planFor).tracker;
       const again = before.apply(stored);
-      return checkpointResponse(run, checkpoint, before, planFor, again.ok && again.bossCleared);
+      return checkpointResponse(db, user, run, checkpoint, before, planFor, again.ok && again.bossCleared);
     }
     if (checkpoint.seq !== history.length) return jsonError(409, "Checkpoint out of order");
 
@@ -137,6 +160,6 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       .returning({ id: runs.id });
     if (!appended) return jsonError(409, "Checkpoint out of order");
 
-    return checkpointResponse(run, checkpoint, replayed.tracker, planFor, result.bossCleared);
+    return checkpointResponse(db, user, run, checkpoint, replayed.tracker, planFor, result.bossCleared);
   });
 }

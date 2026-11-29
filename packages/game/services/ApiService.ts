@@ -3,6 +3,8 @@ import type { RunLog } from "../shared/runLog";
 import { medalCountsSchema } from "../shared/medals";
 import { EMPTY_LOADOUT, itemInstanceSchema, itemRollSchema, loadoutSchema } from "../shared/loot/items";
 import type { ItemSlot } from "../shared/loot/catalog";
+import { roomDropSchema } from "../shared/loot/rollDrops";
+import { codexResponseSchema, type CodexResponse } from "../shared/loot/codex";
 import type { CheckpointRequest } from "../shared/validation/checkpoints";
 import type { CheckpointReply } from "../state/CheckpointQueue";
 import { apiFetch, clearAuthToken, readAuthToken, storeAuthToken } from "@kensai/api-client/apiFetch";
@@ -15,6 +17,8 @@ const leaderboardEntrySchema = z.object({
   createdAt: z.string(),
   /** The run used a rewarded revive; shown with a marker on boards. */
   revived: z.boolean().default(false),
+  /** Mythics the player owns; boards show a badge. */
+  mythics: z.number().int().min(0).default(0),
 });
 const salvageResponseSchema = z.object({ souls: z.number() });
 const doubleSoulsResponseSchema = z.object({ souls: z.number(), bonus: z.number() });
@@ -38,6 +42,8 @@ const checkpointResponseSchema = z.object({
   nextFloorSeed: z.string().optional(),
   /** A boss clear on a standard run: the floor's banked drops (granted when the run is submitted). */
   floorDrops: z.array(itemRollSchema).optional(),
+  /** A room enter on a standard run: which of the room's enemies carry an item. */
+  roomDrops: z.array(roomDropSchema).max(200).optional(),
 });
 const completeRunResponseSchema = z.object({
   rank: z.number(),
@@ -46,6 +52,8 @@ const completeRunResponseSchema = z.object({
   souls: z.number(),
   /** Items granted for the banked floors. */
   drops: z.array(itemInstanceSchema).default([]),
+  /** Mythics the run banked: the player's after the hold (BALANCE.loot.mythicHoldHours). */
+  mythicsOnHold: z.array(itemRollSchema).default([]),
   /** Souls from drops over the inventory cap. */
   salvageSouls: z.number().default(0),
   maxTier: z.number().int().optional(),
@@ -86,6 +94,8 @@ export const profileSchema = z.object({
   medalTotals: medalCountsSchema.default({}),
   pendingRewards: z.array(z.object({ unlockId: z.string(), grantAt: z.string() })).default([]),
   items: z.array(itemInstanceSchema).default([]),
+  /** Mythics found and banked, on hold until `grantAt` (then they join `items`). */
+  mythicsOnHold: z.array(z.object({ item: itemRollSchema, grantAt: z.string() })).default([]),
   maxTier: z.number().int().default(1),
 });
 const profileResponseSchema = z.object({ profile: profileSchema });
@@ -282,6 +292,11 @@ export class ApiService {
       body: JSON.stringify({ unlockId }),
     });
     return response?.profile ?? null;
+  }
+
+  /** Mythic supply, holders and the latest finds (public). */
+  static async getCodex(): Promise<CodexResponse | null> {
+    return fetchApi("/api/codex", codexResponseSchema);
   }
 
   /** The signed-in player's last 25 runs, newest first. */

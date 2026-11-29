@@ -2,8 +2,7 @@ import type * as Phaser from "phaser";
 import { RunState } from "../state/RunState";
 import { getAudioManager } from "../services/AudioManager";
 import { HUD_ACCENT_COLOR, HUD_FONT_FAMILY, HUD_LABEL_COLOR, HUD_VALUE_COLOR, LOOT_STYLE, NEON, TALENT_TREE_STYLE } from "../config/ui";
-import { RARITIES } from "../content/augments";
-import { itemName } from "../shared/loot/items";
+import { itemName, rarityRank } from "../shared/loot/items";
 import {
   formatTalentRanks,
   formatTalentValue,
@@ -367,7 +366,7 @@ export class TalentTreeOverlay {
   private renderBankedLoot(runState: RunState, floor: number, x: number, y: number): void {
     const banked = runState.getBankedFloors().find((entry) => entry.floor === floor);
     if (banked === undefined || banked.drops.length === 0) return;
-    const best = banked.drops.reduce((top, drop) => (RARITIES.indexOf(drop.rarity) > RARITIES.indexOf(top.rarity) ? drop : top));
+    const best = banked.drops.reduce((top, drop) => (rarityRank(drop.rarity) > rarityRank(top.rarity) ? drop : top));
     const names = banked.drops.map((drop) => itemName(drop)).join(", ");
     this.kit.label(x, y, `Loot banked: ${names}`, "11px", LOOT_STYLE.rarityTextColors[best.rarity]);
   }

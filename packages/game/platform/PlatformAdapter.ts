@@ -9,6 +9,7 @@ import type {
   StartRunResponse,
 } from "../services/ApiService";
 import type { RunLog } from "../shared/runLog";
+import type { CodexResponse } from "../shared/loot/codex";
 import type { CheckpointRequest } from "../shared/validation/checkpoints";
 import type { CheckpointReply } from "../state/CheckpointQueue";
 
@@ -52,6 +53,8 @@ export interface PlatformAdapter {
   getProfile(): Promise<Profile | null>;
   /** Turn an owned item into souls; null when offline or signed out. */
   salvageItem(itemId: string): Promise<{ readonly souls: number; readonly profile: Profile } | null>;
+  /** Mythic supply, holders and latest finds; null when offline. */
+  getCodex(): Promise<CodexResponse | null>;
   /** The player's last 25 runs; null when offline or signed out. */
   getRunHistory(): Promise<RunHistoryEntry[] | null>;
   /** Change the display name (accounts only); throws ApiError with the reason when refused. */
