@@ -131,7 +131,7 @@ export class TalentTreeOverlay {
       background.setInteractive({ useHandCursor: true });
       background.on("pointerdown", () => {
         if (RunState.get().spendTalentPoint(node.id)) {
-          getAudioManager(this.scene)?.playSfx("menuAccept");
+          getAudioManager(this.scene)?.playSfx("talentRankUp");
           this.render();
         }
       });

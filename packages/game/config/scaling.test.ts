@@ -35,6 +35,14 @@ describe("enemy scaling", () => {
     expect(tierDamage(0, 5)).toBe(0);
   });
 
+  it("compounds HP and grows damage on endless floors past the campaign", () => {
+    const tough = makeEnemyProfile({ stats: { baseHp: 10, speed: 1, damage: 1, points: 1 } });
+    const linearStep = getEnemyHp(3, tough) - getEnemyHp(2, tough);
+    expect(getEnemyHp(5, tough) - getEnemyHp(4, tough)).toBeGreaterThan(linearStep);
+    expect(getBossHp(6, 100)).toBeGreaterThan(getBossHp(3, 100) * 1.5);
+    expect(getEnemyDamage(11, 1)).toBeGreaterThan(getEnemyDamage(3, 1) + 3);
+  });
+
   it("never gives an enemy less than 1 HP", () => {
     const fragile = makeEnemyProfile({ stats: { baseHp: 0.01, speed: 1, damage: 1, points: 1 } });
     expect(getEnemyHp(1, fragile)).toBe(1);

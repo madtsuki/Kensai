@@ -75,6 +75,15 @@ export const DUNGEON_CAMERA = {
   topInset: 52,
 } as const;
 
+/** Augment draft overlay. */
+export const DRAFT_OVERLAY_STYLE = {
+  /** Choices ignore input this long after the overlay opens (attack clicks in flight). */
+  inputGraceMs: 650,
+  /** Choices fade from dimmed to full over the end of the grace period. */
+  armFadeMs: 200,
+  unarmedAlpha: 0.45,
+} as const;
+
 /** Dev-only debug overlay (F9). */
 export const DEBUG_OVERLAY_STYLE = {
   toggleKey: "F9",
@@ -130,25 +139,33 @@ export const LOOT_STYLE = {
 
 /** Medal popups (UIScene, top-center under the HUD bar). */
 export const MEDAL_TOAST_STYLE = {
-  top: 72,
-  /** Vertical step between stacked toasts. */
-  spacing: 30,
+  /** Left edge of the medal stack. */
+  left: 24,
+  /** Newest medal's centre sits this far above the bottom (clear of the touch joystick). */
+  bottom: 200,
+  /** Vertical step between stacked toasts (newer below, older pushed up). */
+  spacing: 54,
   /** Most toasts on screen at once; a new one pushes out the oldest. */
-  maxVisible: 3,
-  paddingX: 14,
-  height: 24,
+  maxVisible: 4,
+  /** Square frame behind the medal art, and the art's scale (24px icons). */
+  iconFrame: 44,
+  iconScale: 1.5,
+  /** Space between the frame and the name, and how far the name slides in. */
+  labelGap: 10,
+  labelSlide: 24,
   fontFamily: HUD_FONT_FAMILY,
-  fontSize: "14px",
+  fontSize: "16px",
   background: 0x0a0a12,
   backgroundAlpha: 0.85,
   textColor: "#e8e8ff",
   rarityColors: { common: 0x00d4aa, rare: 0x4aa3ff, legendary: 0xffd23f },
   rarityTextColors: { common: "#00d4aa", rare: "#4aa3ff", legendary: "#ffd23f" },
   /** Pop-in, hold and fade-out durations. */
-  inMs: 140,
-  holdMs: 1400,
-  outMs: 300,
-  depth: 180,
+  inMs: 180,
+  holdMs: 2200,
+  outMs: 350,
+  /** Above the draft overlay (230), so medals earned by the last kill still show. */
+  depth: 240,
 } as const;
 
 /** Menu screens (Armory, Records, Settings): full-screen scenes off the main menu. */
@@ -318,6 +335,11 @@ export const GAME_OVER_STYLE = {
       embers: { count: 52, colors: [0xffd23f, 0xff8a3d, 0x00d4aa, 0xb35cff], minSpeed: 18, maxSpeed: 52 },
       shadeLeft: false,
     },
+  },
+  /** A death on an endless floor after beating the campaign: the victory theme with the floor reached. */
+  endless: {
+    title: "FLOOR",
+    kicker: "剣聖  ·  FALLEN IN THE DEPTHS",
   },
   kickerY: 70,
   titleY: 130,

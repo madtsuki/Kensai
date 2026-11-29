@@ -38,6 +38,7 @@ function honestLog(): RunLog {
     damageTaken: 5,
     revives: 0,
     level: 5,
+    xp: 0,
     durationMs: time + 5000,
     clientScore: 0,
   };
@@ -95,6 +96,15 @@ describe("validateRun", () => {
     expect(validateRun(SEEDS, { ...honestLog(), floorsCleared: 2 }).ok).toBe(false);
     expect(validateRun(SEEDS, { ...honestLog(), bossesKilled: 3 }).ok).toBe(false);
     expect(validateRun(SEEDS, { ...honestLog(), victory: true }).ok).toBe(false);
+  });
+
+  it("checks victory against the campaign and allows endless depth after it", () => {
+    // A boss killed on the current floor, portal not taken.
+    expect(validateRun(SEEDS, { ...honestLog(), bossesKilled: 2 }).ok).toBe(true);
+    // Deeper than the campaign needs the victory, and victory needs the campaign bosses.
+    expect(validateRun(SEEDS, { ...honestLog(), floorReached: 5, floorsCleared: 4, bossesKilled: 4, victory: false }).ok).toBe(false);
+    expect(validateRun(SEEDS, { ...honestLog(), floorReached: 3, floorsCleared: 2, bossesKilled: 2, victory: true }).ok).toBe(false);
+    expect(validateRun(SEEDS, { ...honestLog(), floorReached: 31, floorsCleared: 30, bossesKilled: 30, victory: true }).ok).toBe(false);
   });
 
   it("rejects unknown or locked augments", () => {

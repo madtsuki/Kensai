@@ -48,7 +48,7 @@ describe("historyRow", () => {
 
   it("shows victories, tiers and hero names", () => {
     const row = historyRow({ ...base, result: { floorReached: 3, victory: true, kills: 80 } });
-    expect(row).toMatchObject({ Hero: "Cavegirl", Mode: "Tier 3", Floor: "Victory", Kills: "80", Status: "Submitted", Souls: "20", Score: "1500" });
+    expect(row).toMatchObject({ Hero: "Cavegirl", Mode: "Tier 3", Floor: "3★", Kills: "80", Status: "Submitted", Souls: "20", Score: "1500" });
   });
 
   it("shows daily runs and dashes for active runs", () => {
@@ -58,9 +58,9 @@ describe("historyRow", () => {
 });
 
 describe("profile summary", () => {
-  it("lists the five lifetime totals", () => {
-    const cells = totalCells({ totals: { runs: 5, victories: 1, kills: 300, bestScore: 4200, deepestFloor: 3 } });
-    expect(cells.map((cell) => cell.value)).toEqual([5, 1, 300, 4200, 3]);
+  it("lists the lifetime totals, lifetime XP and account level", () => {
+    const cells = totalCells({ totals: { runs: 5, victories: 1, kills: 300, bestScore: 4200, deepestFloor: 3, lifetimeXp: 600 } });
+    expect(cells.map((cell) => cell.value)).toEqual([5, 1, 300, 4200, 3, 600, 3]);
   });
 
   it("describes guests, unverified and verified accounts", () => {

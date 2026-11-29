@@ -6,7 +6,7 @@
 export const BALANCE = {
   enemies: {
     /** Extra HP per floor beyond the first, as a fraction of base HP. */
-    hpPerFloor: 0.6,
+    hpPerFloor: 0.75,
     /** Extra contact damage per floor beyond the first (rounded down). */
     damagePerFloor: 0.5,
     eliteHpMultiplier: 2.5,
@@ -15,13 +15,24 @@ export const BALANCE = {
   encounters: {
     /** Budget for a combat room on floor 1; grows by `budgetPerFloor` each floor. */
     baseBudget: 6,
-    budgetPerFloor: 4,
+    budgetPerFloor: 5,
     roomTypeMultiplier: { start: 0, combat: 1, elite: 1.6, treasure: 0, shop: 0, boss: 0.6 },
     maxEnemiesPerWave: 6,
   },
   bosses: {
     /** Boss HP is multiplied by this per floor beyond the first. */
-    hpPerFloor: 0.5,
+    hpPerFloor: 0.6,
+  },
+  /** Floors past the campaign (endless): on top of the per-floor growth above. */
+  endless: {
+    /** Enemy and boss HP compound by this much per endless floor. */
+    hpGrowth: 0.12,
+    /** Extra contact damage per endless floor (rounded down). */
+    damagePerFloor: 0.25,
+    /** Room budget compounds by this much per endless floor. */
+    budgetGrowth: 0.08,
+    /** Each endless floor allows one more enemy per wave, up to this many. */
+    maxEnemiesPerWave: 10,
   },
   rewards: {
     roomClearPoints: 25,

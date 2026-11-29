@@ -1,9 +1,10 @@
 import type * as Phaser from "phaser";
 import { RunState } from "../state/RunState";
 import { getAudioManager } from "../services/AudioManager";
-import { HUD_FONT_FAMILY, HUD_LABEL_COLOR, HUD_VALUE_COLOR } from "../config/ui";
+import { DRAFT_OVERLAY_STYLE, HUD_FONT_FAMILY, HUD_LABEL_COLOR, HUD_VALUE_COLOR } from "../config/ui";
 import { augmentIconKey, getAugment, RARITY_COLORS, type AugmentDefinition } from "../content/augments";
 import { OverlayKit } from "./OverlayKit";
+import { PickGate } from "./pickGate";
 
 export interface DraftOverlayCallbacks {
   onPick: (augmentId: string | null) => void;
@@ -18,9 +19,20 @@ function toHex(color: number): string {
   return `#${color.toString(16).padStart(6, "0")}`;
 }
 
-/** Pick 1 of up to 3 augments. Skipping is allowed. */
+const SKIP_CHOICE = "skip";
+const REROLL_CHOICE = "reroll";
+
+type Choice = Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.AlphaSingle;
+
+/**
+ * Pick 1 of up to 3 augments. Skipping is allowed. Choices ignore input for a
+ * short grace period and need a full press and release, so attack clicks in
+ * flight when a room clears never pick (or skip) by accident.
+ */
 export class DraftOverlay {
   private readonly kit: OverlayKit;
+  private readonly gate = new PickGate(0, DRAFT_OVERLAY_STYLE.inputGraceMs);
+  private choices: Choice[] = [];
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -30,8 +42,9 @@ export class DraftOverlay {
   }
 
   show(augmentIds: readonly string[], title: string, canReroll = false): void {
-    this.kit.clear();
-    getAudioManager(this.scene)?.playSfx("roundComplete");
+    this.hide();
+    this.gate.reset(this.scene.time.now);
+    getAudioManager(this.scene)?.playSfx("draftOpen");
     const augments = augmentIds.map(getAugment).filter((augment): augment is AugmentDefinition => augment !== undefined);
     const width = Math.max(3, augments.length) * (CARD_WIDTH + CARD_GAP) + 60;
     const height = CARD_HEIGHT + 150;
@@ -48,23 +61,44 @@ export class DraftOverlay {
 
     if (canReroll) {
       const reroll = this.kit.label(centerX - 120, top + height - 26, "Reroll (watch ad)", "11px", "#ffd23f");
-      reroll.setInteractive({ useHandCursor: true });
-      reroll.on("pointerdown", () => this.callbacks.onReroll());
+      this.bindChoice(reroll, REROLL_CHOICE, () => this.callbacks.onReroll());
     }
     const skip = this.kit.label(canReroll ? centerX + 120 : centerX, top + height - 26, "Skip", "11px", HUD_LABEL_COLOR);
-    skip.setInteractive({ useHandCursor: true });
-    skip.on("pointerdown", () => this.callbacks.onPick(null));
+    this.bindChoice(skip, SKIP_CHOICE, () => this.callbacks.onPick(null));
+    this.fadeInChoices();
+  }
+
+  /** Make an object a choice that picks on a full press and release once armed. */
+  private bindChoice(target: Choice, choice: string, onPick: () => void): void {
+    target.setInteractive({ useHandCursor: true });
+    target.on("pointerdown", () => this.gate.press(choice, this.scene.time.now));
+    target.on("pointerout", () => this.gate.cancel(choice));
+    target.on("pointerup", () => {
+      if (this.gate.release(choice, this.scene.time.now)) onPick();
+    });
+    target.setAlpha(DRAFT_OVERLAY_STYLE.unarmedAlpha);
+    this.choices.push(target);
+  }
+
+  /** Choices start dimmed and light up when they accept input. */
+  private fadeInChoices(): void {
+    this.scene.tweens.add({
+      targets: this.choices,
+      alpha: 1,
+      delay: DRAFT_OVERLAY_STYLE.inputGraceMs - DRAFT_OVERLAY_STYLE.armFadeMs,
+      duration: DRAFT_OVERLAY_STYLE.armFadeMs,
+    });
   }
 
   private renderCard(augment: AugmentDefinition, x: number, y: number): void {
     const color = RARITY_COLORS[augment.rarity];
     const stacks = RunState.get().getAugmentStacks(augment.id);
     const background = this.kit.add(
-      this.scene.add.rectangle(x, y, CARD_WIDTH, CARD_HEIGHT, 0x13131f, 1).setStrokeStyle(2, color).setInteractive({ useHandCursor: true })
+      this.scene.add.rectangle(x, y, CARD_WIDTH, CARD_HEIGHT, 0x13131f, 1).setStrokeStyle(2, color)
     );
     background.on("pointerover", () => background.setFillStyle(0x1c1c2e, 1));
     background.on("pointerout", () => background.setFillStyle(0x13131f, 1));
-    background.on("pointerdown", () => {
+    this.bindChoice(background, augment.id, () => {
       getAudioManager(this.scene)?.playSfx("menuAccept");
       this.callbacks.onPick(augment.id);
     });
@@ -87,10 +121,12 @@ export class DraftOverlay {
   }
 
   hide(): void {
+    this.scene.tweens.killTweensOf(this.choices);
+    this.choices = [];
     this.kit.clear();
   }
 
   destroy(): void {
-    this.kit.clear();
+    this.hide();
   }
 }

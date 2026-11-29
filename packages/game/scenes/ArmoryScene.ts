@@ -9,6 +9,7 @@ import { BALANCE } from "../content/balance";
 import { itemIconKey } from "../shared/loot/catalog";
 import { describeItem, itemName, salvageValue, type ItemInstance } from "../shared/loot/items";
 import { MenuScreenKit } from "../ui/MenuScreenKit";
+import { medalIconKey } from "../content/medalIcons";
 import {
   exclusiveEntries,
   INVENTORY_FILTERS,
@@ -254,7 +255,7 @@ export class ArmoryScene extends Phaser.Scene {
         MetaState.get().applyServerProfile(profile);
         this.state = { status: "ready", profile };
         this.notice = "";
-        getAudioManager(this)?.playSfx("levelUp");
+        getAudioManager(this)?.playSfx("unlock");
       }
     } catch (error) {
       reportError(error);
@@ -274,8 +275,9 @@ export class ArmoryScene extends Phaser.Scene {
       const x = kit.rowLeft + column * cellWidth + cellWidth / 2;
       const y = MENU_SCREEN_STYLE.contentTop + 20 + line * 52;
       kit.add(this.add.rectangle(x, y, cellWidth - 10, 44, MENU_SCREEN_STYLE.rowFill, 1).setStrokeStyle(1, MENU_SCREEN_STYLE.rowStroke));
-      kit.label(x, y - 9, medal.name, "11px", MEDAL_TOAST_STYLE.rarityTextColors[medal.rarity]);
-      kit.label(x, y + 10, String(medal.count), "16px", HUD_VALUE_COLOR);
+      kit.add(this.add.image(x - cellWidth / 2 + 24, y, medalIconKey(medal.id)).setScale(1.25).setAlpha(medal.count > 0 ? 1 : 0.35));
+      kit.label(x + 10, y - 9, medal.name, "11px", MEDAL_TOAST_STYLE.rarityTextColors[medal.rarity]);
+      kit.label(x + 10, y + 10, String(medal.count), "16px", HUD_VALUE_COLOR);
     });
 
     const medalRows = Math.ceil(totals.length / MEDAL_COLUMNS);

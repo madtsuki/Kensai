@@ -87,7 +87,21 @@ describe("RunState", () => {
     expect(run.getFloorPlan()).toEqual(generateFloor("FLOORSEED", 2));
     expect(run.getFloorsCleared()).toBe(1);
     run.advanceFloor();
-    expect(run.isFinalFloor()).toBe(true);
+    expect(run.isCampaignFinale()).toBe(true);
+    // Endless: the campaign's last floor is not the end of the run.
+    expect(run.isFinalFloor()).toBe(false);
+  });
+
+  it("victory does not count the floor as cleared; its portal does", () => {
+    const run = startRun();
+    run.advanceFloor();
+    run.advanceFloor();
+    run.markVictory();
+    expect(run.isVictory()).toBe(true);
+    expect(run.getFloorsCleared()).toBe(2);
+    run.advanceFloor();
+    expect(run.getFloor()).toBe(4);
+    expect(run.toRunLog().floorsCleared).toBe(3);
   });
 
   it("talents feed the stat pipeline", () => {

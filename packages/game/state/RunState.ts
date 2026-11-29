@@ -9,7 +9,7 @@ import {
   type StatId,
   type StatModifier,
 } from "../core/stats";
-import { generateFloor, FLOOR_COUNT } from "../shared/dungeon/generateFloor";
+import { generateFloor, CAMPAIGN_FLOORS, MAX_FLOOR } from "../shared/dungeon/generateFloor";
 import type { FloorPlan } from "../shared/dungeon/types";
 import { findRoom } from "../shared/dungeon/generateFloor";
 import { computeScore } from "../shared/scoring";
@@ -632,8 +632,14 @@ export class RunState {
     return true;
   }
 
+  /** The deepest floor an endless run can reach; its boss ends the run. */
   isFinalFloor(): boolean {
-    return this.floor >= FLOOR_COUNT;
+    return this.floor >= MAX_FLOOR;
+  }
+
+  /** This floor's boss is the campaign's last: beating it is the victory. */
+  isCampaignFinale(): boolean {
+    return this.floor === CAMPAIGN_FLOORS;
   }
 
   /** Move to the next floor: generate its plan from its seed and reset room tracking. */
@@ -664,9 +670,9 @@ export class RunState {
     return this.runId !== null && !this.debugUsed && !this.unranked;
   }
 
-  /** Counts the last floor as cleared on victory. */
+  /** The campaign's last boss is down. The run goes on; floors still count as cleared through their portal. */
   markVictory(): void {
-    this.floorsCleared += 1;
+    if (this.victory) return;
     this.victory = true;
     EventBus.emit("game-state-changed");
   }
@@ -707,6 +713,7 @@ export class RunState {
       damageTaken: Math.round(this.damageTaken * 10) / 10,
       revives: this.revives,
       level: this.level,
+      xp: Math.floor(this.xp),
       durationMs: Math.round(this.getElapsedMs()),
       clientScore: this.getScore(),
     };

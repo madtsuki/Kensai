@@ -1,0 +1,31 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { isDatabaseConfigured } from "@kensai/db";
+import { currentAdmin } from "@/lib/admin";
+
+export const dynamic = "force-dynamic";
+
+const ADMIN_SECTIONS = [
+  { href: "/admin", label: "Overview" },
+  { href: "/admin/analytics", label: "Analytics" },
+  { href: "/admin/flags", label: "Flags & bans" },
+] as const;
+
+/** Shared admin menu. Everyone but admins (ADMIN_EMAILS, verified) gets a 404, as on each admin page. */
+export default async function AdminLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  if (!isDatabaseConfigured()) notFound();
+  if ((await currentAdmin()) === null) notFound();
+  return (
+    <div>
+      <nav aria-label="Admin" className="flex flex-wrap gap-2 border-b border-border px-8 py-3 text-sm">
+        <span className="mr-2 font-bold text-muted-foreground">Admin</span>
+        {ADMIN_SECTIONS.map((section) => (
+          <Link key={section.href} href={section.href} className="rounded-md px-3 py-1 hover:bg-muted">
+            {section.label}
+          </Link>
+        ))}
+      </nav>
+      {children}
+    </div>
+  );
+}

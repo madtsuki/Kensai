@@ -156,7 +156,7 @@ export default function StatsPage() {
                     <td className="py-1">{new Date(run.startedAt).toLocaleDateString()}</td>
                     <td>{heroName(run.heroId)}</td>
                     <td>{run.mode === "daily" ? "Daily" : `Tier ${run.tier}`}</td>
-                    <td>{run.result ? (run.result.victory ? "Victory" : run.result.floorReached) : "-"}</td>
+                    <td>{run.result ? (run.result.victory ? `${run.result.floorReached}★` : run.result.floorReached) : "-"}</td>
                     <td>{run.result?.kills ?? "-"}</td>
                     <td className="capitalize">{run.status}</td>
                     <td className="text-right font-mono">{run.soulsEarned}</td>

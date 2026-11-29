@@ -44,6 +44,7 @@ function logOf(rooms: RoomLog[]): RunLog {
     damageTaken: 0,
     revives: 0,
     level: 3,
+    xp: 0,
     durationMs: rooms.length * 60_000,
     clientScore: 0,
   };

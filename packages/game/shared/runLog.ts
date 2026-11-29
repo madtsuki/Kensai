@@ -5,8 +5,11 @@ import { medalEventSchema } from "./medals";
  * What the client reports at the end of a run. The server regenerates every
  * floor from the run seed and checks this log against it (validateRun.ts).
  */
+/** Highest floor a log may name; matches MAX_FLOOR in dungeon/generateFloor.ts (kept literal so the schema has no game imports). */
+const LOG_MAX_FLOOR = 30;
+
 export const roomLogSchema = z.object({
-  floor: z.number().int().min(1).max(10),
+  floor: z.number().int().min(1).max(LOG_MAX_FLOOR),
   roomId: z.string().max(20),
   /** Milliseconds since run start. */
   enteredAtMs: z.number().int().min(0),
@@ -27,20 +30,22 @@ export const roomLogSchema = z.object({
 
 export const augmentPickSchema = z.object({
   augmentId: z.string().max(40),
-  floor: z.number().int().min(1).max(10),
+  floor: z.number().int().min(1).max(LOG_MAX_FLOOR),
   roomId: z.string().max(20),
 });
 
 export const runLogSchema = z.object({
-  rooms: z.array(roomLogSchema).max(200),
-  augments: z.array(augmentPickSchema).max(100),
-  bossesKilled: z.number().int().min(0).max(10),
-  floorReached: z.number().int().min(1).max(10),
-  floorsCleared: z.number().int().min(0).max(10),
+  rooms: z.array(roomLogSchema).max(LOG_MAX_FLOOR * 14),
+  augments: z.array(augmentPickSchema).max(LOG_MAX_FLOOR * 10),
+  bossesKilled: z.number().int().min(0).max(LOG_MAX_FLOOR),
+  floorReached: z.number().int().min(1).max(LOG_MAX_FLOOR),
+  floorsCleared: z.number().int().min(0).max(LOG_MAX_FLOOR),
   victory: z.boolean(),
   damageTaken: z.number().min(0).max(10_000),
   revives: z.number().int().min(0).max(1),
   level: z.number().int().min(1).max(200),
+  /** XP into the final level (lifetime XP, shared/lifetimeXp.ts). 0 for logs from older clients. */
+  xp: z.number().int().min(0).max(10_000).default(0),
   durationMs: z.number().int().min(0),
   /** Client-side score, for display and drift detection only. */
   clientScore: z.number().int().min(0),

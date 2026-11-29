@@ -1,5 +1,5 @@
 import { createRng, type Rng } from "../../core/rng";
-import { planWaves, roomBudget } from "./encounters";
+import { maxEnemiesPerWave, planWaves, roomBudget } from "./encounters";
 import { THEME_BOSSES } from "../../content/bosses";
 import { doorLane, rectsOverlap, ROOM_TEMPLATES } from "./templates";
 import {
@@ -17,7 +17,7 @@ import {
 
 export const MIN_ROOMS = 8;
 export const MAX_ROOMS = 12;
-export const FLOOR_COUNT = 3;
+export { CAMPAIGN_FLOORS, MAX_FLOOR, endlessDepth } from "./floors";
 
 interface Cell {
   readonly x: number;
@@ -25,8 +25,9 @@ interface Cell {
   readonly doors: Set<Direction>;
 }
 
+/** Themes (and their bosses) cycle: floor 4 is the dungeon again, stronger. */
 export function themeForFloor(floor: number): FloorTheme {
-  return FLOOR_THEMES[Math.min(FLOOR_THEMES.length, Math.max(1, floor)) - 1] ?? "dungeon";
+  return FLOOR_THEMES[(Math.max(1, floor) - 1) % FLOOR_THEMES.length] ?? "dungeon";
 }
 
 /** Independent RNG for one floor, so floor N never depends on what happened on floor N-1. */
@@ -156,7 +157,7 @@ export function generateFloor(seed: string, floor: number): FloorPlan {
       const type = types.get(cellKey) ?? "combat";
       const doors = DIRECTIONS.filter((direction) => cell.doors.has(direction));
       const budget = roomBudget(floor, type);
-      let waves = planWaves(budget, theme, encounterRng);
+      let waves = planWaves(budget, theme, encounterRng, maxEnemiesPerWave(floor));
       if (type === "boss") {
         // The floor's boss is the first wave; adds come after.
         waves = [[THEME_BOSSES[theme]], ...waves];

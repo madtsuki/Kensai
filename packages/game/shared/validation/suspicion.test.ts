@@ -43,6 +43,7 @@ function run(shape: (index: number, plannedKills: number, cap: number) => { room
     damageTaken: 0,
     revives: 0,
     level: 5,
+    xp: 0,
     durationMs: fighting.length * 60_000,
     clientScore: 0,
   };

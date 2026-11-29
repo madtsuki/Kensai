@@ -19,7 +19,7 @@ function room(roomId: string, cleared: boolean, medals: RoomLog["medals"]): Room
 }
 
 function log(rooms: RoomLog[]): RunLog {
-  return { rooms, augments: [], bossesKilled: 0, floorReached: 1, floorsCleared: 0, victory: false, damageTaken: 0, revives: 0, level: 1, durationMs: 60_000, clientScore: 0 };
+  return { rooms, augments: [], bossesKilled: 0, floorReached: 1, floorsCleared: 0, victory: false, damageTaken: 0, revives: 0, level: 1, xp: 0, durationMs: 60_000, clientScore: 0 };
 }
 
 describe("rewards", () => {

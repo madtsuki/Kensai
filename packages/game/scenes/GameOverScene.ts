@@ -66,7 +66,9 @@ export class GameOverScene extends Phaser.Scene {
     this.buttons = [];
     this.selectedIndex = 0;
     const victory = data.victory === true;
-    const theme = victory ? STYLE.victory : STYLE.defeat;
+    // Died on an endless floor after beating the campaign: still a gold screen.
+    const conquered = !victory && RunState.get().isVictory();
+    const theme = victory || conquered ? STYLE.victory : STYLE.defeat;
     this.cameras.main.setBackgroundColor("#07060f");
     onSceneTeardown(this, () => {
       this.input.keyboard?.off("keydown", this.onKeyDown);
@@ -82,7 +84,7 @@ export class GameOverScene extends Phaser.Scene {
     const score = data.score ?? gameState.getScore();
     const rank = data.rank ?? null;
 
-    this.createTitle(centerX, victory, gameState);
+    this.createTitle(centerX, victory, conquered, gameState);
     const soulsText = this.createCards(centerX, [
       { label: "SCORE", value: "0", color: STYLE.cards.scoreColor, countTo: score },
       { label: "FLOORS", value: String(gameState.getFloorsCleared()), color: STYLE.cards.floorsColor },
@@ -113,14 +115,16 @@ export class GameOverScene extends Phaser.Scene {
     this.backdrop?.update(time, delta);
   }
 
-  private createTitle(centerX: number, victory: boolean, gameState: RunState): void {
-    const theme = victory ? STYLE.victory : STYLE.defeat;
+  private createTitle(centerX: number, victory: boolean, conquered: boolean, gameState: RunState): void {
+    const theme = victory || conquered ? STYLE.victory : STYLE.defeat;
+    const kicker = conquered ? STYLE.endless.kicker : theme.kicker;
+    const titleText = conquered ? `${STYLE.endless.title} ${gameState.getFloor()}` : theme.title;
     this.add
-      .text(centerX, STYLE.kickerY, theme.kicker, { fontSize: "16px", color: theme.color, fontFamily: HUD_FONT_FAMILY, fontStyle: "bold" })
+      .text(centerX, STYLE.kickerY, kicker, { fontSize: "16px", color: theme.color, fontFamily: HUD_FONT_FAMILY, fontStyle: "bold" })
       .setOrigin(0.5, 0.5)
       .setLetterSpacing(4);
     const title = this.add
-      .text(centerX, STYLE.titleY, theme.title, {
+      .text(centerX, STYLE.titleY, titleText, {
         fontSize: STYLE.titleFontSize,
         color: theme.titleFill,
         fontFamily: HUD_FONT_FAMILY,

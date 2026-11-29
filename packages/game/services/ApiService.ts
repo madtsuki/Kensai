@@ -77,6 +77,7 @@ export const profileSchema = z.object({
     victories: z.number(),
     bestScore: z.number(),
     deepestFloor: z.number(),
+    lifetimeXp: z.number().default(0),
   }),
   medalTotals: medalCountsSchema.default({}),
   pendingRewards: z.array(z.object({ unlockId: z.string(), grantAt: z.string() })).default([]),

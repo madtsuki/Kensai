@@ -67,13 +67,14 @@ export const BOSSES: readonly BossDefinition[] = [
     id: "giant_red_samurai",
     name: "Red Samurai",
     assetPath: "Actor/Boss/GiantRedSamurai",
-    idle: { file: "Idle.png", frameWidth: 72, frameHeight: 48, frames: 8 },
-    walk: { file: "Walk.png", frameWidth: 72, frameHeight: 48, frames: 8 },
+    // Sheets are 6 frames of 96x48 (the old 72px slicing cut frames in half).
+    idle: { file: "Idle.png", frameWidth: 96, frameHeight: 48, frames: 6 },
+    walk: { file: "Walk.png", frameWidth: 96, frameHeight: 48, frames: 6 },
     faceset: "Faceset.png",
     baseHp: 90,
     speed: 75,
     contactDamage: 1,
-    displayScale: 1.2,
+    displayScale: 1.1,
     points: 600,
     xp: 45,
     souls: 15,
@@ -82,20 +83,23 @@ export const BOSSES: readonly BossDefinition[] = [
         fromHpFraction: 1,
         restMs: 900,
         moveSpeedMultiplier: 1,
+        // A swordsman: lunges that end in a burst of slashes, and walls of
+        // blades with a gap to find. No spirals (that is the Cyclop's).
         patterns: [
-          { kind: "dash", speed: 420, windupMs: 650, activeMs: 420, recoverMs: 550 },
-          { kind: "fan", count: 5, spread: Math.PI / 3, speed: 210, damage: 1, volleys: 2, windupMs: 500, activeMs: 450, recoverMs: 500 },
+          { kind: "dash", speed: 420, endSlash: { count: 8, speed: 140, damage: 1 }, windupMs: 650, activeMs: 420, recoverMs: 600 },
+          { kind: "wave", width: 9, spacing: 16, gap: 2, speed: 150, damage: 1, waves: 2, windupMs: 550, activeMs: 900, recoverMs: 500 },
         ],
       },
       {
+        // Enraged: lunge twice in a row, then denser, faster blade walls.
         fromHpFraction: 0.5,
-        restMs: 650,
+        restMs: 600,
         moveSpeedMultiplier: 1.25,
         patterns: [
-          { kind: "dash", speed: 500, windupMs: 500, activeMs: 380, recoverMs: 350 },
-          { kind: "dash", speed: 500, windupMs: 350, activeMs: 380, recoverMs: 450 },
-          { kind: "fan", count: 9, spread: Math.PI / 2, speed: 230, damage: 1, volleys: 3, windupMs: 450, activeMs: 700, recoverMs: 500 },
-          { kind: "spiral", arms: 3, speed: 170, damage: 1, fireEveryMs: 140, turnRate: 2.2, windupMs: 500, activeMs: 1600, recoverMs: 600 },
+          { kind: "dash", speed: 500, endSlash: { count: 10, speed: 150, damage: 1 }, windupMs: 500, activeMs: 380, recoverMs: 300 },
+          { kind: "dash", speed: 520, endSlash: { count: 12, speed: 160, damage: 1 }, windupMs: 300, activeMs: 380, recoverMs: 500 },
+          { kind: "wave", width: 11, spacing: 15, gap: 2, speed: 175, damage: 1, waves: 3, windupMs: 450, activeMs: 1100, recoverMs: 450 },
+          { kind: "fan", count: 5, spread: Math.PI / 4, speed: 240, damage: 1, volleys: 3, windupMs: 350, activeMs: 600, recoverMs: 500 },
         ],
       },
     ],

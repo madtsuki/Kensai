@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { FLOOR_COUNT, findRoom } from "../dungeon/generateFloor";
+import { MAX_FLOOR, findRoom } from "../dungeon/generateFloor";
 import type { FloorPlan, RoomPlan } from "../dungeon/types";
 import { medalCountsSchema, type MedalCounts } from "../medals";
 import type { RunLog } from "../runLog";
@@ -121,7 +121,7 @@ export class CheckpointTracker {
 
     if (checkpoint.floor === this.floor + 1) {
       if (!this.bossCleared.has(this.floor)) return { ok: false, reason: "next floor before the boss" };
-      if (checkpoint.floor > FLOOR_COUNT) return { ok: false, reason: "floor out of range" };
+      if (checkpoint.floor > MAX_FLOOR) return { ok: false, reason: "floor out of range" };
       this.floor = checkpoint.floor;
       this.startFloor(this.floor, checkpoint.atMs);
     } else if (checkpoint.floor !== this.floor) {

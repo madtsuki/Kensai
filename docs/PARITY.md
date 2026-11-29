@@ -21,14 +21,14 @@ Offline builds (itch.io) have no server: features that need the API show "online
 | Leaderboards: daily run, today, this week, all time | `/kensai/stats` | Menu → Leaderboard | Done |
 | Leaderboards per tier, revive marker | `/kensai/stats` | Menu → Leaderboard | Done |
 | Run history (last 25 runs, mode and tier) | `/kensai/stats` | Menu → Records → Run history | Done |
-| Lifetime totals (runs, victories, kills, best score, deepest floor) | `/kensai/profile` | Menu → Records | Done |
+| Lifetime totals (runs, victories, kills, best score, deepest floor, lifetime XP, account level) | `/kensai/profile` | Menu → Records | Done |
 | Name, guest status, souls | `/kensai/profile` | Menu → Records | Done |
 | Rename | `/kensai/profile` | Menu → Records | Done |
 | Account security (sign-up, password, export, delete) | `/kensai/profile` | Records → "Manage account" opens the site (web only) | Exception |
 | Inventory: browse, equip | `/kensai/profile` | Menu → Armory, hero select | Done |
 | Salvage | `/kensai/profile` | Menu → Armory | Done |
 | Unlock shop (heroes, drafts, augment pools, skins) | `/kensai/profile` | Menu → Armory → Unlocks; heroes also in hero select | Done |
-| Medal totals, exclusive progress, pending rewards | `/kensai/profile` | Menu → Armory → Medals | Done |
+| Medal totals (with medal art), exclusive progress, pending rewards | `/kensai/profile` | Menu → Armory → Medals | Done |
 | Skins | — | Hero select | Done |
 | Tier select | — | Hero select | Done (a run setting, game only) |
 | Audio, screen shake, high-contrast warnings | `/kensai/settings` | Menu → Settings; also Pause → Settings in a run | Done |

@@ -11,7 +11,25 @@ interface PatternTiming {
 
 export type BossPattern =
   | (PatternTiming & { readonly kind: "slam"; readonly radius: number; readonly damage: number })
-  | (PatternTiming & { readonly kind: "dash"; readonly speed: number })
+  | (PatternTiming & {
+      readonly kind: "dash";
+      readonly speed: number;
+      /** A ring of sword slashes released where the dash ends. */
+      readonly endSlash?: { readonly count: number; readonly speed: number; readonly damage: number };
+    })
+  | (PatternTiming & {
+      /** Walls of blades fired at the player, each with a gap to slip through. */
+      readonly kind: "wave";
+      /** Blades per wall, before the gap is cut out. */
+      readonly width: number;
+      /** Distance between neighbouring blades. */
+      readonly spacing: number;
+      /** Blades left out to make the gap. */
+      readonly gap: number;
+      readonly speed: number;
+      readonly damage: number;
+      readonly waves: number;
+    })
   | (PatternTiming & {
       readonly kind: "fan";
       readonly count: number;

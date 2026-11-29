@@ -222,7 +222,7 @@ export class HeroSelectScene extends Phaser.Scene {
         return;
       }
       MetaState.get().applyServerProfile(profile);
-      getAudioManager(this)?.playSfx("levelUp");
+      getAudioManager(this)?.playSfx("unlock");
       this.render();
     } catch (error) {
       console.warn("Unlock failed", error);
