@@ -192,6 +192,7 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `.changeset/`, `.github/workflows/changeset.yml` | Changesets: every PR adds one (`pnpm changeset`; `--empty` for internal changes) naming the game (`@kensai/kensai`, gameplay) and/or the website (`@kensai/website`, the site); other packages are ignored. `changeset.yml` refuses a PR without one |
 | `.github/workflows/version.yml`, `.github/workflows/release.yml`, `scripts/release-tag.sh`, `scripts/release-notes.mjs`, `docs/RELEASING.md` | Release flow: the game and the website each have a version and `CHANGELOG.md` in their app folder. A "Release" PR bumps them; merging it tags `game-vX.Y.Z` / `website-vX.Y.Z`, and a game tag makes `release.yml` zip the itch and CrazyGames builds into a GitHub release |
 | `docs/ROADMAP.md` | v1 phases, stacked PR branches, glossary |
+| `docs/PARITY.md`, `.agent/rules/parity.md` | Website ↔ game feature parity: the rule, its exceptions and the feature matrix |
 
 **Important:** If you change the file structure (new folders, moved files, renamed modules), update this section to reflect the new structure.
 
@@ -324,6 +325,10 @@ The project uses:
 - HUD and overlays use `setScrollFactor(0)` for fixed screen elements.
 - Use `packages/game/config/ui.ts` for styling (colors, font sizes, positions).
 - Keep UI constants in config, not hardcoded in components.
+
+### Website ↔ game parity
+
+Anything a player can do or see about their progress on the website, they can do or see in the game, and the reverse. The website may add depth (longer history, bigger tables), never a player action of its own. Exceptions: account security (sign-in, passwords, email links, export, delete), consent and legal, admin; the game links to the site for those. The feature matrix lives in `docs/PARITY.md`: update it in the same PR when either side changes.
 
 ---
 
