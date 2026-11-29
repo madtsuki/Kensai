@@ -102,9 +102,12 @@ export class TouchControls {
       const radius = base * spec.size;
       const { x, y } = anchorPosition(spec.anchor, base, width, height, leftHanded);
       circle.setPosition(x, y).setRadius(radius);
-      // The hit area is fixed at setInteractive time; rebuild it at the new size.
-      circle.removeInteractive();
-      circle.setInteractive(new Phaser.Geom.Circle(radius, radius, radius), Phaser.Geom.Circle.Contains);
+      // Resize the hit area in place. removeInteractive() + setInteractive() would lose the
+      // button: Phaser applies the removal on the next frame, after the new hit area is set,
+      // so every button went dead after a resize (rotation, entering fullscreen).
+      const hitArea: unknown = circle.input?.hitArea;
+      if (hitArea instanceof Phaser.Geom.Circle) hitArea.setTo(radius, radius, radius);
+      else circle.setInteractive(new Phaser.Geom.Circle(radius, radius, radius), Phaser.Geom.Circle.Contains);
       text.setPosition(x, y).setFontSize(Math.max(10, Math.round(radius * 0.42)));
     }
 
