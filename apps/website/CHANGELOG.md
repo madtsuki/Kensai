@@ -1,5 +1,11 @@
 # @kensai/website
 
+## 0.5.0
+
+### Minor Changes
+
+- [#89](https://github.com/adavila0703/Kensai/pull/89) [`69c467f`](https://github.com/adavila0703/Kensai/commit/69c467f4bf22180e824fc83a65cdbb30dc5c04a0) Thanks [@adavila0703](https://github.com/adavila0703)! - Fullscreen from anywhere. A fullscreen button sits in the top-right corner of the main menu, every menu screen and the game over screen, and the pause menu has a Fullscreen entry, so mouse and keyboard players can switch too. On iPhones, where Safari has no fullscreen for web pages, the menu suggests Add to Home Screen: the website is now an installable app that opens straight into the game without the browser's bars, with a Kensai icon.
+
 ## 0.4.0
 
 ### Minor Changes
