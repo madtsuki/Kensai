@@ -6,6 +6,8 @@ import { MYTHIC_BASES } from "@kensai/game/shared/loot/catalog";
 import { itemRollSchema, type ItemRoll, type MythicCopy } from "@kensai/game/shared/loot/items";
 import { resolveDrop, type RolledFloorDrop, type RolledItem } from "@kensai/game/shared/loot/rollDrops";
 import type { FloorDrops, RolledFloor } from "@kensai/game/shared/loot/banked";
+import type { CodexResponse } from "@kensai/game/shared/loot/codex";
+import { z } from "zod";
 
 /**
  * Mythics: named items with a fixed supply, one numbered row per copy in
@@ -321,3 +323,40 @@ export async function claimedCounts(db: Database): Promise<Map<string, number>> 
   return new Map(rows.map((row) => [row.mythicId, row.claimed]));
 }
 
+
+/** A player's name as boards show it: the chosen name once verified, masked before; shadowbanned players stay anonymous. */
+const publicName = sql<string>`CASE WHEN ${users.shadowbanned} THEN 'A player'
+  WHEN ${users.isGuest} OR ${users.emailVerified} THEN ${users.displayName}
+  ELSE 'Player-' || upper(substr(${users.id}::text, 1, 4)) END`;
+
+const FEED_LENGTH = 10;
+
+const holderRowSchema = z.object({ mythicId: z.string(), serial: z.number(), name: z.string() });
+
+/** Supply, holders (owned copies) and the latest finds, for the codex. */
+export async function loadCodex(db: Database): Promise<CodexResponse> {
+  const claimed = await claimedCounts(db);
+  const holders = await db
+    .select({ mythicId: mythicCopies.mythicId, serial: mythicCopies.serial, name: publicName })
+    .from(mythicCopies)
+    .innerJoin(users, eq(users.id, mythicCopies.userId))
+    .where(eq(mythicCopies.status, "owned"))
+    .orderBy(asc(mythicCopies.mythicId), asc(mythicCopies.serial));
+  const feed = await db
+    .select({ mythicId: mythicEvents.mythicId, serial: mythicEvents.serial, name: publicName, at: mythicEvents.createdAt })
+    .from(mythicEvents)
+    .innerJoin(users, eq(users.id, mythicEvents.userId))
+    .where(eq(mythicEvents.kind, "granted"))
+    .orderBy(sql`${mythicEvents.createdAt} DESC`)
+    .limit(FEED_LENGTH);
+  const parsedHolders = holders.map((row) => holderRowSchema.safeParse(row)).flatMap((row) => (row.success ? [row.data] : []));
+  return {
+    mythics: MYTHIC_BASES.map((base) => ({
+      id: base.id,
+      supply: supplyOf(base.id),
+      claimed: claimed.get(base.id) ?? 0,
+      holders: parsedHolders.filter((row) => row.mythicId === base.id).map((row) => ({ serial: row.serial, name: row.name })),
+    })),
+    feed: feed.map((row) => ({ mythicId: row.mythicId, serial: row.serial, supply: supplyOf(row.mythicId), name: row.name, at: row.at.toISOString() })),
+  };
+}

@@ -9,7 +9,7 @@ import { isPurchasable, UNLOCKS, type UnlockDefinition } from "../shared/meta";
  * and the unlock shop, so the game and the website show the same thing.
  */
 
-export const ARMORY_TABS = ["inventory", "shop"] as const;
+export const ARMORY_TABS = ["inventory", "shop", "codex"] as const;
 export type ArmoryTab = (typeof ARMORY_TABS)[number];
 
 export const INVENTORY_FILTERS = ["all", ...ITEM_SLOTS] as const;
@@ -119,4 +119,10 @@ export function heldMythicLines(held: readonly { readonly item: ItemRoll; readon
     const hours = Math.max(0, Math.ceil((Date.parse(entry.grantAt) - now) / (60 * 60 * 1000)));
     return `${itemName(entry.item)} · ${hours > 0 ? `yours in ${hours}h` : "yours on your next visit"}`;
   });
+}
+
+/** A leaderboard name with its markers: ◆ per owned Mythic (up to 3, then ◆N) and ♻ for a revive. */
+export function boardName(entry: { readonly username: string; readonly mythics: number; readonly revived: boolean }): string {
+  const badge = entry.mythics <= 0 ? "" : entry.mythics <= 3 ? ` ${"◆".repeat(entry.mythics)}` : ` ◆${entry.mythics}`;
+  return `${entry.username}${badge}${entry.revived ? " ♻" : ""}`;
 }

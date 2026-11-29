@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { LOOT_STYLE } from "@kensai/game/config/ui";
 import { ApiService, type LeaderboardBoard, type LeaderboardEntry, type RunHistoryEntry, type RunMode } from "@kensai/game/services/ApiService";
 import { Button } from "@/components/ui/button";
 
@@ -109,6 +110,11 @@ export default function StatsPage() {
                     <td className="py-1">{entry.rank}</td>
                     <td>
                       {entry.username}
+                      {entry.mythics > 0 && (
+                        <span className="ml-1" style={{ color: LOOT_STYLE.rarityTextColors.mythic }} title={`Owns ${entry.mythics} Mythic${entry.mythics === 1 ? "" : "s"}`}>
+                          ◆{entry.mythics > 1 ? entry.mythics : ""}
+                        </span>
+                      )}
                       {entry.revived && (
                         <span className="ml-1 text-muted-foreground" title="Used a revive">
                           ♻

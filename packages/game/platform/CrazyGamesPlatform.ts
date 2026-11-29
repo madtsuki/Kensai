@@ -145,6 +145,10 @@ export class CrazyGamesPlatform implements PlatformAdapter {
     return ApiService.salvageItem(itemId).catch(() => null);
   }
 
+  getCodex() {
+    return ApiService.getCodex().catch(() => null);
+  }
+
   getRunHistory() {
     return ApiService.getRunHistory().catch(() => null);
   }

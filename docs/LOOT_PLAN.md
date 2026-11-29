@@ -1,6 +1,6 @@
 # Loot v2: curated drops and Mythics
 
-Status: plan. Builds on PR #94 (gear drops in the dungeon: per-enemy drop rolls, `roomDrops` on room enter).
+Status: implemented as a stack on PR #94 (gear drops in the dungeon): PR 1 curated drops and uniques, PR 2 Mythics, PR 3 codex and bragging. Open questions below list the defaults taken.
 
 ## Goals
 
@@ -133,6 +133,8 @@ Mythics never count toward the inventory cap and are never auto-salvaged by `pla
 Not built now. The model is ready: ownership is one column on `mythic_copies` and `player_items`, and `mythic_events` records every move. A later design needs escrow, a cooldown after a trade, rules for whether regular items can trade, and fraud checks (shadowbanned players can't trade).
 
 ## Open questions
+
+Defaults taken in the first implementation (easy to change): no seasons yet; guests get the legendary fallback silently; a shadowban voids Mythics on hold but not owned ones; three Mythics (Muramasa, Tengu Mask, Heart of Kensai) with 10 copies each; a 24-hour hold.
 
 1. **Seasons.** Fixed supply means early players claim everything. Release Mythics in seasons (new set each season, old ones stay with their owners)?
 2. **Guests and Mythics.** Silent fallback to a legendary, or tell them "A Mythic slipped away. Create an account to claim Mythics"? The message drives sign-ups but can feel bad.

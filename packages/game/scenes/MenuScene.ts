@@ -1,6 +1,7 @@
 import * as Phaser from "phaser";
+import { findText } from "../shared/loot/codex";
 import { getAudioManager } from "../services/AudioManager";
-import { HUD_FONT_FAMILY, MAIN_MENU_STYLE, NEON } from "../config/ui";
+import { HUD_FONT_FAMILY, LOOT_STYLE, MAIN_MENU_STYLE, NEON } from "../config/ui";
 import { EventBus } from "../EventBus";
 import { markTestHookReady } from "../testing/testHook";
 import { LeaderboardPanel } from "../ui/LeaderboardPanel";
@@ -232,6 +233,21 @@ export class MenuScene extends Phaser.Scene {
     this.add
       .text(width - 32, STYLE.hintY, "Ninja Adventure art · CC0", { fontSize: "11px", color: STYLE.keysColor, fontFamily: HUD_FONT_FAMILY })
       .setOrigin(1, 0.5);
+    this.createFindTicker(width - 32, STYLE.hintY - 26);
+  }
+
+  /** The latest Mythic found by anyone, above the credits (online only). */
+  private createFindTicker(x: number, y: number): void {
+    const ticker = this.add
+      .text(x, y, "", { fontSize: "12px", color: LOOT_STYLE.rarityTextColors.mythic, fontFamily: HUD_FONT_FAMILY })
+      .setOrigin(1, 0.5);
+    void getPlatform()
+      .getCodex()
+      .then((codex) => {
+        const latest = codex?.feed[0];
+        if (latest === undefined || !ticker.active) return;
+        ticker.setText(`◆ ${findText(latest)}`).setShadow(0, 0, LOOT_STYLE.rarityTextColors.mythic, 8, true, true);
+      });
   }
 
   private select(index: number, fromPointer: boolean): void {

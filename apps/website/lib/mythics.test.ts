@@ -9,6 +9,7 @@ import { lootEligibility, planGrant, salvageItem } from "./loot";
 import {
   claimedCounts,
   decideMythic,
+  loadCodex,
   loadHeldMythics,
   reserveMythic,
   resolveFloors,
@@ -151,6 +152,12 @@ describe.skipIf(testUrl === undefined)("Mythic supply (database)", () => {
     expect(owned[0]?.mythicSerial).toBe(banked.serial);
     const [copy] = await db.select().from(mythicCopies).where(and(eq(mythicCopies.mythicId, "muramasa"), eq(mythicCopies.serial, banked.serial)));
     expect(copy?.status).toBe("owned");
+
+    const codex = await loadCodex(db);
+    const muramasa = codex.mythics.find((entry) => entry.id === "muramasa");
+    expect(muramasa?.claimed).toBe(1);
+    expect(muramasa?.holders).toEqual([{ serial: banked.serial, name: expect.stringMatching(/^Player-/) }]);
+    expect(codex.feed[0]).toMatchObject({ mythicId: "muramasa", serial: banked.serial, supply: 10 });
 
     // Salvage puts it back for someone else.
     const itemId = owned[0]?.id ?? "";

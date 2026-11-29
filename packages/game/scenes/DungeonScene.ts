@@ -1560,8 +1560,13 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     if (base === undefined) return false;
     this.debugTouch();
     const unique = base.unique !== undefined;
+    const supply = base.unique?.supply;
     const extras: ItemRoll["extras"] = rarity === "common" || unique ? [] : [{ line: "critChance", quality: 0.5 }];
-    const item: ItemRoll = { baseId, slot: base.slot, rarity: unique ? "legendary" : rarity, itemLevel: Math.max(1, Math.floor(itemLevel)), quality: 0.5, extras };
+    const level = Math.max(1, Math.floor(itemLevel));
+    const item: ItemRoll =
+      supply !== undefined
+        ? { baseId, slot: base.slot, rarity: "mythic", itemLevel: level, quality: 0.5, extras, mythic: { serial: 1, supply } }
+        : { baseId, slot: base.slot, rarity: unique ? "legendary" : rarity, itemLevel: level, quality: 0.5, extras };
     this.dropItems([{ item, x: this.player.x + 40, y: this.player.y }]);
     return true;
   }

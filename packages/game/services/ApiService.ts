@@ -4,6 +4,7 @@ import { medalCountsSchema } from "../shared/medals";
 import { EMPTY_LOADOUT, itemInstanceSchema, itemRollSchema, loadoutSchema } from "../shared/loot/items";
 import type { ItemSlot } from "../shared/loot/catalog";
 import { roomDropSchema } from "../shared/loot/rollDrops";
+import { codexResponseSchema, type CodexResponse } from "../shared/loot/codex";
 import type { CheckpointRequest } from "../shared/validation/checkpoints";
 import type { CheckpointReply } from "../state/CheckpointQueue";
 import { apiFetch, clearAuthToken, readAuthToken, storeAuthToken } from "@kensai/api-client/apiFetch";
@@ -16,6 +17,8 @@ const leaderboardEntrySchema = z.object({
   createdAt: z.string(),
   /** The run used a rewarded revive; shown with a marker on boards. */
   revived: z.boolean().default(false),
+  /** Mythics the player owns; boards show a badge. */
+  mythics: z.number().int().min(0).default(0),
 });
 const salvageResponseSchema = z.object({ souls: z.number() });
 const doubleSoulsResponseSchema = z.object({ souls: z.number(), bonus: z.number() });
@@ -289,6 +292,11 @@ export class ApiService {
       body: JSON.stringify({ unlockId }),
     });
     return response?.profile ?? null;
+  }
+
+  /** Mythic supply, holders and the latest finds (public). */
+  static async getCodex(): Promise<CodexResponse | null> {
+    return fetchApi("/api/codex", codexResponseSchema);
   }
 
   /** The signed-in player's last 25 runs, newest first. */
