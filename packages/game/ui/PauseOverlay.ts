@@ -1,378 +1,112 @@
-import * as Phaser from "phaser";
+import type * as Phaser from "phaser";
 import { EventBus } from "../EventBus";
 import { getAudioManager } from "../services/AudioManager";
-import {
-  HUD_ACCENT_COLOR,
-  HUD_FONT_FAMILY,
-  HUD_LABEL_COLOR,
-} from "../config/ui";
-import { getSettings, saveSettings } from "@kensai/settings/settings";
+import { HUD_ACCENT_COLOR, HUD_VALUE_COLOR, NEON } from "../config/ui";
+import { getSettings, saveSettings, stepVolume, type GameSettings } from "@kensai/settings/settings";
+import { OverlayKit } from "./OverlayKit";
 
 export interface PauseOverlayCallbacks {
   onResume: () => void;
   onQuit?: () => void;
 }
 
-export class PauseOverlay {
-  private scene: Phaser.Scene;
-  private callbacks: PauseOverlayCallbacks;
-  private objects: Phaser.GameObjects.GameObject[] = [];
+const CARD_WIDTH = 380;
+const CARD_HEIGHT = 420;
+const BUTTON_WIDTH = 220;
+const BUTTON_SPACING = 52;
 
-  constructor(scene: Phaser.Scene, callbacks: PauseOverlayCallbacks) {
-    this.scene = scene;
-    this.callbacks = callbacks;
+/** Pause menu (resume, settings, quit) and its quick settings page. */
+export class PauseOverlay {
+  private readonly kit: OverlayKit;
+
+  constructor(
+    private readonly scene: Phaser.Scene,
+    private readonly callbacks: PauseOverlayCallbacks
+  ) {
+    this.kit = new OverlayKit(scene, 300);
   }
 
   show(): void {
-    this.hide();
     this.renderPauseMenu();
   }
 
   private renderPauseMenu(): void {
-    const cx = this.scene.scale.width / 2;
-    const cy = this.scene.scale.height / 2;
-    const w = this.scene.scale.width;
-    const h = this.scene.scale.height;
+    this.kit.clear();
+    const { left, top } = this.kit.card(CARD_WIDTH, CARD_HEIGHT);
+    const centerX = left + CARD_WIDTH / 2;
+    this.kit.heading(centerX, top + 46, "Paused", HUD_ACCENT_COLOR, "24px");
+    this.kit.label(centerX, top + 78, "一時停止  ·  CATCH YOUR BREATH", "10px", NEON.text.pink).setLetterSpacing(3);
 
-    const overlayWidth = 380;
-    const overlayHeight = 420;
-    const halfH = overlayHeight / 2;
-
-    const add = <T extends Phaser.GameObjects.GameObject>(obj: T): T => {
-      if ("setScrollFactor" in obj && typeof obj.setScrollFactor === "function") {
-        Reflect.apply(obj.setScrollFactor, obj, [0]);
-      }
-      if ("setDepth" in obj && typeof obj.setDepth === "function") {
-        Reflect.apply(obj.setDepth, obj, [300]);
-      }
-      this.objects.push(obj);
-      return obj;
-    };
-
-    add(
-      this.scene.add
-        .rectangle(cx, cy, w + 100, h + 100, 0x000000, 0.72)
-        .setInteractive({ useHandCursor: false })
-    );
-
-    add(
-      this.scene.add.rectangle(cx + 4, cy + 6, overlayWidth, overlayHeight, 0x000000, 0.5)
-    );
-    add(
-      this.scene.add
-        .rectangle(cx, cy, overlayWidth, overlayHeight, 0x0d0d18, 1)
-        .setStrokeStyle(1, 0x2a2a3e)
-    );
-    add(this.scene.add.rectangle(cx, cy - halfH, overlayWidth, 3, 0x00d4aa, 1));
-
-    add(
-      this.scene.add
-        .text(cx, cy - halfH + 40, "PAUSED", {
-          fontSize: "24px",
-          color: HUD_ACCENT_COLOR,
-          fontFamily: HUD_FONT_FAMILY,
-          fontStyle: "bold",
-          letterSpacing: 4,
-        })
-        .setOrigin(0.5, 0.5)
-    );
-
-    const btnWidth = 220;
-    const btnHeight = 40;
-    const btnGap = 12;
-    const startY = cy - 20;
-
-    const resumeBtn = add(
-      this.scene.add
-        .rectangle(cx, startY, btnWidth, btnHeight, 0x00d4aa, 0.2)
-        .setStrokeStyle(1, 0x00d4aa)
-        .setInteractive({ useHandCursor: true })
-    );
-    add(
-      this.scene.add
-        .text(cx, startY, "Resume", {
-          fontSize: "16px",
-          color: HUD_ACCENT_COLOR,
-          fontFamily: HUD_FONT_FAMILY,
-          fontStyle: "bold",
-        })
-        .setOrigin(0.5, 0.5)
-    );
-    resumeBtn.on("pointerdown", () => {
+    const firstY = top + CARD_HEIGHT / 2 - 20;
+    this.kit.button(centerX, firstY, BUTTON_WIDTH, "RESUME", true, () => {
       getAudioManager(this.scene)?.playSfx("menuAccept");
       this.hide();
       this.callbacks.onResume();
-    });
-    resumeBtn.on("pointerover", () => resumeBtn.setFillStyle(0x00d4aa, 0.35));
-    resumeBtn.on("pointerout", () => resumeBtn.setFillStyle(0x00d4aa, 0.2));
-
-    const settingsBtn = add(
-      this.scene.add
-        .rectangle(cx, startY + btnHeight + btnGap, btnWidth, btnHeight, 0x2a2a3e, 1)
-        .setStrokeStyle(1, 0x3a3a4e)
-        .setInteractive({ useHandCursor: true })
-    );
-    add(
-      this.scene.add
-        .text(cx, startY + btnHeight + btnGap, "Settings", {
-          fontSize: "14px",
-          color: HUD_LABEL_COLOR,
-          fontFamily: HUD_FONT_FAMILY,
-        })
-        .setOrigin(0.5, 0.5)
-    );
-    settingsBtn.on("pointerdown", () => {
+    }, NEON.text.green);
+    this.kit.button(centerX, firstY + BUTTON_SPACING, BUTTON_WIDTH, "SETTINGS", true, () => {
       getAudioManager(this.scene)?.playSfx("menuAccept");
-      this.hide();
-      this.renderSettingsOverlay();
-    });
-    settingsBtn.on("pointerover", () => settingsBtn.setFillStyle(0x3a3a4e, 1));
-    settingsBtn.on("pointerout", () => settingsBtn.setFillStyle(0x2a2a3e, 1));
-
-    const quitBtn = add(
-      this.scene.add
-        .rectangle(cx, startY + (btnHeight + btnGap) * 2, btnWidth, btnHeight, 0x2a2a3e, 1)
-        .setStrokeStyle(1, 0x3a3a4e)
-        .setInteractive({ useHandCursor: true })
-    );
-    add(
-      this.scene.add
-        .text(cx, startY + (btnHeight + btnGap) * 2, "Quit", {
-          fontSize: "14px",
-          color: "#ff6666",
-          fontFamily: HUD_FONT_FAMILY,
-        })
-        .setOrigin(0.5, 0.5)
-    );
-    quitBtn.on("pointerdown", () => {
+      this.renderSettings();
+    }, NEON.text.idle);
+    this.kit.button(centerX, firstY + BUTTON_SPACING * 2, BUTTON_WIDTH, "QUIT", true, () => {
       getAudioManager(this.scene)?.playSfx("menuCancel");
       this.hide();
       this.callbacks.onQuit?.();
       EventBus.emit("pause-quit");
-    });
-    quitBtn.on("pointerover", () => quitBtn.setFillStyle(0x3a2a2a, 1));
-    quitBtn.on("pointerout", () => quitBtn.setFillStyle(0x2a2a3e, 1));
+    }, NEON.text.red);
   }
 
-  private renderSettingsOverlay(): void {
-    const cx = this.scene.scale.width / 2;
-    const cy = this.scene.scale.height / 2;
-    const w = this.scene.scale.width;
-    const h = this.scene.scale.height;
+  private renderSettings(): void {
+    this.kit.clear();
+    const { left, top } = this.kit.card(CARD_WIDTH, CARD_HEIGHT);
+    const centerX = left + CARD_WIDTH / 2;
+    const rowLeft = left + 24;
+    const rowRight = left + CARD_WIDTH - 24;
+    this.kit.heading(centerX, top + 36, "Settings");
 
-    const overlayWidth = 380;
-    const overlayHeight = 420;
-    const halfH = overlayHeight / 2;
-
-    const add = <T extends Phaser.GameObjects.GameObject>(obj: T): T => {
-      if ("setScrollFactor" in obj && typeof obj.setScrollFactor === "function") {
-        Reflect.apply(obj.setScrollFactor, obj, [0]);
-      }
-      if ("setDepth" in obj && typeof obj.setDepth === "function") {
-        Reflect.apply(obj.setDepth, obj, [300]);
-      }
-      this.objects.push(obj);
-      return obj;
-    };
-
-    add(
-      this.scene.add
-        .rectangle(cx, cy, w + 100, h + 100, 0x000000, 0.72)
-        .setInteractive({ useHandCursor: false })
-    );
-
-    add(
-      this.scene.add.rectangle(cx + 4, cy + 6, overlayWidth, overlayHeight, 0x000000, 0.5)
-    );
-    add(
-      this.scene.add
-        .rectangle(cx, cy, overlayWidth, overlayHeight, 0x0d0d18, 1)
-        .setStrokeStyle(1, 0x2a2a3e)
-    );
-    add(this.scene.add.rectangle(cx, cy - halfH, overlayWidth, 3, 0x00d4aa, 1));
-
-    add(
-      this.scene.add
-        .text(cx, cy - halfH + 36, "SETTINGS", {
-          fontSize: "14px",
-          color: HUD_ACCENT_COLOR,
-          fontFamily: HUD_FONT_FAMILY,
-          letterSpacing: 4,
-        })
-        .setOrigin(0.5, 0.5)
-    );
-
-    let settings = getSettings();
-
-    const updateAndSave = (next: typeof settings) => {
-      settings = next;
-      saveSettings(settings);
+    const settings = getSettings();
+    const update = (next: GameSettings): void => {
+      saveSettings(next);
       getAudioManager(this.scene)?.refreshVolumes();
+      this.renderSettings();
+    };
+    const rowLabel = (y: number, text: string): void => {
+      this.kit.label(rowLeft, y, text, "13px", HUD_VALUE_COLOR).setOrigin(0, 0.5);
     };
 
-    // Music Volume
-    const musicY = cy - 100;
-    add(
-      this.scene.add
-        .text(cx - overlayWidth / 2 + 24, musicY, "Music", {
-          fontSize: "12px",
-          color: HUD_LABEL_COLOR,
-          fontFamily: HUD_FONT_FAMILY,
-        })
-        .setOrigin(0, 0.5)
-    );
-    const musicValText = add(
-      this.scene.add
-        .text(cx + overlayWidth / 2 - 24, musicY, `${Math.round(settings.musicVolume * 100)}%`, {
-          fontSize: "12px",
-          color: HUD_ACCENT_COLOR,
-          fontFamily: HUD_FONT_FAMILY,
-        })
-        .setOrigin(1, 0.5)
-    );
-    const musicMinus = add(
-      this.scene.add
-        .text(cx - 50, musicY, "−", {
-          fontSize: "20px",
-          color: HUD_ACCENT_COLOR,
-          fontFamily: HUD_FONT_FAMILY,
-          fontStyle: "bold",
-        })
-        .setOrigin(0.5, 0.5)
-        .setInteractive({ useHandCursor: true })
-    );
-    const musicPlus = add(
-      this.scene.add
-        .text(cx + 50, musicY, "+", {
-          fontSize: "20px",
-          color: HUD_ACCENT_COLOR,
-          fontFamily: HUD_FONT_FAMILY,
-          fontStyle: "bold",
-        })
-        .setOrigin(0.5, 0.5)
-        .setInteractive({ useHandCursor: true })
-    );
-    musicMinus.on("pointerdown", () => {
-      const v = Math.max(0, settings.musicVolume - 0.1);
-      updateAndSave({ ...settings, musicVolume: Math.round(v * 10) / 10 });
-      musicValText.setText(`${Math.round(settings.musicVolume * 100)}%`);
+    const volumes: ReadonlyArray<{ readonly label: string; readonly value: number; readonly apply: (value: number) => GameSettings }> = [
+      { label: "Music", value: settings.musicVolume, apply: (musicVolume) => ({ ...settings, musicVolume }) },
+      { label: "SFX", value: settings.sfxVolume, apply: (sfxVolume) => ({ ...settings, sfxVolume }) },
+    ];
+    volumes.forEach((volume, index) => {
+      const y = top + 90 + index * 50;
+      rowLabel(y, volume.label);
+      this.kit.button(rowRight - 130, y, 40, "-", volume.value > 0, () => update(volume.apply(stepVolume(volume.value, -1))));
+      this.kit.label(rowRight - 75, y, `${Math.round(volume.value * 100)}%`, "13px", HUD_ACCENT_COLOR);
+      this.kit.button(rowRight - 20, y, 40, "+", volume.value < 1, () => update(volume.apply(stepVolume(volume.value, 1))));
     });
-    musicPlus.on("pointerdown", () => {
-      const v = Math.min(1, settings.musicVolume + 0.1);
-      updateAndSave({ ...settings, musicVolume: Math.round(v * 10) / 10 });
-      musicValText.setText(`${Math.round(settings.musicVolume * 100)}%`);
-    });
-
-    // SFX Volume
-    const sfxY = cy - 50;
 
     // Accessibility toggles (take effect from the next room/run for telegraphs).
-    const toggles: Array<{ readonly label: string; readonly y: number; readonly get: () => boolean; readonly set: (value: boolean) => void }> = [
-      { label: "Screen shake", y: cy + 10, get: () => settings.screenShake, set: (value) => updateAndSave({ ...settings, screenShake: value }) },
-      {
-        label: "High-contrast warnings",
-        y: cy + 55,
-        get: () => settings.highContrastTelegraphs,
-        set: (value) => updateAndSave({ ...settings, highContrastTelegraphs: value }),
-      },
+    const toggles: ReadonlyArray<{ readonly label: string; readonly value: boolean; readonly apply: (value: boolean) => GameSettings }> = [
+      { label: "Screen shake", value: settings.screenShake, apply: (screenShake) => ({ ...settings, screenShake }) },
+      { label: "High-contrast warnings", value: settings.highContrastTelegraphs, apply: (highContrastTelegraphs) => ({ ...settings, highContrastTelegraphs }) },
     ];
-    for (const toggle of toggles) {
-      add(
-        this.scene.add
-          .text(cx - overlayWidth / 2 + 24, toggle.y, toggle.label, { fontSize: "13px", color: HUD_LABEL_COLOR, fontFamily: HUD_FONT_FAMILY })
-          .setOrigin(0, 0.5)
-      );
-      const valueText = add(
-        this.scene.add
-          .text(cx + overlayWidth / 2 - 24, toggle.y, toggle.get() ? "ON" : "OFF", { fontSize: "13px", color: HUD_ACCENT_COLOR, fontFamily: HUD_FONT_FAMILY })
-          .setOrigin(1, 0.5)
-          .setInteractive({ useHandCursor: true })
-      );
-      valueText.on("pointerdown", () => {
-        toggle.set(!toggle.get());
-        valueText.setText(toggle.get() ? "ON" : "OFF");
+    toggles.forEach((toggle, index) => {
+      const y = top + 200 + index * 50;
+      rowLabel(y, toggle.label);
+      this.kit.button(rowRight - 35, y, 70, toggle.value ? "ON" : "OFF", true, () => {
         getAudioManager(this.scene)?.playSfx("menuAccept");
-      });
-    }
-    add(
-      this.scene.add
-        .text(cx - overlayWidth / 2 + 24, sfxY, "SFX", {
-          fontSize: "12px",
-          color: HUD_LABEL_COLOR,
-          fontFamily: HUD_FONT_FAMILY,
-        })
-        .setOrigin(0, 0.5)
-    );
-    const sfxValText = add(
-      this.scene.add
-        .text(cx + overlayWidth / 2 - 24, sfxY, `${Math.round(settings.sfxVolume * 100)}%`, {
-          fontSize: "12px",
-          color: HUD_ACCENT_COLOR,
-          fontFamily: HUD_FONT_FAMILY,
-        })
-        .setOrigin(1, 0.5)
-    );
-    const sfxMinus = add(
-      this.scene.add
-        .text(cx - 50, sfxY, "−", {
-          fontSize: "20px",
-          color: HUD_ACCENT_COLOR,
-          fontFamily: HUD_FONT_FAMILY,
-          fontStyle: "bold",
-        })
-        .setOrigin(0.5, 0.5)
-        .setInteractive({ useHandCursor: true })
-    );
-    const sfxPlus = add(
-      this.scene.add
-        .text(cx + 50, sfxY, "+", {
-          fontSize: "20px",
-          color: HUD_ACCENT_COLOR,
-          fontFamily: HUD_FONT_FAMILY,
-          fontStyle: "bold",
-        })
-        .setOrigin(0.5, 0.5)
-        .setInteractive({ useHandCursor: true })
-    );
-    sfxMinus.on("pointerdown", () => {
-      const v = Math.max(0, settings.sfxVolume - 0.1);
-      updateAndSave({ ...settings, sfxVolume: Math.round(v * 10) / 10 });
-      sfxValText.setText(`${Math.round(settings.sfxVolume * 100)}%`);
-    });
-    sfxPlus.on("pointerdown", () => {
-      const v = Math.min(1, settings.sfxVolume + 0.1);
-      updateAndSave({ ...settings, sfxVolume: Math.round(v * 10) / 10 });
-      sfxValText.setText(`${Math.round(settings.sfxVolume * 100)}%`);
+        update(toggle.apply(!toggle.value));
+      }, toggle.value ? HUD_ACCENT_COLOR : NEON.text.idle);
     });
 
-    // Back button
-    const backBtn = add(
-      this.scene.add
-        .rectangle(cx, cy + halfH - 50, 180, 36, 0x2a2a3e, 1)
-        .setStrokeStyle(1, 0x3a3a4e)
-        .setInteractive({ useHandCursor: true })
-    );
-    add(
-      this.scene.add
-        .text(cx, cy + halfH - 50, "← Back", {
-          fontSize: "13px",
-          color: HUD_LABEL_COLOR,
-          fontFamily: HUD_FONT_FAMILY,
-        })
-        .setOrigin(0.5, 0.5)
-    );
-    backBtn.on("pointerdown", () => {
+    this.kit.button(centerX, top + CARD_HEIGHT - 50, 180, "◀  BACK", true, () => {
       getAudioManager(this.scene)?.playSfx("menuCancel");
-      this.hide();
       this.renderPauseMenu();
-    });
-    backBtn.on("pointerover", () => backBtn.setFillStyle(0x3a3a4e, 1));
-    backBtn.on("pointerout", () => backBtn.setFillStyle(0x2a2a3e, 1));
+    }, NEON.text.amber);
   }
 
   hide(): void {
-    this.objects.forEach((obj) => obj.destroy());
-    this.objects = [];
+    this.kit.clear();
   }
 
   destroy(): void {

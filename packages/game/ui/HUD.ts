@@ -267,7 +267,7 @@ export class HUD {
       if (index >= maxHealth) return;
       if (index < health) {
         pip.setFillStyle(STYLE.health.fullColor, 1);
-        pip.setStrokeStyle(1, 0xffb3c2, 0.9);
+        pip.setStrokeStyle(1, STYLE.health.flashStroke, 0.9);
       } else {
         pip.setFillStyle(STYLE.health.emptyColor, 1);
         pip.setStrokeStyle(1, STYLE.health.emptyStroke, 1);

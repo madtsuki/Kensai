@@ -15,7 +15,7 @@ import {
 } from "@kensai/settings/settings";
 import { getAudioManager } from "../services/AudioManager";
 import { getPlatform } from "../platform";
-import { HUD_ACCENT_COLOR, HUD_LABEL_COLOR, HUD_VALUE_COLOR, MENU_SCREEN_STYLE } from "../config/ui";
+import { HUD_ACCENT_COLOR, HUD_LABEL_COLOR, HUD_VALUE_COLOR, MENU_SCREEN_STYLE, NEON } from "../config/ui";
 import { MenuScreenKit } from "../ui/MenuScreenKit";
 
 type SettingsTab = "general" | "keys";
@@ -53,7 +53,6 @@ export class SettingsScene extends Phaser.Scene {
   }
 
   create() {
-    this.cameras.main.setBackgroundColor(MENU_SCREEN_STYLE.background);
     this.kit = new MenuScreenKit(this);
     this.input.keyboard?.on("keydown", this.onKeyDown);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -72,6 +71,10 @@ export class SettingsScene extends Phaser.Scene {
     }
   }
 
+  update(time: number, delta: number): void {
+    this.kit?.update(time, delta);
+  }
+
   private persist(next: GameSettings): void {
     this.settings = next;
     saveSettings(next);
@@ -83,7 +86,7 @@ export class SettingsScene extends Phaser.Scene {
     const kit = this.kit;
     if (kit === null) return;
     kit.clear();
-    kit.title("Settings", "Saved on this device and to your account");
+    kit.title("Settings", "Saved on this device and to your account", "設定  ·  TUNE YOUR BLADE");
     kit.tabs(TABS, this.tab, (tab) => {
       this.listeningFor = null;
       this.tab = tab;
@@ -111,9 +114,7 @@ export class SettingsScene extends Phaser.Scene {
     kit.text(kit.rowLeft, aimY, "Aim mode", "15px", HUD_VALUE_COLOR);
     AIM_MODES.forEach((mode, index) => {
       const selected = settings.aimMode === mode;
-      kit.button(kit.rowRight - 340 + index * 200, aimY, 180, selected ? `[ ${AIM_MODE_TEXT[mode].label} ]` : AIM_MODE_TEXT[mode].label, !selected, () =>
-        this.persist({ ...settings, aimMode: mode })
-      );
+      kit.chip(kit.rowRight - 340 + index * 200, aimY, 180, AIM_MODE_TEXT[mode].label.toUpperCase(), selected, () => this.persist({ ...settings, aimMode: mode }));
     });
     kit.text(kit.rowLeft, aimY + 34, AIM_MODE_TEXT[settings.aimMode].description, "11px", HUD_LABEL_COLOR);
   }
@@ -127,7 +128,7 @@ export class SettingsScene extends Phaser.Scene {
 
   private toggleRow(kit: MenuScreenKit, y: number, label: string, value: boolean, onChange: (value: boolean) => void): void {
     kit.text(kit.rowLeft, y, label, "15px", HUD_VALUE_COLOR);
-    kit.button(kit.rowRight - 60, y, 120, value ? "ON" : "OFF", true, () => onChange(!value));
+    kit.button(kit.rowRight - 60, y, 120, value ? "ON" : "OFF", true, () => onChange(!value), value ? HUD_ACCENT_COLOR : NEON.text.idle);
   }
 
   private renderKeys(kit: MenuScreenKit): void {

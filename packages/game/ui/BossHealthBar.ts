@@ -1,6 +1,6 @@
 import type * as Phaser from "phaser";
 import { EventBus } from "../EventBus";
-import { HUD_FONT_FAMILY, HUD_STYLE } from "../config/ui";
+import { HUD_FONT_FAMILY, HUD_STYLE, NEON } from "../config/ui";
 import { bossFacesetKey, getBoss } from "../content/bosses";
 
 const BAR_WIDTH = HUD_STYLE.boss.width;
@@ -41,12 +41,12 @@ export class BossHealthBar {
     const style = HUD_STYLE.boss;
     // Soft glow, dark frame, then the bar itself.
     add(this.scene.add.rectangle(centerX, y, BAR_WIDTH + 24, BAR_HEIGHT + 20, style.frameColor, 0.08).setDepth(150));
-    add(this.scene.add.rectangle(centerX, y, BAR_WIDTH + 8, BAR_HEIGHT + 8, 0x0b0716, 0.92).setStrokeStyle(1, style.frameColor, 0.8).setDepth(150));
+    add(this.scene.add.rectangle(centerX, y, BAR_WIDTH + 8, BAR_HEIGHT + 8, NEON.panelTop, 0.92).setStrokeStyle(1, style.frameColor, 0.8).setDepth(150));
     add(this.scene.add.rectangle(left, y, BAR_WIDTH, BAR_HEIGHT, style.trackColor, 1).setOrigin(0, 0.5).setDepth(151));
     this.fill = add(this.scene.add.rectangle(left, y, BAR_WIDTH, BAR_HEIGHT, style.fullColor, 1).setOrigin(0, 0.5).setDepth(152));
     // Bright top edge on the fill reads as a shine.
     add(this.scene.add.rectangle(left, y - BAR_HEIGHT / 2 + 1, BAR_WIDTH, 2, 0xffffff, 0.25).setOrigin(0, 0.5).setDepth(153));
-    add(this.scene.add.rectangle(left - 26, y - 4, 36, 36, 0x0b0716, 0.92).setStrokeStyle(1, style.frameColor, 0.8).setDepth(151));
+    add(this.scene.add.rectangle(left - 26, y - 4, 36, 36, NEON.panelTop, 0.92).setStrokeStyle(1, style.frameColor, 0.8).setDepth(151));
     add(this.scene.add.image(left - 26, y - 4, bossFacesetKey(boss)).setDepth(152));
     add(
       this.scene.add

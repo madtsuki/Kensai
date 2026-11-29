@@ -1,9 +1,11 @@
 import type * as Phaser from "phaser";
-import { HUD_ACCENT_COLOR, HUD_FONT_FAMILY, HUD_LABEL_COLOR } from "../config/ui";
+import { HUD_ACCENT_COLOR, HUD_FONT_FAMILY, HUD_LABEL_COLOR, NEON, OVERLAY_STYLE } from "../config/ui";
+import { drawCorners, drawPanel, glowText, hexToColor } from "./neon";
 
 /**
- * Small helper for full-screen UIScene overlays: tracks created objects, pins them
- * to the screen and destroys them together.
+ * Helper for full-screen UIScene overlays and menu screens: tracks created
+ * objects, pins them to the screen and destroys them together. Cards, headings
+ * and buttons come in the neon style (ui/neon.ts), so overlays match the menus.
  */
 export class OverlayKit {
   private objects: Phaser.GameObjects.GameObject[] = [];
@@ -24,19 +26,29 @@ export class OverlayKit {
     return object;
   }
 
-  /** Dim the screen and draw a card; returns its top-left corner. */
-  card(width: number, height: number, accent = 0x00d4aa): { readonly left: number; readonly top: number } {
+  /** Dim the screen and draw a framed card with a glowing top edge; returns its top-left corner. */
+  card(width: number, height: number, accent: number = NEON.teal): { readonly left: number; readonly top: number } {
     const centerX = this.scene.scale.width / 2;
     const centerY = this.scene.scale.height / 2;
     this.add(
       this.scene.add
-        .rectangle(centerX, centerY, this.scene.scale.width + 100, this.scene.scale.height + 100, 0x000000, 0.72)
+        .rectangle(centerX, centerY, this.scene.scale.width + 100, this.scene.scale.height + 100, NEON.dim, NEON.dimAlpha)
         .setInteractive()
     );
     this.add(this.scene.add.rectangle(centerX + 4, centerY + 6, width, height, 0x000000, 0.5));
-    this.add(this.scene.add.rectangle(centerX, centerY, width, height, 0x0d0d18, 1).setStrokeStyle(1, 0x2a2a3e));
-    this.add(this.scene.add.rectangle(centerX, centerY - height / 2, width, 3, accent, 1));
+    drawPanel(this.add(this.scene.add.graphics({ x: centerX, y: centerY })), width, height, { accent, corners: true, topEdge: true, fillAlpha: 0.97 });
     return { left: centerX - width / 2, top: centerY - height / 2 };
+  }
+
+  /** Framed panel centered on (x, y): rows, cells and cards inside a screen. */
+  panel(x: number, y: number, width: number, height: number, accent?: number, corners = false): Phaser.GameObjects.Graphics {
+    const options = accent === undefined ? {} : { accent, corners };
+    return drawPanel(this.add(this.scene.add.graphics({ x, y })), width, height, options);
+  }
+
+  /** Card or section heading: bold, letter-spaced, glowing. */
+  heading(x: number, y: number, text: string, color: string = HUD_ACCENT_COLOR, size = "13px"): Phaser.GameObjects.Text {
+    return this.add(glowText(this.scene, x, y, text.toUpperCase(), { size, color, letterSpacing: 4, glow: 8 }));
   }
 
   label(x: number, y: number, text: string, size = "10px", color: string = HUD_LABEL_COLOR): Phaser.GameObjects.Text {
@@ -45,18 +57,48 @@ export class OverlayKit {
     );
   }
 
-  button(x: number, y: number, width: number, text: string, enabled: boolean, onClick: () => void): void {
-    const background = this.add(
-      this.scene.add.rectangle(x, y, width, 38, 0x00d4aa, enabled ? 0.15 : 0.05).setStrokeStyle(1, 0x00d4aa)
-    );
-    const caption = this.label(x, y, text, "13px", enabled ? HUD_ACCENT_COLOR : HUD_LABEL_COLOR);
+  /** Neon button: outlined in its color, glows with corner ticks on hover; dim and inert when disabled. */
+  button(x: number, y: number, width: number, text: string, enabled: boolean, onClick: () => void, color: string = HUD_ACCENT_COLOR): void {
+    const height = OVERLAY_STYLE.buttonHeight;
+    const accent = hexToColor(color);
+    const frame = this.add(this.scene.add.graphics({ x, y }));
+    const caption = this.add(glowText(this.scene, x, y, text, { size: "13px", color: enabled ? color : NEON.text.faint, letterSpacing: 2, glow: 0 }));
+    const draw = (hovered: boolean): void => {
+      frame.clear();
+      if (!enabled) {
+        frame.fillStyle(0xffffff, 0.03).fillRect(-width / 2, -height / 2, width, height);
+        frame.lineStyle(1, NEON.divider, 1).strokeRect(-width / 2, -height / 2, width, height);
+        return;
+      }
+      frame.fillStyle(accent, hovered ? OVERLAY_STYLE.buttonHoverAlpha : OVERLAY_STYLE.buttonFillAlpha).fillRect(-width / 2, -height / 2, width, height);
+      frame.lineStyle(1, accent, hovered ? 0.95 : 0.6).strokeRect(-width / 2, -height / 2, width, height);
+      if (hovered) drawCorners(frame, width, height, accent, 7);
+      caption.setShadow(0, 0, color, hovered ? 12 : 0, true, true);
+    };
+    draw(false);
     if (!enabled) return;
-    for (const target of [background, caption]) {
-      target.setInteractive({ useHandCursor: true });
-      target.on("pointerdown", onClick);
+    const hitArea = this.add(this.scene.add.zone(x, y, width, height).setInteractive({ useHandCursor: true }));
+    hitArea.on("pointerdown", onClick);
+    hitArea.on("pointerover", () => draw(true));
+    hitArea.on("pointerout", () => draw(false));
+  }
+
+  /**
+   * One option of a set (aim mode, filters, board tabs): the active one is lit
+   * and inert, the others are clickable buttons.
+   */
+  chip(x: number, y: number, width: number, text: string, active: boolean, onClick: () => void, color: string = HUD_ACCENT_COLOR): void {
+    if (!active) {
+      this.button(x, y, width, text, true, onClick, NEON.text.idle);
+      return;
     }
-    background.on("pointerover", () => background.setFillStyle(0x00d4aa, 0.28));
-    background.on("pointerout", () => background.setFillStyle(0x00d4aa, 0.15));
+    const height = OVERLAY_STYLE.buttonHeight;
+    const accent = hexToColor(color);
+    const frame = this.add(this.scene.add.graphics({ x, y }));
+    frame.fillStyle(accent, OVERLAY_STYLE.buttonHoverAlpha).fillRect(-width / 2, -height / 2, width, height);
+    frame.lineStyle(1, accent, 0.95).strokeRect(-width / 2, -height / 2, width, height);
+    drawCorners(frame, width, height, accent, 7);
+    this.add(glowText(this.scene, x, y, text, { size: "13px", color, letterSpacing: 2, glow: 10 }));
   }
 
   clear(): void {

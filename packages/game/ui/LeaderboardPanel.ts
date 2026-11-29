@@ -2,7 +2,7 @@ import type * as Phaser from "phaser";
 import type { LeaderboardBoard, LeaderboardEntry, RunMode } from "../services/ApiService";
 import { getPlatform } from "../platform";
 import { HERO_PROFILES } from "../content/heroes";
-import { HUD_ACCENT_COLOR, HUD_FONT_FAMILY, HUD_LABEL_COLOR, HUD_VALUE_COLOR } from "../config/ui";
+import { HUD_FONT_FAMILY, HUD_LABEL_COLOR, HUD_VALUE_COLOR, NEON } from "../config/ui";
 import { OverlayKit } from "./OverlayKit";
 import { MetaState } from "../state/MetaState";
 import { TIER_COUNT } from "../shared/loot/tiers";
@@ -37,15 +37,12 @@ export class LeaderboardPanel {
     this.kit.clear();
     const width = 560;
     const height = 520;
-    const { left, top } = this.kit.card(width, height, 0xffd23f);
+    const { left, top } = this.kit.card(width, height, NEON.gold);
     const centerX = left + width / 2;
-    this.kit.label(centerX, top + 30, "LEADERBOARD", "12px", "#ffd23f").setLetterSpacing(4);
+    this.kit.heading(centerX, top + 30, "Leaderboard", NEON.text.gold);
 
     TABS.forEach((tab, index) => {
-      const x = left + 80 + index * 133;
-      const label = this.kit.label(x, top + 62, tab.label, "13px", index === this.tabIndex ? HUD_ACCENT_COLOR : HUD_LABEL_COLOR);
-      label.setInteractive({ useHandCursor: true });
-      label.on("pointerdown", () => {
+      this.kit.chip(left + 80 + index * 133, top + 66, 120, tab.label.toUpperCase(), index === this.tabIndex, () => {
         this.tabIndex = index;
         void this.render(null);
       });
@@ -53,7 +50,7 @@ export class LeaderboardPanel {
 
     const tab = TABS[this.tabIndex];
     if (tab?.mode === "standard") {
-      const tierLabel = this.kit.label(centerX, top + 88, `<  Tier ${this.tier}  >`, "12px", "#ffd23f");
+      const tierLabel = this.kit.label(centerX, top + 102, `<  TIER ${this.tier}  >`, "13px", NEON.text.gold);
       tierLabel.setInteractive({ useHandCursor: true });
       tierLabel.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
         const step = pointer.x < tierLabel.x ? -1 : 1;
@@ -67,15 +64,15 @@ export class LeaderboardPanel {
       entries = "loading";
     }
     if (entries === "loading") this.kit.label(centerX, top + 200, "Loading...", "12px");
-    else if (entries === "error") this.kit.label(centerX, top + 200, "Could not load the leaderboard.", "12px", "#ff4466");
+    else if (entries === "error") this.kit.label(centerX, top + 200, "Could not load the leaderboard.", "12px", NEON.text.red);
     else if (entries.length === 0) this.kit.label(centerX, top + 200, "No runs yet. Be the first!", "12px");
     else {
       if (entries.some((entry) => entry.revived)) {
         this.kit.label(centerX, top + height - 70, "♻ used a revive", "10px");
       }
       entries.forEach((entry, index) => {
-        const y = top + 112 + index * 32;
-        const color = index === 0 ? "#ffd23f" : HUD_VALUE_COLOR;
+        const y = top + 124 + index * 31;
+        const color = index === 0 ? NEON.text.gold : HUD_VALUE_COLOR;
         this.kit.add(this.scene.add.text(left + 40, y, `${entry.rank}.`, { fontSize: "14px", color, fontFamily: HUD_FONT_FAMILY }));
         this.kit.add(
           this.scene.add.text(left + 80, y, entry.revived ? `${entry.username} ♻` : entry.username, { fontSize: "14px", color, fontFamily: HUD_FONT_FAMILY })
@@ -96,7 +93,7 @@ export class LeaderboardPanel {
     this.kit.button(centerX, top + height - 34, 160, "CLOSE", true, () => {
       this.kit.clear();
       this.onClose();
-    });
+    }, NEON.text.amber);
   }
 
   private async load(): Promise<void> {

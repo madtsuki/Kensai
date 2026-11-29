@@ -4,7 +4,7 @@ import { ApiError, type Profile, type RunHistoryEntry } from "../services/ApiSer
 import { getPlatform } from "../platform";
 import { MetaState } from "../state/MetaState";
 import { reportError } from "../services/errorReporting";
-import { HUD_ACCENT_COLOR, HUD_LABEL_COLOR, HUD_SCORE_COLOR, HUD_VALUE_COLOR, MENU_SCREEN_STYLE } from "../config/ui";
+import { HUD_ACCENT_COLOR, HUD_LABEL_COLOR, HUD_SCORE_COLOR, HUD_VALUE_COLOR, MENU_SCREEN_STYLE, NEON } from "../config/ui";
 import { MenuScreenKit } from "../ui/MenuScreenKit";
 import { TextEntry } from "../ui/TextEntry";
 import { paginate } from "../ui/armoryModel";
@@ -54,7 +54,6 @@ export class RecordsScene extends Phaser.Scene {
   }
 
   create() {
-    this.cameras.main.setBackgroundColor(MENU_SCREEN_STYLE.background);
     this.kit = new MenuScreenKit(this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.stopEditing();
@@ -64,6 +63,10 @@ export class RecordsScene extends Phaser.Scene {
     this.render();
     void this.loadProfile();
     void this.loadHistory();
+  }
+
+  update(time: number, delta: number): void {
+    this.kit?.update(time, delta);
   }
 
   private async loadProfile(): Promise<void> {
@@ -99,7 +102,7 @@ export class RecordsScene extends Phaser.Scene {
     kit.clear();
     const name = this.profile.status === "ready" ? this.profile.value.displayName : "Records";
     const souls = this.profile.status === "ready" ? this.profile.value.souls : MetaState.get().getSouls();
-    kit.title(name, `${souls} souls`);
+    kit.title(name, `${souls} souls`, "記録  ·  YOUR LEGEND");
     kit.tabs(TABS, this.tab, (tab) => {
       this.stopEditing();
       this.tab = tab;
@@ -149,7 +152,7 @@ export class RecordsScene extends Phaser.Scene {
     const cellWidth = MENU_SCREEN_STYLE.rowWidth / cells.length;
     cells.forEach((cell, index) => {
       const x = kit.rowLeft + index * cellWidth + cellWidth / 2;
-      kit.add(this.add.rectangle(x, top + 80, cellWidth - 12, 84, MENU_SCREEN_STYLE.rowFill, 1).setStrokeStyle(1, MENU_SCREEN_STYLE.rowStroke));
+      kit.panel(x, top + 80, cellWidth - 12, 84, NEON.teal, true);
       kit.label(x, top + 60, cell.label, "12px", HUD_LABEL_COLOR);
       kit.label(x, top + 92, String(cell.value), "26px", HUD_SCORE_COLOR).setFontStyle("bold");
     });
@@ -169,7 +172,7 @@ export class RecordsScene extends Phaser.Scene {
     const editor = this.nameEditor;
     kit.text(kit.rowLeft, y, "Display name", "12px", HUD_LABEL_COLOR);
     const shown = editor.editing ? `${editor.draft}_` : profile.displayName;
-    kit.add(this.add.rectangle(kit.centerX - 40, y, 360, 38, MENU_SCREEN_STYLE.rowFill, 1).setStrokeStyle(1, editor.editing ? 0x00d4aa : MENU_SCREEN_STYLE.rowStroke));
+    kit.panel(kit.centerX - 40, y, 360, 38, editor.editing ? NEON.teal : undefined, editor.editing);
     kit.label(kit.centerX - 40, y, shown, "16px", editor.editing ? HUD_ACCENT_COLOR : HUD_VALUE_COLOR);
     if (editor.editing) {
       kit.button(kit.rowRight - 220, y, 120, "SAVE", true, () => void this.saveName(editor.draft));
@@ -246,11 +249,11 @@ export class RecordsScene extends Phaser.Scene {
     }
     const top = MENU_SCREEN_STYLE.contentTop;
     const columnX = (index: number): number => kit.rowLeft + (HISTORY_COLUMN_STARTS[index] ?? 0) * MENU_SCREEN_STYLE.rowWidth;
-    HISTORY_COLUMNS.forEach((column, index) => kit.text(columnX(index), top, column, "12px", HUD_LABEL_COLOR));
+    HISTORY_COLUMNS.forEach((column, index) => kit.text(columnX(index), top, column.toUpperCase(), "11px", NEON.text.label).setLetterSpacing(3));
     const view = paginate(runs, this.page, HISTORY_PAGE_SIZE);
     view.items.forEach((run, rowIndex) => {
       const y = top + 36 + rowIndex * HISTORY_ROW_HEIGHT;
-      kit.add(this.add.rectangle(kit.centerX, y, MENU_SCREEN_STYLE.rowWidth, HISTORY_ROW_HEIGHT - 6, MENU_SCREEN_STYLE.rowFill, 1).setStrokeStyle(1, MENU_SCREEN_STYLE.rowStroke));
+      kit.panel(kit.centerX, y, MENU_SCREEN_STYLE.rowWidth, HISTORY_ROW_HEIGHT - 6, run.result?.victory === true ? NEON.gold : undefined);
       const row = historyRow(run);
       HISTORY_COLUMNS.forEach((column, index) => {
         const color = column === "Floor" && run.result?.victory === true ? MENU_SCREEN_STYLE.warningColor : HUD_VALUE_COLOR;

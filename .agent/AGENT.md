@@ -163,7 +163,7 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `apps/website/components/GuestSession.tsx` | Guest sign-in (cookie on web, bearer token on CrazyGames), settings and profile sync for /kensai pages |
 | `packages/game/state/types.ts` | Run counters, initial talent ranks |
 | `packages/game/services/ApiService.ts`, `packages/api-client/apiFetch.ts` | All API calls go through here; `apiFetch` adds the API base URL (`NEXT_PUBLIC_API_BASE_URL`) and the bearer token |
-| `packages/game/ui/` | HUD (HP, level/XP, shield, gold), Minimap, TalentTreeOverlay (also the floor-complete screen, with the floor's banked loot), DraftOverlay (choices armed after a grace period, full click to pick: `pickGate.ts`), PauseOverlay, DamageNumbers, MedalToast, ItemToast (banked loot), OverlayKit, NeonBackdrop (grid floor, embers and vignette behind the main menu and game over screen; styles in `MAIN_MENU_STYLE`, `HUD_STYLE`, `GAME_OVER_STYLE` in `config/ui.ts`) |
+| `packages/game/ui/` | HUD (HP, level/XP, shield, gold), Minimap, TalentTreeOverlay (also the floor-complete screen, with the floor's banked loot), DraftOverlay (choices armed after a grace period, full click to pick: `pickGate.ts`), PauseOverlay, DamageNumbers, MedalToast, ItemToast (banked loot), OverlayKit (neon modal cards, headings, buttons, chips), MenuScreenKit (full-screen menus on a calm neon backdrop), `neon.ts` (panel, corner, glow-text and slash primitives), NeonBackdrop (grid floor, embers and vignette behind the main menu, menu screens and game over screen; palette `NEON` and styles `MAIN_MENU_STYLE`, `MENU_SCREEN_STYLE`, `OVERLAY_STYLE`, `HUD_STYLE`, `GAME_OVER_STYLE` in `config/ui.ts`) |
 | `packages/game/shared/lifetimeXp.ts` | Lifetime XP (every XP point earned, from the run log's level and `xp`, tallied server side into `stats_totals.lifetimeXp`) and the unlimited account level |
 | `scripts/generate-ui-sounds.mjs` | Synthesizes Kensai's own UI sounds (level-up ding, room-clear ding, draft chime) into `apps/website/public/assets/Audio/Sounds/Kensai/` |
 | `packages/game/shared/loot/`, `apps/website/lib/loot.ts` | Persistent loot: difficulty tiers (`tiers.ts`: enemy scaling, item level ranges, rarity weights, tier unlock on victory, `gearPower`), weapon and relic bases (`catalog.ts`), item rolls, stat modifiers and relic power (`items.ts`), per-floor drop rolls from a server-only seed (`rollDrops.ts`, `lootSeedFor` in `apps/website/lib/runSeeds.ts`), banked drops from the checkpoints (`banked.ts`: a floor banks on its boss clear). Server helpers: loadout check, inventory cap, grants, salvage |
@@ -194,6 +194,7 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `packages/game/debug/` | Dev-only debug overlay (`DebugOverlayScene`, F9) and `DEBUG_TOOLS_ENABLED` |
 | `apps/website/e2e/` | Playwright smoke tests (`apps/website/playwright.config.ts`) |
 | `.agent/skills/qa/` | QA skill: start the dev server and play-test with audio muted (`?mute=1`, `__TEST__.setMuted`) |
+| `.agent/skills/ui-style/`, `.agent/rules/ui-style.md` | UI style skill and rule: one neon style for every game screen (kits, palette tokens, button colors); raw hex colors in `packages/game/ui` and `scenes` fail lint (`packages/game/eslint.config.mjs`) |
 | `**/*.test.ts` | Vitest unit tests (one `vitest.config.ts` per package) |
 | `turbo.json`, `pnpm-workspace.yaml` | Turborepo tasks and workspace packages |
 | `.github/workflows/ci.yml` | CI: `turbo run lint typecheck test build`, standalone build, e2e (turbo cache in `.turbo/cache`). Manual only for now (`workflow_dispatch`) |
@@ -333,6 +334,16 @@ The project uses:
 - HUD and overlays use `setScrollFactor(0)` for fixed screen elements.
 - Use `packages/game/config/ui.ts` for styling (colors, font sizes, positions).
 - Keep UI constants in config, not hardcoded in components.
+
+### One visual style (neon)
+
+Every screen uses the neon look of the main menu, HUD and game over screen.
+- **Colors:** come from `NEON` and the `*_STYLE` objects in `config/ui.ts`. ESLint rejects raw hex colors in `packages/game/ui/` and `scenes/`, except black and white. `DungeonScene`'s world-space effects are exempt.
+- **Full-screen menus:** build on `MenuScreenKit`.
+- **Modal cards:** build on `OverlayKit`.
+- **One-offs:** use the primitives in `ui/neon.ts`.
+
+Rule: `.agent/rules/ui-style.md`. How-to and skeletons: the `ui-style` skill (`.agent/skills/ui-style/SKILL.md`).
 
 ### Website ↔ game parity
 

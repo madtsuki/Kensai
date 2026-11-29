@@ -1,40 +1,57 @@
-import { W } from "./gameplay";
+/**
+ * Kensai's one visual style: neon on near-black. Every screen (menus, HUD,
+ * overlays, game over) takes its colors from here; see `.agent/rules/ui-style.md`.
+ */
+export const NEON = {
+  /** Accents, as Phaser numbers (fills, strokes, glows). */
+  pink: 0xff2e88,
+  teal: 0x00d4aa,
+  purple: 0xb35cff,
+  gold: 0xffd23f,
+  orange: 0xff8a3d,
+  amber: 0xffaa00,
+  red: 0xff4466,
+  green: 0x39ff14,
+  blue: 0x4aa3ff,
+  /** Surfaces: scene background, panel gradient, dividers and idle strokes. */
+  ink: 0x07060f,
+  /** Scene background (camera color), the ink as CSS. */
+  background: "#07060f",
+  panelTop: 0x0b0716,
+  panelBottom: 0x170a28,
+  panelAlpha: 0.9,
+  divider: 0x3a2350,
+  /** Screen dim behind a modal card. */
+  dim: 0x07060f,
+  dimAlpha: 0.8,
+  /** Text colors (CSS strings). */
+  text: {
+    bright: "#e8e8ff",
+    body: "#b8b8d0",
+    idle: "#a4a4c4",
+    muted: "#8a80a8",
+    faint: "#5a5a78",
+    label: "#ff2e88",
+    teal: "#00d4aa",
+    pink: "#ff2e88",
+    purple: "#d9a8ff",
+    violet: "#b35cff",
+    gold: "#ffd23f",
+    amber: "#ffaa00",
+    red: "#ff4466",
+    green: "#39ff14",
+    blue: "#4aa3ff",
+  },
+  /** Corner ticks on framed panels and selected buttons. */
+  cornerTick: 9,
+} as const;
 
-/** HUD bar - unified top bar */
-export const HUD_BAR_HEIGHT = 56;
-export const HUD_BAR_Y = 0;
-export const HUD_BAR_COLOR = 0x0a0a12;
-export const HUD_BAR_ALPHA = 0.95;
-export const HUD_BAR_BORDER = 1;
-export const HUD_BAR_BORDER_COLOR = 0x1a1a2e;
-
-/** Padding from edges */
-export const HUD_PADDING = 24;
-export const HUD_ROW_PADDING = 8;
-
-/** Typography */
-export const HUD_VALUE_FONT_SIZE = "24px";
-export const HUD_LABEL_FONT_SIZE = "10px";
-export const HUD_VALUE_COLOR = "#e8e8ff";
-export const HUD_LABEL_COLOR = "#6b6b8a";
-export const HUD_ACCENT_COLOR = "#00d4aa";
-export const HUD_HEALTH_COLOR = "#ff4466";
-export const HUD_FONT_FAMILY = "monospace";
-
-/** Legacy - kept for GameOverScene */
+/** Typography shared by every screen. */
+export const HUD_VALUE_COLOR = NEON.text.bright;
+export const HUD_LABEL_COLOR = NEON.text.muted;
+export const HUD_ACCENT_COLOR = NEON.text.teal;
 export const HUD_SCORE_COLOR = HUD_ACCENT_COLOR;
-export const HUD_SCORE_X = W / 2;
-export const HUD_SCORE_Y = 30;
-export const HUD_LABEL_Y = 8;
-export const HUD_HEALTH_X = 80;
-export const HUD_HEALTH_Y = 30;
-export const HUD_ROUND_X = 1100;
-export const HUD_KILLS_X = 1100;
-export const HUD_TIMER_X = 1100;
-export const HUD_ROUND_Y = 30;
-export const HUD_KILLS_Y = 55;
-export const HUD_TIMER_Y = 80;
-export const HUD_SCORE_FONT_SIZE = "32px";
+export const HUD_FONT_FAMILY = "monospace";
 
 /** Floating damage numbers (world space). */
 export const DAMAGE_NUMBER_STYLE = {
@@ -108,7 +125,7 @@ export const TOUCH_CONTROLS_STYLE = {
   joystickZoneWidth: 0.45,
   /** Keep the joystick zone clear of the HUD bar. */
   topReservedCss: 48,
-  fill: 0x0a0a12,
+  fill: NEON.panelTop,
   fillAlpha: 0.35,
   stroke: 0xe8e8ff,
   labelColor: "#e8e8ff",
@@ -126,7 +143,7 @@ export const LOOT_STYLE = {
     height: 28,
     iconSize: 18,
     fontSize: "13px",
-    background: 0x0a0a12,
+    background: NEON.panelTop,
     backgroundAlpha: 0.9,
     inMs: 160,
     holdMs: 2600,
@@ -155,7 +172,7 @@ export const MEDAL_TOAST_STYLE = {
   labelSlide: 24,
   fontFamily: HUD_FONT_FAMILY,
   fontSize: "16px",
-  background: 0x0a0a12,
+  background: NEON.panelTop,
   backgroundAlpha: 0.85,
   textColor: "#e8e8ff",
   rarityColors: { common: 0x00d4aa, rare: 0x4aa3ff, legendary: 0xffd23f },
@@ -168,25 +185,50 @@ export const MEDAL_TOAST_STYLE = {
   depth: 240,
 } as const;
 
-/** Menu screens (Armory, Records, Settings): full-screen scenes off the main menu. */
+/**
+ * Menu screens (hero select, Armory, Records, Settings): full-screen scenes off
+ * the main menu. Same neon backdrop as the main menu, calmer so lists stay readable.
+ */
 export const MENU_SCREEN_STYLE = {
-  background: "#0a0a0f",
-  titleY: 56,
-  subtitleY: 92,
-  tabsY: 136,
+  background: NEON.background,
+  backdrop: {
+    backgroundTop: NEON.ink,
+    backgroundBottom: 0x14092a,
+    grid: { horizonY: 640, vanishX: 0.5, color: NEON.pink, alpha: 0.16, lineCount: 8, columnCount: 26, rowSeconds: 5, glowColor: NEON.purple },
+    embers: { count: 18, colors: [NEON.orange, NEON.pink, NEON.purple], minSpeed: 8, maxSpeed: 22 },
+    shadeLeft: false,
+  },
+  kickerY: 26,
+  titleY: 58,
+  titleFontSize: "38px",
+  titleColor: "#e8fff9",
+  titleStroke: "#00d4aa",
+  slashY: 84,
+  subtitleY: 104,
+  tabsY: 140,
   tabSpacing: 200,
   contentTop: 176,
   rowHeight: 52,
   rowWidth: 1040,
-  rowFill: 0x13131f,
-  rowStroke: 0x2a2a3e,
+  rowFill: NEON.panelTop,
+  rowStroke: NEON.divider,
   messageY: 708,
   backY: 756,
   pagerY: 668,
-  soulsColor: "#b35cff",
-  warningColor: "#ffd23f",
-  errorColor: "#ff4466",
-  backColor: "#ffaa00",
+  soulsColor: NEON.text.purple,
+  warningColor: NEON.text.gold,
+  errorColor: NEON.text.red,
+  backColor: NEON.text.amber,
+} as const;
+
+/** Modal cards (OverlayKit): pause, draft, talents, controls, leaderboard, revive. */
+export const OVERLAY_STYLE = {
+  buttonHeight: 38,
+  /** Edge under a card's top: a bright line over a soft glow, as under the HUD bar. */
+  edgeGlowAlpha: 0.22,
+  frameAlpha: 0.5,
+  buttonFillAlpha: 0.1,
+  buttonHoverAlpha: 0.24,
 } as const;
 
 /** Main menu (MenuScene): neon grid floor, embers, title, menu list and hero showcase. */
@@ -281,6 +323,8 @@ export const HUD_STYLE = {
     /** Pixels the top of each pip leans right, for a blade-like slant. */
     slant: 3,
     fullColor: 0xff4466,
+    /** Stroke on a pip that just changed. */
+    flashStroke: 0xffb3c2,
     emptyColor: 0x2a1a2f,
     emptyStroke: 0x5a2a48,
   },
@@ -346,6 +390,8 @@ export const GAME_OVER_STYLE = {
   titleFontSize: "88px",
   subtitleY: 196,
   subtitleColor: "#b8b8d0",
+  /** Tint on the fallen hero under the buttons. */
+  fallenTint: 0x9a8090,
   cards: {
     y: 290,
     width: 210,

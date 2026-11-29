@@ -1,6 +1,6 @@
 import * as Phaser from "phaser";
 import { getAudioManager } from "../services/AudioManager";
-import { HUD_FONT_FAMILY, MAIN_MENU_STYLE } from "../config/ui";
+import { HUD_FONT_FAMILY, MAIN_MENU_STYLE, NEON } from "../config/ui";
 import { EventBus } from "../EventBus";
 import { markTestHookReady } from "../testing/testHook";
 import { LeaderboardPanel } from "../ui/LeaderboardPanel";
@@ -47,7 +47,7 @@ export class MenuScene extends Phaser.Scene {
     this.starting = false;
     this.rows = [];
     this.selectedIndex = 0;
-    this.cameras.main.setBackgroundColor("#07060f");
+    this.cameras.main.setBackgroundColor(NEON.background);
     onSceneTeardown(this, () => {
       this.leaderboard?.destroy();
       this.leaderboard = null;
@@ -157,13 +157,13 @@ export class MenuScene extends Phaser.Scene {
 
   private createMenu(): void {
     const buttons: MenuButton[] = [
-      { label: "Play", color: "#39ff14", hint: "Pick a hero and dive into a fresh dungeon.", onClick: () => this.openHeroSelect("standard") },
-      { label: "Daily Run", color: "#ffd23f", hint: "Daily Run: one seed for everyone today. Same floors, same enemies.", onClick: () => this.openHeroSelect("daily") },
-      { label: "Armory", color: "#b35cff", hint: "Equip loot, salvage items and spend souls on unlocks.", onClick: () => this.openScreen("ArmoryScene") },
-      { label: "Records", color: "#ff2e88", hint: "Lifetime totals, your account and past runs.", onClick: () => this.openScreen("RecordsScene") },
-      { label: "Leaderboard", color: "#4aa3ff", hint: "Daily, weekly and all-time boards.", onClick: () => this.openLeaderboard() },
-      { label: "Settings", color: "#e8e8ff", hint: "Audio, screen shake, aim mode and key bindings.", onClick: () => this.openScreen("SettingsScene") },
-      { label: "Controls", color: "#b8b8d0", hint: "Keys, mouse and gamepad. Replay the tutorial.", onClick: () => this.openControls() },
+      { label: "Play", color: NEON.text.green, hint: "Pick a hero and dive into a fresh dungeon.", onClick: () => this.openHeroSelect("standard") },
+      { label: "Daily Run", color: NEON.text.gold, hint: "Daily Run: one seed for everyone today. Same floors, same enemies.", onClick: () => this.openHeroSelect("daily") },
+      { label: "Armory", color: NEON.text.violet, hint: "Equip loot, salvage items and spend souls on unlocks.", onClick: () => this.openScreen("ArmoryScene") },
+      { label: "Records", color: NEON.text.pink, hint: "Lifetime totals, your account and past runs.", onClick: () => this.openScreen("RecordsScene") },
+      { label: "Leaderboard", color: NEON.text.blue, hint: "Daily, weekly and all-time boards.", onClick: () => this.openLeaderboard() },
+      { label: "Settings", color: NEON.text.bright, hint: "Audio, screen shake, aim mode and key bindings.", onClick: () => this.openScreen("SettingsScene") },
+      { label: "Controls", color: NEON.text.body, hint: "Keys, mouse and gamepad. Replay the tutorial.", onClick: () => this.openControls() },
     ];
     const list = STYLE.list;
     buttons.forEach((button, index) => {

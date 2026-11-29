@@ -1,6 +1,7 @@
 import type * as Phaser from "phaser";
 import { EventBus } from "../EventBus";
-import { HUD_ACCENT_COLOR, HUD_FONT_FAMILY, HUD_LABEL_COLOR, HUD_VALUE_COLOR } from "../config/ui";
+import { HUD_ACCENT_COLOR, HUD_FONT_FAMILY, HUD_LABEL_COLOR, HUD_VALUE_COLOR, NEON } from "../config/ui";
+import { drawPanel } from "./neon";
 import { getSettings, keyCodeToLabel } from "@kensai/settings/settings";
 import { TUTORIAL_STEPS, type TutorialStep } from "../content/tutorial";
 
@@ -67,10 +68,13 @@ export class TutorialGuide {
       this.objects.push(object);
       return object;
     };
-    add(this.scene.add.rectangle(left - 10, top - 14, 380, 38 + TUTORIAL_STEPS.length * 22, 0x080810, 0.82).setOrigin(0, 0).setDepth(140));
+    const width = 380;
+    const height = 38 + TUTORIAL_STEPS.length * 22;
+    add(drawPanel(this.scene.add.graphics({ x: left - 10 + width / 2, y: top - 14 + height / 2 }), width, height, { accent: NEON.teal, topEdge: true }).setDepth(140));
     add(
       this.scene.add
-        .text(left, top - 4, "HOW TO PLAY", { fontFamily: HUD_FONT_FAMILY, fontSize: "11px", color: HUD_ACCENT_COLOR, letterSpacing: 3 })
+        .text(left, top - 4, "HOW TO PLAY", { fontFamily: HUD_FONT_FAMILY, fontSize: "11px", color: HUD_ACCENT_COLOR, fontStyle: "bold", letterSpacing: 3 })
+        .setShadow(0, 0, HUD_ACCENT_COLOR, 8, true, true)
         .setDepth(141)
     );
     TUTORIAL_STEPS.forEach((step, index) => {

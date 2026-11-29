@@ -1,6 +1,6 @@
 import type * as Phaser from "phaser";
 import { getSettings, keyCodeToLabel, KEYBINDING_ACTIONS, type KeybindingAction } from "@kensai/settings/settings";
-import { HUD_FONT_FAMILY, HUD_LABEL_COLOR, HUD_VALUE_COLOR } from "../config/ui";
+import { HUD_FONT_FAMILY, HUD_LABEL_COLOR, HUD_VALUE_COLOR, NEON } from "../config/ui";
 import { OverlayKit } from "./OverlayKit";
 
 const ACTION_LABELS: Readonly<Record<KeybindingAction, string>> = {
@@ -39,14 +39,14 @@ export class ControlsPanel {
     const height = 560;
     const { left, top } = this.kit.card(width, height);
     const centerX = left + width / 2;
-    this.kit.label(centerX, top + 30, "CONTROLS", "12px").setLetterSpacing(4);
+    this.kit.heading(centerX, top + 30, "Controls");
     const settings = getSettings();
     KEYBINDING_ACTIONS.forEach((action, index) => {
       const y = top + 64 + index * 26;
       this.kit.add(this.scene.add.text(left + 40, y, ACTION_LABELS[action], { fontSize: "13px", color: HUD_VALUE_COLOR, fontFamily: HUD_FONT_FAMILY }));
       this.kit.add(
         this.scene.add
-          .text(left + width - 40, y, keyCodeToLabel(settings.keybindings[action]), { fontSize: "13px", color: "#ffd23f", fontFamily: HUD_FONT_FAMILY })
+          .text(left + width - 40, y, keyCodeToLabel(settings.keybindings[action]), { fontSize: "13px", color: NEON.text.gold, fontFamily: HUD_FONT_FAMILY })
           .setOrigin(1, 0)
       );
     });
@@ -61,7 +61,7 @@ export class ControlsPanel {
     this.kit.button(centerX + 100, top + height - 36, 160, "CLOSE", true, () => {
       this.kit.clear();
       this.callbacks.onClose();
-    });
+    }, NEON.text.amber);
   }
 
   destroy(): void {
