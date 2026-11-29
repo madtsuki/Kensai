@@ -4,31 +4,19 @@ import type { Profile } from "../services/ApiService";
 import { getPlatform } from "../platform";
 import { MetaState } from "../state/MetaState";
 import { reportError } from "../services/errorReporting";
-import { HUD_ACCENT_COLOR, HUD_LABEL_COLOR, HUD_VALUE_COLOR, LOOT_STYLE, MEDAL_TOAST_STYLE, MENU_SCREEN_STYLE, NEON } from "../config/ui";
+import { HUD_ACCENT_COLOR, HUD_LABEL_COLOR, HUD_VALUE_COLOR, LOOT_STYLE, MENU_SCREEN_STYLE, NEON } from "../config/ui";
 import { BALANCE } from "../content/balance";
 import { itemIconKey } from "../shared/loot/catalog";
 import { describeItem, itemName, salvageValue, type ItemInstance } from "../shared/loot/items";
 import { MenuScreenKit } from "../ui/MenuScreenKit";
-import { medalIconKey } from "../content/medalIcons";
-import {
-  exclusiveEntries,
-  INVENTORY_FILTERS,
-  inventoryView,
-  medalTotals,
-  paginate,
-  shopEntries,
-  type ArmoryTab,
-  type InventoryFilter,
-} from "../ui/armoryModel";
+import { INVENTORY_FILTERS, inventoryView, paginate, shopEntries, type ArmoryTab, type InventoryFilter } from "../ui/armoryModel";
 
 const PAGE_SIZE = 8;
 const ICON_SIZE = 28;
-const MEDAL_COLUMNS = 4;
 
 const TABS: ReadonlyArray<{ readonly id: ArmoryTab; readonly label: string }> = [
   { id: "inventory", label: "Inventory" },
   { id: "shop", label: "Unlocks" },
-  { id: "medals", label: "Medals" },
 ];
 
 const FILTER_LABELS: Readonly<Record<InventoryFilter, string>> = { all: "All", weapon: "Weapons", relic: "Relics" };
@@ -40,8 +28,8 @@ export interface ArmoryData {
 }
 
 /**
- * The profile page's inventory, unlock shop and medals, in the game: equip and
- * salvage loot, buy unlocks with souls, track medal-earned exclusives.
+ * The profile page's inventory and unlock shop, in the game: equip and salvage
+ * loot, buy unlocks with souls. Medals and exclusives live in Records.
  */
 export class ArmoryScene extends Phaser.Scene {
   private kit: MenuScreenKit | null = null;
@@ -122,7 +110,7 @@ export class ArmoryScene extends Phaser.Scene {
         return;
       case "offline":
         kit.label(kit.centerX, 340, "The Armory needs the Kensai server.", "16px", HUD_VALUE_COLOR);
-        kit.label(kit.centerX, 372, "Loot, unlocks and medals are saved to your account online.", "12px");
+        kit.label(kit.centerX, 372, "Loot and unlocks are saved to your account online.", "12px");
         return;
       case "error":
         kit.label(kit.centerX, 360, "Could not load your profile. Try again later.", "14px", MENU_SCREEN_STYLE.errorColor);
@@ -142,9 +130,6 @@ export class ArmoryScene extends Phaser.Scene {
         break;
       case "shop":
         this.renderShop(kit, readyProfile);
-        break;
-      case "medals":
-        this.renderMedals(kit, readyProfile);
         break;
       default: {
         const exhaustiveCheck: never = this.tab;
@@ -264,37 +249,4 @@ export class ArmoryScene extends Phaser.Scene {
     this.render();
   }
 
-  private renderMedals(kit: MenuScreenKit, profile: Profile): void {
-    kit.text(kit.rowLeft, MENU_SCREEN_STYLE.contentTop - 14, "Earned in runs. Rare medals unlock exclusive skins that can't be bought.", "12px", HUD_LABEL_COLOR);
-    const cellWidth = MENU_SCREEN_STYLE.rowWidth / MEDAL_COLUMNS;
-    const totals = medalTotals(profile);
-    totals.forEach((medal, index) => {
-      const column = index % MEDAL_COLUMNS;
-      const line = Math.floor(index / MEDAL_COLUMNS);
-      const x = kit.rowLeft + column * cellWidth + cellWidth / 2;
-      const y = MENU_SCREEN_STYLE.contentTop + 20 + line * 52;
-      kit.panel(x, y, cellWidth - 10, 44);
-      kit.add(this.add.image(x - cellWidth / 2 + 24, y, medalIconKey(medal.id)).setScale(1.25).setAlpha(medal.count > 0 ? 1 : 0.35));
-      kit.label(x + 10, y - 9, medal.name, "11px", MEDAL_TOAST_STYLE.rarityTextColors[medal.rarity]);
-      kit.label(x + 10, y + 10, String(medal.count), "16px", HUD_VALUE_COLOR);
-    });
-
-    const medalRows = Math.ceil(totals.length / MEDAL_COLUMNS);
-    const exclusivesTop = MENU_SCREEN_STYLE.contentTop + 20 + medalRows * 52 + 10;
-    kit.text(kit.rowLeft, exclusivesTop, "Exclusives", "13px", MENU_SCREEN_STYLE.warningColor);
-    exclusiveEntries(profile).forEach((entry, index) => {
-      const y = exclusivesTop + 40 + index * 50;
-      kit.panel(kit.centerX, y, MENU_SCREEN_STYLE.rowWidth, 44, entry.status.kind === "owned" ? NEON.gold : undefined);
-      kit.text(kit.rowLeft + 20, y - 8, entry.unlock.name, "14px", HUD_VALUE_COLOR);
-      kit.text(kit.rowLeft + 20, y + 11, entry.unlock.description, "11px", HUD_LABEL_COLOR);
-      const status = entry.status;
-      const statusText =
-        status.kind === "owned"
-          ? "Owned"
-          : status.kind === "pending"
-            ? `Earned · arrives ${new Date(status.grantAt).toLocaleString()}`
-            : `${status.label} (${status.progress}/${status.needed})`;
-      kit.text(kit.rowRight - 20, y, statusText, "12px", status.kind === "owned" ? HUD_ACCENT_COLOR : HUD_LABEL_COLOR).setOrigin(1, 0.5);
-    });
-  }
 }

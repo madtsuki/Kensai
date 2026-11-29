@@ -4,12 +4,14 @@ import { ApiError, type Profile, type RunHistoryEntry } from "../services/ApiSer
 import { getPlatform } from "../platform";
 import { MetaState } from "../state/MetaState";
 import { reportError } from "../services/errorReporting";
-import { HUD_ACCENT_COLOR, HUD_LABEL_COLOR, HUD_SCORE_COLOR, HUD_VALUE_COLOR, MENU_SCREEN_STYLE, NEON } from "../config/ui";
+import { HUD_ACCENT_COLOR, HUD_LABEL_COLOR, HUD_SCORE_COLOR, HUD_VALUE_COLOR, MEDAL_TOAST_STYLE, MENU_SCREEN_STYLE, NEON } from "../config/ui";
+import { medalIconKey } from "../content/medalIcons";
 import { MenuScreenKit } from "../ui/MenuScreenKit";
 import { TextEntry } from "../ui/TextEntry";
 import { paginate } from "../ui/armoryModel";
-import { accountSummary, HISTORY_COLUMNS, historyRow, totalCells, type RecordsTab } from "../ui/recordsModel";
+import { accountSummary, exclusiveEntries, HISTORY_COLUMNS, historyRow, medalTotals, totalCells, type RecordsTab } from "../ui/recordsModel";
 
+const MEDAL_COLUMNS = 4;
 const HISTORY_PAGE_SIZE = 10;
 const HISTORY_ROW_HEIGHT = 42;
 /** Left edge of each history column, as a fraction of the row width. */
@@ -18,6 +20,7 @@ const NAME_MAX_LENGTH = 20;
 
 const TABS: ReadonlyArray<{ readonly id: RecordsTab; readonly label: string }> = [
   { id: "overview", label: "Profile" },
+  { id: "medals", label: "Medals" },
   { id: "history", label: "Run history" },
 ];
 
@@ -26,8 +29,8 @@ type Loaded<T> = { readonly status: "loading" } | { readonly status: "offline" }
 type NameEditor = { readonly editing: false } | { readonly editing: true; readonly draft: string; readonly entry: TextEntry };
 
 /**
- * The profile page's header, totals and account basics and the stats page's
- * run history, in the game. Account security (sign-up, password, export,
+ * The profile page's header, totals, account basics, medals and exclusives
+ * and the stats page's run history, in the game. Account security (sign-up, password, export,
  * delete) stays on the website; this links there.
  */
 export class RecordsScene extends Phaser.Scene {
@@ -115,8 +118,21 @@ export class RecordsScene extends Phaser.Scene {
       this.scene.start("MenuScene");
     });
 
-    if (this.tab === "overview") this.renderOverview(kit);
-    else this.renderHistory(kit);
+    switch (this.tab) {
+      case "overview":
+        this.renderOverview(kit);
+        break;
+      case "medals":
+        this.renderMedals(kit);
+        break;
+      case "history":
+        this.renderHistory(kit);
+        break;
+      default: {
+        const exhaustiveCheck: never = this.tab;
+        throw new Error(`Unhandled records tab: ${String(exhaustiveCheck)}`);
+      }
+    }
     kit.message(this.notice, this.noticeColor);
   }
 
@@ -238,6 +254,42 @@ export class RecordsScene extends Phaser.Scene {
   private openAccountPage(url: string): void {
     getAudioManager(this)?.playSfx("menuAccept");
     if (typeof window !== "undefined") window.open(url, "_blank", "noopener");
+  }
+
+  private renderMedals(kit: MenuScreenKit): void {
+    const profile = this.whenReady(kit, this.profile, "medals");
+    if (profile === null) return;
+    kit.text(kit.rowLeft, MENU_SCREEN_STYLE.contentTop - 14, "Earned in runs. Rare medals unlock exclusive skins that can't be bought.", "12px", HUD_LABEL_COLOR);
+    const cellWidth = MENU_SCREEN_STYLE.rowWidth / MEDAL_COLUMNS;
+    const totals = medalTotals(profile);
+    totals.forEach((medal, index) => {
+      const column = index % MEDAL_COLUMNS;
+      const line = Math.floor(index / MEDAL_COLUMNS);
+      const x = kit.rowLeft + column * cellWidth + cellWidth / 2;
+      const y = MENU_SCREEN_STYLE.contentTop + 20 + line * 52;
+      kit.panel(x, y, cellWidth - 10, 44);
+      kit.add(this.add.image(x - cellWidth / 2 + 24, y, medalIconKey(medal.id)).setScale(1.25).setAlpha(medal.count > 0 ? 1 : 0.35));
+      kit.label(x + 10, y - 9, medal.name, "11px", MEDAL_TOAST_STYLE.rarityTextColors[medal.rarity]);
+      kit.label(x + 10, y + 10, String(medal.count), "16px", HUD_VALUE_COLOR);
+    });
+
+    const medalRows = Math.ceil(totals.length / MEDAL_COLUMNS);
+    const exclusivesTop = MENU_SCREEN_STYLE.contentTop + 20 + medalRows * 52 + 10;
+    kit.text(kit.rowLeft, exclusivesTop, "Exclusives", "13px", MENU_SCREEN_STYLE.warningColor);
+    exclusiveEntries(profile).forEach((entry, index) => {
+      const y = exclusivesTop + 40 + index * 50;
+      kit.panel(kit.centerX, y, MENU_SCREEN_STYLE.rowWidth, 44, entry.status.kind === "owned" ? NEON.gold : undefined);
+      kit.text(kit.rowLeft + 20, y - 8, entry.unlock.name, "14px", HUD_VALUE_COLOR);
+      kit.text(kit.rowLeft + 20, y + 11, entry.unlock.description, "11px", HUD_LABEL_COLOR);
+      const status = entry.status;
+      const statusText =
+        status.kind === "owned"
+          ? "Owned"
+          : status.kind === "pending"
+            ? `Earned · arrives ${new Date(status.grantAt).toLocaleString()}`
+            : `${status.label} (${status.progress}/${status.needed})`;
+      kit.text(kit.rowRight - 20, y, statusText, "12px", status.kind === "owned" ? HUD_ACCENT_COLOR : HUD_LABEL_COLOR).setOrigin(1, 0.5);
+    });
   }
 
   private renderHistory(kit: MenuScreenKit): void {
