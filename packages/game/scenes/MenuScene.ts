@@ -9,8 +9,8 @@ import { MetaState } from "../state/MetaState";
 import { heroAnimationPrefix, PLAYER_CHARACTER_ID, V1_HERO_IDS } from "../content/heroes";
 import type { HeroSelectData } from "./HeroSelectScene";
 import { onSceneTeardown } from "./sceneTeardown";
+import { NeonBackdrop } from "../ui/NeonBackdrop";
 
-const EMBER_TEXTURE = "menu-ember";
 const STYLE = MAIN_MENU_STYLE;
 
 interface MenuButton {
@@ -30,13 +30,6 @@ interface MenuRow {
   slide: Phaser.Tweens.Tween | null;
 }
 
-interface Ember {
-  readonly sprite: Phaser.GameObjects.Image;
-  readonly speed: number;
-  readonly sway: number;
-  readonly phase: number;
-}
-
 export class MenuScene extends Phaser.Scene {
   private starting = false;
   private leaderboard: LeaderboardPanel | null = null;
@@ -44,8 +37,7 @@ export class MenuScene extends Phaser.Scene {
   private rows: MenuRow[] = [];
   private selectedIndex = 0;
   private hintText: Phaser.GameObjects.Text | null = null;
-  private grid: Phaser.GameObjects.Graphics | null = null;
-  private embers: Ember[] = [];
+  private backdrop: NeonBackdrop | null = null;
 
   constructor() {
     super({ key: "MenuScene" });
@@ -54,7 +46,6 @@ export class MenuScene extends Phaser.Scene {
   create() {
     this.starting = false;
     this.rows = [];
-    this.embers = [];
     this.selectedIndex = 0;
     this.cameras.main.setBackgroundColor("#07060f");
     onSceneTeardown(this, () => {
@@ -68,7 +59,7 @@ export class MenuScene extends Phaser.Scene {
 
     getAudioManager(this)?.playMusic("menu");
 
-    this.createBackground();
+    this.backdrop = new NeonBackdrop(this, STYLE.backdrop);
     this.createShowcase();
     this.createTitle();
     this.createMenu();
@@ -85,90 +76,7 @@ export class MenuScene extends Phaser.Scene {
   }
 
   update(time: number, delta: number): void {
-    this.drawGrid(time);
-    const height = this.scale.height;
-    for (const ember of this.embers) {
-      const sprite = ember.sprite;
-      sprite.y -= (ember.speed * delta) / 1000;
-      sprite.x += Math.sin(time / 900 + ember.phase) * ember.sway * (delta / 1000);
-      if (sprite.y < -10) {
-        sprite.y = height + 10;
-        sprite.x = Phaser.Math.Between(0, this.scale.width);
-      }
-      sprite.setAlpha(0.35 + 0.45 * Math.abs(Math.sin(time / 600 + ember.phase)));
-    }
-  }
-
-  private createBackground(): void {
-    const { width, height } = this.scale;
-    this.add
-      .graphics()
-      .fillGradientStyle(STYLE.backgroundTop, STYLE.backgroundTop, STYLE.backgroundBottom, STYLE.backgroundBottom, 1)
-      .fillRect(0, 0, width, height);
-
-    // Horizon glow behind the grid.
-    const glow = this.add.graphics();
-    for (let band = 0; band < 12; band += 1) {
-      glow.fillStyle(STYLE.grid.glowColor, 0.035);
-      glow.fillEllipse(width * 0.62, STYLE.grid.horizonY, 1300 - band * 90, 240 - band * 18);
-    }
-
-    this.grid = this.add.graphics();
-
-    if (!this.textures.exists(EMBER_TEXTURE)) {
-      const dot = this.make.graphics({}, false);
-      dot.fillStyle(0xffffff, 0.25).fillCircle(4, 4, 4);
-      dot.fillStyle(0xffffff, 1).fillCircle(4, 4, 1.6);
-      dot.generateTexture(EMBER_TEXTURE, 8, 8);
-      dot.destroy();
-    }
-    for (let index = 0; index < STYLE.embers.count; index += 1) {
-      const color = STYLE.embers.colors[index % STYLE.embers.colors.length] ?? 0xffffff;
-      const sprite = this.add
-        .image(Phaser.Math.Between(0, width), Phaser.Math.Between(0, height), EMBER_TEXTURE)
-        .setTint(color)
-        .setScale(Phaser.Math.FloatBetween(0.6, 1.6))
-        .setBlendMode(Phaser.BlendModes.ADD);
-      this.embers.push({
-        sprite,
-        speed: Phaser.Math.FloatBetween(STYLE.embers.minSpeed, STYLE.embers.maxSpeed),
-        sway: Phaser.Math.FloatBetween(8, 24),
-        phase: Phaser.Math.FloatBetween(0, Math.PI * 2),
-      });
-    }
-
-    // Vignette: dark edges pull the eye to the title and heroes.
-    const vignette = this.add.graphics();
-    vignette.fillGradientStyle(0x000000, 0x000000, 0x000000, 0x000000, 0.7, 0.7, 0, 0).fillRect(0, 0, width, 120);
-    vignette.fillGradientStyle(0x000000, 0x000000, 0x000000, 0x000000, 0, 0, 0.75, 0.75).fillRect(0, height - 140, width, 140);
-    vignette.fillGradientStyle(0x000000, 0x000000, 0x000000, 0x000000, 0.55, 0, 0.55, 0).fillRect(0, 0, 640, height);
-  }
-
-  /** Neon floor that scrolls toward the viewer, like the site's retro grid. */
-  private drawGrid(time: number): void {
-    const grid = this.grid;
-    if (grid === null) return;
-    const { width, height } = this.scale;
-    const horizon = STYLE.grid.horizonY;
-    const depth = height - horizon;
-    const vanishX = width * 0.62;
-    grid.clear();
-
-    const progress = (time / 1000 / STYLE.grid.rowSeconds) % 1;
-    for (let line = 0; line < STYLE.grid.lineCount; line += 1) {
-      // Quadratic spacing: rows bunch up near the horizon.
-      const position = (line + progress) / STYLE.grid.lineCount;
-      const y = horizon + depth * position * position;
-      grid.lineStyle(1, STYLE.grid.color, STYLE.grid.alpha * position + 0.05);
-      grid.lineBetween(0, y, width, y);
-    }
-    for (let column = 0; column <= STYLE.grid.columnCount; column += 1) {
-      const offset = column / STYLE.grid.columnCount - 0.5;
-      grid.lineStyle(1, STYLE.grid.color, STYLE.grid.alpha * 0.8);
-      grid.lineBetween(vanishX + offset * 300, horizon, vanishX + offset * 4200, height);
-    }
-    grid.lineStyle(2, STYLE.grid.color, 0.8);
-    grid.lineBetween(0, horizon, width, horizon);
+    this.backdrop?.update(time, delta);
   }
 
   private createShowcase(): void {

@@ -174,24 +174,27 @@ export const MENU_SCREEN_STYLE = {
 
 /** Main menu (MenuScene): neon grid floor, embers, title, menu list and hero showcase. */
 export const MAIN_MENU_STYLE = {
-  backgroundTop: 0x07060f,
-  backgroundBottom: 0x1a0b2e,
-  /** Perspective grid floor below the horizon. */
-  grid: {
-    horizonY: 470,
-    color: 0xff2e88,
-    alpha: 0.35,
-    lineCount: 14,
-    columnCount: 26,
-    /** Seconds for one grid row to scroll from the horizon to the bottom edge. */
-    rowSeconds: 2.4,
-    glowColor: 0xb35cff,
-  },
-  embers: {
-    count: 46,
-    colors: [0xff8a3d, 0xffd23f, 0xff2e88, 0xb35cff],
-    minSpeed: 14,
-    maxSpeed: 46,
+  backdrop: {
+    backgroundTop: 0x07060f,
+    backgroundBottom: 0x1a0b2e,
+    /** Perspective grid floor below the horizon. */
+    grid: {
+      horizonY: 470,
+      vanishX: 0.62,
+      color: 0xff2e88,
+      alpha: 0.35,
+      lineCount: 14,
+      columnCount: 26,
+      rowSeconds: 2.4,
+      glowColor: 0xb35cff,
+    },
+    embers: {
+      count: 46,
+      colors: [0xff8a3d, 0xffd23f, 0xff2e88, 0xb35cff],
+      minSpeed: 14,
+      maxSpeed: 46,
+    },
+    shadeLeft: true,
   },
   title: {
     x: 112,
@@ -283,5 +286,70 @@ export const HUD_STYLE = {
     trackColor: 0x2a1a2f,
     frameColor: 0xff2e88,
     nameColor: "#ff2e88",
+  },
+} as const;
+
+/** Game over / victory screen (GameOverScene): the main menu's backdrop in red or gold. */
+export const GAME_OVER_STYLE = {
+  defeat: {
+    title: "GAME OVER",
+    kicker: "刃折れ  ·  THE BLADE FALLS",
+    color: "#ff4466",
+    stroke: "#ff2e88",
+    titleFill: "#ffe8ee",
+    backdrop: {
+      backgroundTop: 0x0a0408,
+      backgroundBottom: 0x2a0a18,
+      grid: { horizonY: 520, vanishX: 0.5, color: 0xff4466, alpha: 0.3, lineCount: 12, columnCount: 26, rowSeconds: 3.6, glowColor: 0xff2e88 },
+      embers: { count: 36, colors: [0xff4466, 0xff8a3d, 0xff2e88], minSpeed: 10, maxSpeed: 32 },
+      shadeLeft: false,
+    },
+  },
+  victory: {
+    title: "VICTORY",
+    kicker: "剣聖  ·  THE DUNGEON IS CLEARED",
+    color: "#ffd23f",
+    stroke: "#ff8a3d",
+    titleFill: "#fff8e0",
+    backdrop: {
+      backgroundTop: 0x0a0806,
+      backgroundBottom: 0x2a1a08,
+      grid: { horizonY: 520, vanishX: 0.5, color: 0xffd23f, alpha: 0.3, lineCount: 12, columnCount: 26, rowSeconds: 2.4, glowColor: 0xb35cff },
+      embers: { count: 52, colors: [0xffd23f, 0xff8a3d, 0x00d4aa, 0xb35cff], minSpeed: 18, maxSpeed: 52 },
+      shadeLeft: false,
+    },
+  },
+  kickerY: 70,
+  titleY: 130,
+  titleFontSize: "88px",
+  subtitleY: 196,
+  subtitleColor: "#b8b8d0",
+  cards: {
+    y: 290,
+    width: 210,
+    height: 104,
+    gap: 22,
+    fill: 0x0b0716,
+    fillAlpha: 0.82,
+    frameAlpha: 0.45,
+    labelColor: "#ff2e88",
+    scoreColor: "#00d4aa",
+    floorsColor: "#e8e8ff",
+    rankColor: "#ffaa00",
+    soulsColor: "#d9a8ff",
+    emptyColor: "#5a5a78",
+  },
+  medalsY: 380,
+  medalsColor: "#00d4aa",
+  lootTop: 420,
+  lootLineHeight: 22,
+  buttons: {
+    y: 724,
+    width: 260,
+    height: 54,
+    gap: 28,
+    idleColor: "#a4a4c4",
+    retryColor: "#39ff14",
+    menuColor: "#ffaa00",
   },
 } as const;

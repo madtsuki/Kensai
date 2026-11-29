@@ -91,6 +91,6 @@ test("fixed-seed run: boot, start, die, see the summary", async ({ page }) => {
     timeout: 30_000,
   });
   const summary = await page.evaluate(() => window.__TEST__?.getSceneTexts("GameOverScene") ?? []);
-  expect(summary).toContain("Game Over");
-  expect(summary.some((line) => line.startsWith("Score:"))).toBe(true);
+  expect(summary).toContain("GAME OVER");
+  expect(summary).toContain("SCORE");
 });
