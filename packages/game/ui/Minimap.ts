@@ -2,7 +2,7 @@ import * as Phaser from "phaser";
 import { EventBus } from "../EventBus";
 import { RunState } from "../state/RunState";
 import { DIRECTION_OFFSETS, type RoomPlan, type RoomType } from "../shared/dungeon/types";
-import { MINIMAP_STYLE } from "../config/ui";
+import { HUD_STYLE, MINIMAP_STYLE } from "../config/ui";
 
 const ROOM_TYPE_COLORS: Readonly<Partial<Record<RoomType, number>>> = {
   boss: MINIMAP_STYLE.bossColor,
@@ -60,8 +60,26 @@ export class Minimap {
     const graphics = this.graphics;
     graphics.clear();
     const { padding } = MINIMAP_STYLE;
+    const panelLeft = left - padding;
+    const panelTop = this.top - padding;
+    const panelWidth = width + padding * 2;
+    const panelHeight = height + padding * 2;
     graphics.fillStyle(MINIMAP_STYLE.panelColor, MINIMAP_STYLE.panelAlpha);
-    graphics.fillRect(left - padding, this.top - padding, width + padding * 2, height + padding * 2);
+    graphics.fillRect(panelLeft, panelTop, panelWidth, panelHeight);
+    // Neon frame with corner ticks, matching the HUD's floor badge.
+    graphics.lineStyle(1, HUD_STYLE.minimap.frameColor, HUD_STYLE.minimap.frameAlpha);
+    graphics.strokeRect(panelLeft + 0.5, panelTop + 0.5, panelWidth - 1, panelHeight - 1);
+    graphics.lineStyle(2, HUD_STYLE.minimap.cornerColor, 1);
+    const tick = 6;
+    for (const [cornerX, cornerY, directionX, directionY] of [
+      [panelLeft, panelTop, 1, 1],
+      [panelLeft + panelWidth, panelTop, -1, 1],
+      [panelLeft, panelTop + panelHeight, 1, -1],
+      [panelLeft + panelWidth, panelTop + panelHeight, -1, -1],
+    ] as const) {
+      graphics.lineBetween(cornerX, cornerY, cornerX + tick * directionX, cornerY);
+      graphics.lineBetween(cornerX, cornerY, cornerX, cornerY + tick * directionY);
+    }
     for (const room of plan.rooms) {
       if (!this.isKnown(room, runState, plan.rooms)) continue;
       const x = left + (room.gridX - minX) * (cellWidth + gap);

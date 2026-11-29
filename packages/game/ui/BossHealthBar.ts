@@ -1,10 +1,10 @@
 import type * as Phaser from "phaser";
 import { EventBus } from "../EventBus";
-import { HUD_FONT_FAMILY } from "../config/ui";
+import { HUD_FONT_FAMILY, HUD_STYLE } from "../config/ui";
 import { bossFacesetKey, getBoss } from "../content/bosses";
 
-const BAR_WIDTH = 520;
-const BAR_HEIGHT = 12;
+const BAR_WIDTH = HUD_STYLE.boss.width;
+const BAR_HEIGHT = HUD_STYLE.boss.height;
 
 /** Boss name, faceset and HP bar at the bottom of the screen while a boss is alive. */
 export class BossHealthBar {
@@ -38,14 +38,22 @@ export class BossHealthBar {
       this.objects.push(object);
       return object;
     };
-    add(this.scene.add.rectangle(centerX, y, BAR_WIDTH + 8, BAR_HEIGHT + 8, 0x080810, 0.9).setStrokeStyle(1, 0x4a2030).setDepth(150));
-    add(this.scene.add.rectangle(left, y, BAR_WIDTH, BAR_HEIGHT, 0x2a1a1f, 1).setOrigin(0, 0.5).setDepth(151));
-    this.fill = add(this.scene.add.rectangle(left, y, BAR_WIDTH, BAR_HEIGHT, 0xff4466, 1).setOrigin(0, 0.5).setDepth(152));
+    const style = HUD_STYLE.boss;
+    // Soft glow, dark frame, then the bar itself.
+    add(this.scene.add.rectangle(centerX, y, BAR_WIDTH + 24, BAR_HEIGHT + 20, style.frameColor, 0.08).setDepth(150));
+    add(this.scene.add.rectangle(centerX, y, BAR_WIDTH + 8, BAR_HEIGHT + 8, 0x0b0716, 0.92).setStrokeStyle(1, style.frameColor, 0.8).setDepth(150));
+    add(this.scene.add.rectangle(left, y, BAR_WIDTH, BAR_HEIGHT, style.trackColor, 1).setOrigin(0, 0.5).setDepth(151));
+    this.fill = add(this.scene.add.rectangle(left, y, BAR_WIDTH, BAR_HEIGHT, style.fullColor, 1).setOrigin(0, 0.5).setDepth(152));
+    // Bright top edge on the fill reads as a shine.
+    add(this.scene.add.rectangle(left, y - BAR_HEIGHT / 2 + 1, BAR_WIDTH, 2, 0xffffff, 0.25).setOrigin(0, 0.5).setDepth(153));
+    add(this.scene.add.rectangle(left - 26, y - 4, 36, 36, 0x0b0716, 0.92).setStrokeStyle(1, style.frameColor, 0.8).setDepth(151));
     add(this.scene.add.image(left - 26, y - 4, bossFacesetKey(boss)).setDepth(152));
     add(
       this.scene.add
-        .text(centerX, y - 18, boss.name.toUpperCase(), { fontSize: "12px", color: "#ff4466", fontFamily: HUD_FONT_FAMILY, fontStyle: "bold" })
+        .text(centerX, y - 22, boss.name.toUpperCase(), { fontSize: "14px", color: style.nameColor, fontFamily: HUD_FONT_FAMILY, fontStyle: "bold" })
         .setOrigin(0.5, 0.5)
+        .setLetterSpacing(4)
+        .setShadow(0, 0, style.nameColor, 10, true, true)
         .setDepth(152)
     );
   }
