@@ -137,6 +137,28 @@ export class CrazyGamesPlatform implements PlatformAdapter {
     return ApiService.purchaseUnlock(unlockId).catch(() => null);
   }
 
+  getProfile() {
+    return ApiService.getProfile().catch(() => null);
+  }
+
+  salvageItem(itemId: string) {
+    return ApiService.salvageItem(itemId).catch(() => null);
+  }
+
+  getRunHistory() {
+    return ApiService.getRunHistory().catch(() => null);
+  }
+
+  /** Rename errors carry the reason, so they are not swallowed. */
+  renameAccount(displayName: string) {
+    return ApiService.renameAccount(displayName);
+  }
+
+  /** Portal players are bearer-token guests; the site's cookie session would be someone else. */
+  accountPageUrl(): string | null {
+    return null;
+  }
+
   async track(events: readonly AnalyticsEvent[]): Promise<void> {
     await ApiService.trackEvents(events, "crazygames").catch(() => undefined);
   }

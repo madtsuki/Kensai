@@ -84,6 +84,51 @@ export const profileSchema = z.object({
   maxTier: z.number().int().default(1),
 });
 const profileResponseSchema = z.object({ profile: profileSchema });
+
+/** One row of GET /api/runs; `result` is the stored run log (null while the run is active). */
+const runHistoryRowSchema = z.object({
+  id: z.string(),
+  heroId: z.string(),
+  mode: z.string().default("standard"),
+  tier: z.number().int().default(1),
+  status: z.string(),
+  score: z.number(),
+  soulsEarned: z.number(),
+  startedAt: z.string(),
+  result: z
+    .object({
+      floorReached: z.number(),
+      victory: z.boolean(),
+      rooms: z.array(z.object({ kills: z.number() })).default([]),
+    })
+    .nullable(),
+});
+const runHistoryResponseSchema = z.object({ runs: z.array(runHistoryRowSchema) });
+
+export interface RunHistoryEntry {
+  readonly id: string;
+  readonly heroId: string;
+  readonly mode: string;
+  readonly tier: number;
+  readonly status: string;
+  readonly score: number;
+  readonly soulsEarned: number;
+  readonly startedAt: string;
+  /** Null while the run is still active. */
+  readonly result: { readonly floorReached: number; readonly victory: boolean; readonly kills: number } | null;
+}
+
+/** Totals a run log's per-room kills; the stored log has no run-wide count. */
+export function toRunHistoryEntry(row: z.infer<typeof runHistoryRowSchema>): RunHistoryEntry {
+  const { result, ...rest } = row;
+  return {
+    ...rest,
+    result:
+      result === null
+        ? null
+        : { floorReached: result.floorReached, victory: result.victory, kills: result.rooms.reduce((sum, room) => sum + room.kills, 0) },
+  };
+}
 const sessionSchema = z.object({ user: z.object({ id: z.string() }) });
 const anonymousSignInSchema = z.object({ token: z.string().optional() });
 
@@ -232,6 +277,12 @@ export class ApiService {
       body: JSON.stringify({ unlockId }),
     });
     return response?.profile ?? null;
+  }
+
+  /** The signed-in player's last 25 runs, newest first. */
+  static async getRunHistory(): Promise<RunHistoryEntry[] | null> {
+    const response = await fetchApi("/api/runs", runHistoryResponseSchema);
+    return response === null ? null : response.runs.map(toRunHistoryEntry);
   }
 
   /** Change the account's display name; throws ApiError (400) when the name breaks the rules. */

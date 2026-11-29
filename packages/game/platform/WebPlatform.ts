@@ -2,6 +2,7 @@ import { ApiService, type LeaderboardBoard, type RunMode, type RunStartOptions }
 import type { RunLog } from "../shared/runLog";
 import type { CheckpointRequest } from "../shared/validation/checkpoints";
 import { consentAllows } from "@kensai/settings/consent";
+import { apiBaseUrl } from "@kensai/api-client/apiFetch";
 import { AD_PLACEMENTS, InterstitialPacer, type AdPlacement, type AdResult, type AnalyticsEvent, type PlatformAdapter } from "./PlatformAdapter";
 
 /**
@@ -104,6 +105,26 @@ export class WebPlatform implements PlatformAdapter {
 
   async purchaseUnlock(unlockId: string) {
     return this.online ? ApiService.purchaseUnlock(unlockId) : null;
+  }
+
+  async getProfile() {
+    return this.online ? ApiService.getProfile() : null;
+  }
+
+  async salvageItem(itemId: string) {
+    return this.online ? ApiService.salvageItem(itemId) : null;
+  }
+
+  async getRunHistory() {
+    return this.online ? ApiService.getRunHistory() : null;
+  }
+
+  async renameAccount(displayName: string) {
+    return this.online ? ApiService.renameAccount(displayName) : null;
+  }
+
+  accountPageUrl(): string | null {
+    return this.online ? `${apiBaseUrl()}/kensai/profile` : null;
   }
 
   async track(events: readonly AnalyticsEvent[]): Promise<void> {

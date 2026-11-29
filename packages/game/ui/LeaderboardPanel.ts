@@ -9,11 +9,12 @@ import { TIER_COUNT } from "../shared/loot/tiers";
 
 const TABS: ReadonlyArray<{ readonly label: string; readonly board: LeaderboardBoard; readonly mode: RunMode }> = [
   { label: "Daily run", board: "daily", mode: "daily" },
+  { label: "Today", board: "daily", mode: "standard" },
   { label: "This week", board: "weekly", mode: "standard" },
   { label: "All time", board: "alltime", mode: "standard" },
 ];
 
-/** In-game leaderboard (MenuScene): tabs for the daily run, this week and all time; standard boards per tier. */
+/** In-game leaderboard (MenuScene): the daily run, then today, this week and all time per tier; same boards as the stats page. */
 export class LeaderboardPanel {
   private readonly kit: OverlayKit;
   private tabIndex = 0;
@@ -41,7 +42,7 @@ export class LeaderboardPanel {
     this.kit.label(centerX, top + 30, "LEADERBOARD", "12px", "#ffd23f").setLetterSpacing(4);
 
     TABS.forEach((tab, index) => {
-      const x = left + 100 + index * 180;
+      const x = left + 80 + index * 133;
       const label = this.kit.label(x, top + 62, tab.label, "13px", index === this.tabIndex ? HUD_ACCENT_COLOR : HUD_LABEL_COLOR);
       label.setInteractive({ useHandCursor: true });
       label.on("pointerdown", () => {

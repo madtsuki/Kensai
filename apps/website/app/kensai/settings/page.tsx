@@ -17,24 +17,13 @@ import {
   saveSettings,
   loadSettingsFromApi,
   keyCodeToLabel,
-  DEFAULT_SETTINGS,
+  defaultSettings,
+  AIM_MODE_TEXT,
   KEYBINDING_ACTIONS,
+  KEYBINDING_LABELS,
   type GameSettings,
   type KeybindingAction,
 } from "@kensai/settings/settings";
-
-const KEYBINDING_LABELS: Record<KeybindingAction, string> = {
-  moveUp: "Move Up",
-  moveDown: "Move Down",
-  moveLeft: "Move Left",
-  moveRight: "Move Right",
-  attack: "Attack (melee)",
-  secondary: "Throw (ranged)",
-  dodge: "Dodge",
-  interact: "Interact",
-  talents: "Talent tree",
-  pause: "Pause",
-};
 
 export default function SettingsPage() {
   const [settings, setSettings] = useState<GameSettings>(() => getSettings());
@@ -80,7 +69,7 @@ export default function SettingsPage() {
   }, [listeningFor, settings, persist]);
 
   const handleReset = () => {
-    persist(DEFAULT_SETTINGS);
+    persist(defaultSettings());
     setListeningFor(null);
   };
 
@@ -99,19 +88,17 @@ export default function SettingsPage() {
               variant={settings.aimMode === "aim" ? "default" : "outline"}
               onClick={() => persist({ ...settings, aimMode: "aim" })}
             >
-              Aim (mouse)
+              {AIM_MODE_TEXT.aim.label}
             </Button>
             <Button
               variant={settings.aimMode === "straight" ? "default" : "outline"}
               onClick={() => persist({ ...settings, aimMode: "straight" })}
             >
-              Straight
+              {AIM_MODE_TEXT.straight.label}
             </Button>
           </div>
           <p className="text-sm text-muted-foreground">
-            {settings.aimMode === "aim"
-              ? "Aim with the mouse cursor. Left click slashes and right click throws toward the cursor."
-              : "Shoot straight in the direction you are moving. Keyboard only."}
+            {AIM_MODE_TEXT[settings.aimMode].description}
           </p>
         </CardContent>
       </Card>
@@ -173,18 +160,6 @@ export default function SettingsPage() {
               onClick={() => persist({ ...settings, screenShake: !settings.screenShake })}
             >
               {settings.screenShake ? "On" : "Off"}
-            </Button>
-          </div>
-          <div className="flex items-center justify-between gap-4">
-            <Label htmlFor="high-contrast">High-contrast attack warnings (colorblind friendly)</Label>
-            <Button
-              id="high-contrast"
-              variant={settings.highContrastTelegraphs ? "default" : "outline"}
-              size="sm"
-              aria-pressed={settings.highContrastTelegraphs}
-              onClick={() => persist({ ...settings, highContrastTelegraphs: !settings.highContrastTelegraphs })}
-            >
-              {settings.highContrastTelegraphs ? "On" : "Off"}
             </Button>
           </div>
           <div className="flex items-center justify-between gap-4">

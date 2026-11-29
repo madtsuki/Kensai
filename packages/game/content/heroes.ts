@@ -36,6 +36,17 @@ const HERO_PROFILE_ENTRIES = {
     projectileTextureKey: "projectile-kunai",
     projectileAssetPath: "Items/Projectile/Kunai.png",
   },
+  Monk: {
+    id: "Monk",
+    displayName: "Monk",
+    description: "Martial artist. Fast hands and feet, dodges constantly, light on health.",
+    assetPath: "Actor/Characters/Monk",
+    stats: { speed: 235, maxHealth: 3, projectileDamage: 0.8 },
+    baseStats: { meleeDamage: 1.1, attackSpeed: 1.25, dodgeCooldown: 550, rangedCooldown: 550, critChance: 0.05, pickupRadius: 64 },
+    talentTreeId: "monk",
+    projectileTextureKey: "projectile-kunai",
+    projectileAssetPath: "Items/Projectile/Kunai.png",
+  },
   NinjaRed: {
     id: "NinjaRed",
     displayName: "Red Ninja",
@@ -103,7 +114,7 @@ export const HERO_PROFILES: Readonly<Record<string, HeroProfile>> = HERO_PROFILE
 export const DEFAULT_HERO_PROFILE: HeroProfile = HERO_PROFILE_ENTRIES.Boy;
 
 /** Heroes playable in v1. Other pack characters become cosmetics later. */
-export const V1_HERO_IDS = ["NinjaDark", "Cavegirl", "Hero"] as const;
+export const V1_HERO_IDS = ["NinjaDark", "Cavegirl", "Hero", "Monk"] as const;
 export type V1HeroId = (typeof V1_HERO_IDS)[number];
 
 /** Hero used when nothing has been selected yet. */

@@ -1,0 +1,38 @@
+# Website ↔ game parity
+
+**Rule:** anything a player can do or see about their progress on the website, they can also do or see in the game. The website can add depth (longer history, bigger tables, a shareable page) but never owns a player action.
+
+Why: most players reach Kensai through a portal (itch.io, CrazyGames) or straight into `/kensai/game` and never open the profile page. A feature that only exists on the website is invisible to them.
+
+## Exceptions
+
+These stay on the website, and the game links to them (an "Account" button that opens the site):
+
+- **Account security:** sign up, sign in, password reset, email verification, OAuth linking, signing other devices out, data export, account deletion. They need email links, real form fields and password managers.
+- **Consent and legal:** the consent banner, privacy policy, terms and credits.
+- **Admin:** `/admin/*` is for us, not players.
+
+Offline builds (itch.io) have no server: features that need the API show "online only" instead of hiding.
+
+## Feature matrix
+
+| Feature | Website | Game | Status |
+|---|---|---|---|
+| Leaderboards: daily run, today, this week, all time | `/kensai/stats` | Menu → Leaderboard | Done |
+| Leaderboards per tier, revive marker | `/kensai/stats` | Menu → Leaderboard | Done |
+| Run history (last 25 runs, mode and tier) | `/kensai/stats` | Menu → Records → Run history | Done |
+| Lifetime totals (runs, victories, kills, best score, deepest floor) | `/kensai/profile` | Menu → Records | Done |
+| Name, guest status, souls | `/kensai/profile` | Menu → Records | Done |
+| Rename | `/kensai/profile` | Menu → Records | Done |
+| Account security (sign-up, password, export, delete) | `/kensai/profile` | Records → "Manage account" opens the site (web only) | Exception |
+| Inventory: browse, equip | `/kensai/profile` | Menu → Armory, hero select | Done |
+| Salvage | `/kensai/profile` | Menu → Armory | Done |
+| Unlock shop (heroes, drafts, augment pools, skins) | `/kensai/profile` | Menu → Armory → Unlocks; heroes also in hero select | Done |
+| Medal totals, exclusive progress, pending rewards | `/kensai/profile` | Menu → Armory → Medals | Done |
+| Skins | — | Hero select | Done |
+| Tier select | — | Hero select | Done (a run setting, game only) |
+| Audio, screen shake, high-contrast warnings | `/kensai/settings` | Menu → Settings; also Pause → Settings in a run | Done |
+| Aim mode, key bindings | `/kensai/settings` | Menu → Settings | Done |
+| Controls reference, replay tutorial | — | Menu → Controls | Done (game only) |
+
+Update this table when either side gains or loses a feature.

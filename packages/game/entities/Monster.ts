@@ -5,6 +5,7 @@ import { EnemyBrain, type BrainIntent } from "../combat/EnemyBrain";
 import { isCombatScene, type CombatScene } from "../combat/CombatScene";
 import { TelegraphMarker } from "./TelegraphMarker";
 import type { EnemyProfile } from "../content/types";
+import { volleyOffsets } from "../combat/Volley";
 
 type Direction = "up" | "down" | "left" | "right";
 
@@ -70,9 +71,7 @@ export class Monster extends Enemy {
   private startAttack(scene: CombatScene, angleToPlayer: number): void {
     const { attack } = this.profile;
     if (attack.projectile !== undefined) {
-      const { count, spread } = attack.projectile;
-      for (let index = 0; index < count; index += 1) {
-        const offset = count === 1 ? 0 : -spread / 2 + (spread * index) / (count - 1);
+      for (const offset of volleyOffsets(attack.projectile.count, attack.projectile.spread)) {
         scene.fireEnemyProjectile(this, angleToPlayer + offset, attack.projectile);
       }
     }
