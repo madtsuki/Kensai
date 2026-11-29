@@ -1,5 +1,17 @@
 # @kensai/website
 
+## 0.6.0
+
+### Minor Changes
+
+- [#94](https://github.com/adavila0703/Kensai/pull/94) [`9ad8723`](https://github.com/adavila0703/Kensai/commit/9ad8723568a501531183208a2e64f0ad97626584) Thanks [@adavila0703](https://github.com/adavila0703)! - Gear drops in the dungeon: any enemy can carry an item (a small chance, higher in elite rooms; the floor boss always drops one). It falls where the enemy dies, glows in its rarity color (a light beam for epic and legendary), shows its stats when you hover it or stand next to it, and is picked up by walking over it. Items still bank when the floor boss falls. The checkpoint API returns a room's drops when it is entered.
+
+- [#94](https://github.com/adavila0703/Kensai/pull/94) [`c4d22e6`](https://github.com/adavila0703/Kensai/commit/c4d22e6bdc1a2bf00f51067ae17f2483587a1ac0) Thanks [@adavila0703](https://github.com/adavila0703)! - Item codex and Mythic bragging rights: a new Items page on the website and a Codex tab in the Armory list every named item and Mythic, where it drops and what it does, with each Mythic's copies claimed and who holds them by serial. The latest Mythic find shows on the main menu and the Items page, and leaderboards mark Mythic holders with ◆.
+
+- [#94](https://github.com/adavila0703/Kensai/pull/94) [`7e2f5fd`](https://github.com/adavila0703/Kensai/commit/7e2f5fd8ddc911cb34965c387486876bf37dedb2) Thanks [@adavila0703](https://github.com/adavila0703)! - Mythics: a new rarity above legendary with a fixed supply. Each Mythic (Muramasa, Tengu Mask, Heart of Kensai) has 10 numbered copies; finding one claims the next free serial ("Muramasa [#3](https://github.com/adavila0703/Kensai/issues/3) / 10"), and once all are claimed it stops dropping. Mythics glow pink with a tall beam, are held for 24 hours before they are yours (flagged runs lose them), and salvaging one puts it back for someone else to find. Guests can't find Mythics: create an account to claim them. Mythics on hold show in the Armory, on the profile page and on the game over screen.
+
+- [#94](https://github.com/adavila0703/Kensai/pull/94) [`bdf2a60`](https://github.com/adavila0703/Kensai/commit/bdf2a602fc4dbaa68b60fa78e41e2fa1ab25bc86) Thanks [@adavila0703](https://github.com/adavila0703)! - A curated drop table with named uniques: eight hand-made legendaries (Kagemaru, Stormcaller, Oni Kabuto, Shadow Gi, Dragon Claws, Wind Tabi, Slime Core, Eye of the Cyclop) with fixed stats, flavor text and, for most, a special effect. Each boss has a signature unique, some uniques only drop on deeper floors or higher tiers, and deeper floors now drop higher item levels. Tooltips, the Armory and the profile page show a unique's flavor and where it drops.
+
 ## 0.5.0
 
 ### Minor Changes
