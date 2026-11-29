@@ -3,7 +3,8 @@
   "extends": ["//"],
   "tasks": {
     "build": {
-      "dependsOn": ["^build", "transit", "typecheck"]
+      "dependsOn": ["^build", "transit", "typecheck"],
+      "inputs": ["$TURBO_DEFAULT$", ".env*", "!**/*.test.ts", "!e2e/**", "$TURBO_ROOT$/apps/kensai/package.json"]
     }
   }
 }

@@ -44,6 +44,9 @@ function ControlsHint() {
   );
 }
 
+/** Set from apps/kensai/package.json in next.config.ts. */
+const GAME_VERSION = process.env.NEXT_PUBLIC_GAME_VERSION ?? "";
+
 export default function GamePage() {
   return (
     <div className="relative flex flex-col h-full w-full overflow-hidden pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)]">
@@ -55,6 +58,11 @@ export default function GamePage() {
       <div className="flex-1 min-h-0 w-full overflow-hidden">
         <PhaserGame />
       </div>
+      {GAME_VERSION ? (
+        <p className="pointer-events-none absolute bottom-[calc(env(safe-area-inset-bottom)+0.25rem)] left-[calc(env(safe-area-inset-left)+0.5rem)] z-30 font-arcade text-base leading-none text-muted-foreground">
+          v{GAME_VERSION}
+        </p>
+      ) : null}
       <div className="absolute inset-0 z-40 hidden flex-col items-center justify-center gap-3 bg-background/95 p-6 text-center pointer-coarse:portrait:flex">
         <p className="font-display text-xs text-neon-yellow">ROTATE YOUR DEVICE</p>
         <p className="font-arcade text-lg leading-tight text-muted-foreground">Kensai plays in landscape.</p>
