@@ -1,5 +1,25 @@
 # @kensai/kensai
 
+## 0.4.0
+
+### Minor Changes
+
+- [#84](https://github.com/adavila0703/Kensai/pull/84) [`474185f`](https://github.com/adavila0703/Kensai/commit/474185fa6c4db011d838e2c30913c50416240c5c) Thanks [@adavila0703](https://github.com/adavila0703)! - Armor: helmets, chests, gloves and boots drop alongside weapons and relics. The Armory and the profile page show a paper doll with every equipped slot; drag items onto their slots to equip them, filter and sort the bag.
+
+- [#85](https://github.com/adavila0703/Kensai/pull/85) [`f456550`](https://github.com/adavila0703/Kensai/commit/f456550302fc000c95e0ff2e684e68cfc314604b) Thanks [@adavila0703](https://github.com/adavila0703)! - Kensai is readable on phones. Text in every menu, the HUD and in-run overlays is larger on phone screens, and the cards that hold it (talents, augment draft, hero select) grow to fit. The first tap goes fullscreen, and on the website the top bar steps aside over the game, so it uses the whole screen height. The tutorial describes the on-screen controls on touch devices.
+
+- [#85](https://github.com/adavila0703/Kensai/pull/85) [`ee2dd7e`](https://github.com/adavila0703/Kensai/commit/ee2dd7e7a40acc22bd3cb4cdffaba62b03251b4d) Thanks [@adavila0703](https://github.com/adavila0703)! - Touch-friendly menus. On phones and tablets, Settings has a Touch controls tab (button size, left-handed layout with the joystick on the right) in place of key bindings, and the website's settings page has the same options. Buttons and tabs have bigger tap targets and widen to fit their text, the Controls screen lists the on-screen buttons, and the menu hints and tutorial describe taps instead of keys.
+
+- [#80](https://github.com/adavila0703/Kensai/pull/80) [`765f9df`](https://github.com/adavila0703/Kensai/commit/765f9df9687a155a09b411ea031660876bbcdbab) Thanks [@adavila0703](https://github.com/adavila0703)! - Every screen now shares the neon look of the main menu, HUD and game over screen. Hero select, the Armory, Records and Settings sit on a calm neon grid with glowing titles, framed rows and neon buttons and tabs. In a run, the pause menu, augment draft, talent tree, floor-complete screen, controls, leaderboard, revive prompt and tutorial use the same glowing cards and buttons.
+
+- [#83](https://github.com/adavila0703/Kensai/pull/83) [`33fc2a3`](https://github.com/adavila0703/Kensai/commit/33fc2a3ec64ac06183649dbf5d951afe768bd250) Thanks [@adavila0703](https://github.com/adavila0703)! - Talent trees get a new look: skill icons on a grid, arrows from each prerequisite, rank badges and a detail panel for the hovered talent. Hero select can preview each hero's tree, and the website has a new Heroes page with every hero's stats and talent tree.
+
+### Patch Changes
+
+- [#82](https://github.com/adavila0703/Kensai/pull/82) [`a0083f1`](https://github.com/adavila0703/Kensai/commit/a0083f1494b3a327582e033981868391c1f2439c) Thanks [@adavila0703](https://github.com/adavila0703)! - Medals and exclusives move from the Armory to a new Medals tab in Records.
+
+- [#85](https://github.com/adavila0703/Kensai/pull/85) [`e2a5814`](https://github.com/adavila0703/Kensai/commit/e2a5814ef7351ff09a907b397410270bc6506fab) Thanks [@adavila0703](https://github.com/adavila0703)! - Faster start on phones and slow connections. The game reaches the menu after downloading the sound effects and the menu track only; each floor's music and the boss track load in the background when a run needs them, instead of every track up front. The neon backdrop behind the menus draws its static layers once instead of every frame.
+
 ## 0.3.0
 
 ### Minor Changes

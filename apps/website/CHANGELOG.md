@@ -1,5 +1,19 @@
 # @kensai/website
 
+## 0.4.0
+
+### Minor Changes
+
+- [#84](https://github.com/adavila0703/Kensai/pull/84) [`474185f`](https://github.com/adavila0703/Kensai/commit/474185fa6c4db011d838e2c30913c50416240c5c) Thanks [@adavila0703](https://github.com/adavila0703)! - Armor: helmets, chests, gloves and boots drop alongside weapons and relics. The Armory and the profile page show a paper doll with every equipped slot; drag items onto their slots to equip them, filter and sort the bag.
+
+- [#85](https://github.com/adavila0703/Kensai/pull/85) [`ee2dd7e`](https://github.com/adavila0703/Kensai/commit/ee2dd7e7a40acc22bd3cb4cdffaba62b03251b4d) Thanks [@adavila0703](https://github.com/adavila0703)! - Touch-friendly menus. On phones and tablets, Settings has a Touch controls tab (button size, left-handed layout with the joystick on the right) in place of key bindings, and the website's settings page has the same options. Buttons and tabs have bigger tap targets and widen to fit their text, the Controls screen lists the on-screen buttons, and the menu hints and tutorial describe taps instead of keys.
+
+- [#83](https://github.com/adavila0703/Kensai/pull/83) [`33fc2a3`](https://github.com/adavila0703/Kensai/commit/33fc2a3ec64ac06183649dbf5d951afe768bd250) Thanks [@adavila0703](https://github.com/adavila0703)! - Talent trees get a new look: skill icons on a grid, arrows from each prerequisite, rank badges and a detail panel for the hovered talent. Hero select can preview each hero's tree, and the website has a new Heroes page with every hero's stats and talent tree.
+
+### Patch Changes
+
+- [#85](https://github.com/adavila0703/Kensai/pull/85) [`f456550`](https://github.com/adavila0703/Kensai/commit/f456550302fc000c95e0ff2e684e68cfc314604b) Thanks [@adavila0703](https://github.com/adavila0703)! - Kensai is readable on phones. Text in every menu, the HUD and in-run overlays is larger on phone screens, and the cards that hold it (talents, augment draft, hero select) grow to fit. The first tap goes fullscreen, and on the website the top bar steps aside over the game, so it uses the whole screen height. The tutorial describes the on-screen controls on touch devices.
+
 ## 0.3.0
 
 ### Minor Changes
