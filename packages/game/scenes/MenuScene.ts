@@ -160,7 +160,7 @@ export class MenuScene extends Phaser.Scene {
       { label: "Play", color: NEON.text.green, hint: "Pick a hero and dive into a fresh dungeon.", onClick: () => this.openHeroSelect("standard") },
       { label: "Daily Run", color: NEON.text.gold, hint: "Daily Run: one seed for everyone today. Same floors, same enemies.", onClick: () => this.openHeroSelect("daily") },
       { label: "Armory", color: NEON.text.violet, hint: "Equip loot, salvage items and spend souls on unlocks.", onClick: () => this.openScreen("ArmoryScene") },
-      { label: "Records", color: NEON.text.pink, hint: "Lifetime totals, your account and past runs.", onClick: () => this.openScreen("RecordsScene") },
+      { label: "Records", color: NEON.text.pink, hint: "Lifetime totals, medals, your account and past runs.", onClick: () => this.openScreen("RecordsScene") },
       { label: "Leaderboard", color: NEON.text.blue, hint: "Daily, weekly and all-time boards.", onClick: () => this.openLeaderboard() },
       { label: "Settings", color: NEON.text.bright, hint: "Audio, screen shake, aim mode and key bindings.", onClick: () => this.openScreen("SettingsScene") },
       { label: "Controls", color: NEON.text.body, hint: "Keys, mouse and gamepad. Replay the tutorial.", onClick: () => this.openControls() },

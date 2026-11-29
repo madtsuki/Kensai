@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ItemInstance } from "../shared/loot/items";
-import { MEDAL_IDS } from "../shared/medals";
 import { isPurchasable, UNLOCKS } from "../shared/meta";
-import { exclusiveEntries, inventoryView, medalTotals, paginate, shopEntries } from "./armoryModel";
+import { inventoryView, paginate, shopEntries } from "./armoryModel";
 
 function item(overrides: Partial<ItemInstance>): ItemInstance {
   return { id: "item", baseId: "katana", slot: "weapon", rarity: "common", itemLevel: 100, quality: 0.5, extras: [], ...overrides };
@@ -47,34 +46,5 @@ describe("shopEntries", () => {
     expect(entries).toHaveLength(purchasable.length);
     expect(entries.find((entry) => entry.unlock.id === owned.id)?.status).toBe("owned");
     expect(entries.find((entry) => entry.unlock.id === expensive.id)?.status).toBe("tooExpensive");
-  });
-});
-
-describe("medal views", () => {
-  it("reports a count for every medal", () => {
-    const totals = medalTotals({ medalTotals: { double_slash: 4 } });
-    expect(totals).toHaveLength(MEDAL_IDS.length);
-    expect(totals.find((medal) => medal.id === "double_slash")?.count).toBe(4);
-  });
-
-  it("shows exclusives as owned, pending or in progress", () => {
-    const exclusives = UNLOCKS.filter((unlock) => !isPurchasable(unlock));
-    const [first, second] = exclusives;
-    if (first === undefined || second === undefined) throw new Error("catalog needs two exclusives");
-    const entries = exclusiveEntries({
-      unlocks: [first.id],
-      medalTotals: {},
-      pendingRewards: [{ unlockId: second.id, grantAt: "2026-12-01T00:00:00.000Z" }],
-    });
-    expect(entries.find((entry) => entry.unlock.id === first.id)?.status.kind).toBe("owned");
-    expect(entries.find((entry) => entry.unlock.id === second.id)?.status).toEqual({ kind: "pending", grantAt: "2026-12-01T00:00:00.000Z" });
-  });
-
-  it("caps progress at the requirement", () => {
-    const exclusive = UNLOCKS.find((unlock) => unlock.requirement !== undefined);
-    if (exclusive?.requirement === undefined) throw new Error("catalog needs an exclusive");
-    const entries = exclusiveEntries({ unlocks: [], medalTotals: { [exclusive.requirement.medal]: 9999 }, pendingRewards: [] });
-    const status = entries.find((entry) => entry.unlock.id === exclusive.id)?.status;
-    expect(status?.kind === "progress" ? status.progress : null).toBe(exclusive.requirement.count);
   });
 });
