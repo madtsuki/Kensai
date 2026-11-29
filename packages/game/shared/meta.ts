@@ -46,6 +46,7 @@ export interface UnlockDefinition {
 
 export const UNLOCKS: readonly UnlockDefinition[] = [
   { id: "hero:Cavegirl", kind: "hero", name: "Cavegirl", description: "Unlock the archer hero and her hunter talent tree.", cost: 40, heroId: "Cavegirl" },
+  { id: "hero:Hero", kind: "hero", name: "Hero", description: "Unlock the brawler hero and his Way of the Fist talent tree.", cost: 60, heroId: "Hero" },
   { id: "draft:extra_choice", kind: "draftChoice", name: "Wider Draft", description: "Augment drafts offer 4 choices instead of 3.", cost: 80 },
   {
     id: "pool:arcane",

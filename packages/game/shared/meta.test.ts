@@ -56,6 +56,8 @@ describe("unlock catalog", () => {
     expect(isHeroUnlocked("NinjaDark", [])).toBe(true);
     expect(isHeroUnlocked("Cavegirl", [])).toBe(false);
     expect(isHeroUnlocked("Cavegirl", ["hero:Cavegirl"])).toBe(true);
+    expect(isHeroUnlocked("Hero", [])).toBe(false);
+    expect(isHeroUnlocked("Hero", ["hero:Hero"])).toBe(true);
     expect(draftChoiceCount([])).toBe(3);
     expect(draftChoiceCount(["draft:extra_choice"])).toBe(4);
     expect(getUnlock("nope")).toBeUndefined();
