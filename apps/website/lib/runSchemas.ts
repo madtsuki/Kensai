@@ -1,10 +1,15 @@
 import { z } from "zod";
 import { RUN_MODES } from "@kensai/db/schema";
 import { runLogSchema } from "@kensai/game/shared/runLog";
+import { MIN_TIER, tierSchema } from "@kensai/game/shared/loot/tiers";
+import { loadoutRequestSchema } from "@/lib/loot";
 
 export const startRunSchema = z.object({
   heroId: z.string().min(1).max(40),
   mode: z.enum(RUN_MODES).default("standard"),
+  /** Ignored for daily runs (always tier 1, no gear). */
+  tier: tierSchema.default(MIN_TIER),
+  loadout: loadoutRequestSchema,
 });
 
 /** The client sends only the log; the server computes the score. */

@@ -1,6 +1,6 @@
 import { desc, eq } from "drizzle-orm";
 import { getDb } from "@kensai/db";
-import { accounts, events, playerProfiles, runs, users, userSettings } from "@kensai/db/schema";
+import { accounts, events, playerItems, playerProfiles, runs, users, userSettings } from "@kensai/db/schema";
 import { handleRoute, jsonError } from "@/lib/api";
 import { isGuestEmail } from "@/lib/auth";
 import { currentUser } from "@/lib/profiles";
@@ -30,7 +30,7 @@ export async function GET() {
       .limit(1);
     if (!user) return jsonError(404, "User not found");
 
-    const [profile, settings, runRows, eventRows, linkedAccounts] = await Promise.all([
+    const [profile, settings, runRows, eventRows, linkedAccounts, itemRows] = await Promise.all([
       db.select().from(playerProfiles).where(eq(playerProfiles.userId, userId)).limit(1),
       db.select().from(userSettings).where(eq(userSettings.userId, userId)).limit(1),
       db.select().from(runs).where(eq(runs.userId, userId)).orderBy(desc(runs.startedAt)),
@@ -43,6 +43,7 @@ export async function GET() {
         .select({ provider: accounts.providerId, createdAt: accounts.createdAt })
         .from(accounts)
         .where(eq(accounts.userId, userId)),
+      db.select().from(playerItems).where(eq(playerItems.userId, userId)).orderBy(desc(playerItems.createdAt)),
     ]);
 
     const body = {
@@ -53,6 +54,7 @@ export async function GET() {
       profile: profile[0] ?? null,
       settings: settings[0]?.settings ?? null,
       runs: runRows,
+      items: itemRows,
       events: eventRows,
     };
     return new Response(JSON.stringify(body, null, 2), {

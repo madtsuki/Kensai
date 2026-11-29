@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { floorSeedFor, rngSeedFor } from "./runSeeds";
+import { floorSeedFor, lootSeedFor, rngSeedFor } from "./runSeeds";
 
 describe("run seeds", () => {
   it("are stable for the same run seed and secret", () => {
@@ -14,5 +14,20 @@ describe("run seeds", () => {
 
   it("depend on the secret", () => {
     expect(floorSeedFor("RUN", 1, "secret")).not.toBe(floorSeedFor("RUN", 1, "other"));
+  });
+});
+
+describe("loot seeds", () => {
+  it("are stable, per floor and per run, and never the client's rng seed", () => {
+    expect(lootSeedFor("RUN", "id-1", 1, "secret")).toBe(lootSeedFor("RUN", "id-1", 1, "secret"));
+    const seeds = new Set([
+      lootSeedFor("RUN", "id-1", 1, "secret"),
+      lootSeedFor("RUN", "id-1", 2, "secret"),
+      lootSeedFor("RUN", "id-2", 1, "secret"),
+      rngSeedFor("RUN", "secret"),
+      floorSeedFor("RUN", 1, "secret"),
+    ]);
+    expect(seeds.size).toBe(5);
+    expect(lootSeedFor("RUN", "id-1", 1, "secret")).not.toBe(lootSeedFor("RUN", "id-1", 1, "other"));
   });
 });

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { BALANCE } from "../../content/balance";
 import type { Rarity } from "../../content/augments";
+import { loadoutDamageFactor, type Loadout } from "./items";
 
 /**
  * Difficulty tiers. Tier 1 is the base game; each tier above scales enemies up
@@ -49,4 +50,12 @@ export function nextMaxTier(currentMax: number, playedTier: number, victory: boo
   const current = clampTier(currentMax);
   if (!victory || clampTier(playedTier) < current) return current;
   return clampTier(current + 1);
+}
+
+/**
+ * How overgeared a run is: the loadout's melee damage factor over the tier's
+ * enemy HP multiplier, never below 1. The server loosens pace signals by it.
+ */
+export function gearPower(loadout: Loadout, tier: number): number {
+  return Math.max(1, loadoutDamageFactor(loadout) / getTier(tier).enemyHpMultiplier);
 }

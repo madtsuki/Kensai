@@ -6,10 +6,13 @@ import { handleRoute, jsonError } from "@/lib/api";
 import { BOARDS, isValidDay, utcDate, weekRange } from "@/lib/boards";
 import { currentUser } from "@/lib/profiles";
 import { visibleToViewer } from "@/lib/shadowban";
+import { MIN_TIER, tierSchema } from "@kensai/game/shared/loot/tiers";
 
 const querySchema = z.object({
   board: z.enum(BOARDS).default("alltime"),
   mode: z.enum(RUN_MODES).default("standard"),
+  /** Standard boards are split by difficulty tier; daily runs are always tier 1. */
+  tier: z.coerce.number().pipe(tierSchema).default(MIN_TIER),
   date: z.string().refine(isValidDay).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(10),
 });
@@ -24,7 +27,7 @@ const rowSchema = z.object({
 
 /**
  * Best score per player on a board: daily (one UTC day), weekly (Mon-Sun) or
- * all-time, per mode. Display names only, never emails. An account's chosen
+ * all-time, per mode and (standard) tier. Display names only, never emails. An account's chosen
  * name shows once its email is verified (masked until then, matching
  * maskedDisplayName in lib/displayName.ts); guest names are generated.
  * Flagged runs and shadowbanned players show only to themselves (lib/shadowban.ts).
@@ -33,8 +36,9 @@ export async function GET(request: Request) {
   return handleRoute(async () => {
     const params = Object.fromEntries(new URL(request.url).searchParams);
     const parsed = querySchema.safeParse(params);
-    if (!parsed.success) return jsonError(400, "Invalid query: board, mode, date (YYYY-MM-DD), limit");
+    if (!parsed.success) return jsonError(400, "Invalid query: board, mode, tier (1-5), date (YYYY-MM-DD), limit");
     const { board, mode, limit } = parsed.data;
+    const tier = mode === "daily" ? MIN_TIER : parsed.data.tier;
     const day = parsed.data.date ?? utcDate();
     const viewer = await currentUser();
 
@@ -54,7 +58,7 @@ export async function GET(request: Request) {
           COALESCE((r.result->>'revives')::int, 0) > 0 AS revived
         FROM runs r
         JOIN users u ON u.id = r.user_id
-        WHERE r.status = 'submitted' AND r.mode = ${mode} ${dateFilter} AND ${visibleToViewer(viewer?.id ?? null)}
+        WHERE r.status = 'submitted' AND r.mode = ${mode} AND r.tier = ${tier} ${dateFilter} AND ${visibleToViewer(viewer?.id ?? null)}
         ORDER BY r.user_id, r.score DESC, r.ended_at ASC
       ) best
       ORDER BY best.score DESC, best.ended_at ASC
@@ -76,6 +80,6 @@ export async function GET(request: Request) {
         },
       ];
     });
-    return Response.json({ board, mode, date: board === "alltime" ? null : day, leaderboard });
+    return Response.json({ board, mode, tier, date: board === "alltime" ? null : day, leaderboard });
   });
 }

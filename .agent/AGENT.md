@@ -159,6 +159,7 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `packages/game/state/types.ts` | Run counters, initial talent ranks |
 | `packages/game/services/ApiService.ts`, `packages/api-client/apiFetch.ts` | All API calls go through here; `apiFetch` adds the API base URL (`NEXT_PUBLIC_API_BASE_URL`) and the bearer token |
 | `packages/game/ui/` | HUD (HP, level/XP, shield, gold), Minimap, TalentTreeOverlay (also the floor-complete screen), DraftOverlay, PauseOverlay, DamageNumbers, MedalToast, OverlayKit |
+| `packages/game/shared/loot/`, `apps/website/lib/loot.ts` | Persistent loot: difficulty tiers (`tiers.ts`: enemy scaling, item level ranges, rarity weights, tier unlock on victory, `gearPower`), weapon and relic bases (`catalog.ts`), item rolls, stat modifiers and relic power (`items.ts`), per-floor drop rolls from a server-only seed (`rollDrops.ts`, `lootSeedFor` in `apps/website/lib/runSeeds.ts`), banked drops from the checkpoints (`banked.ts`: a floor banks on its boss clear). Server helpers: loadout check, inventory cap, grants, salvage |
 | `packages/game/shared/medals.ts`, `packages/game/state/MedalTracker.ts` | Medals (multi-kill chains, rampage streaks, untouchable/flawless rooms, last breath, shadow strike): ids, rarity, rules (`MEDAL_RULES`); the tracker turns kills, damage, dodges and room clears into medals. RunState logs them per room (`RoomLog.medals`), emits `"medal-earned"` and sends each room's counts with its clear checkpoint |
 | `packages/game/builds/` | Augment drafting (`draft.ts`), `AugmentRuntime` (subscribes augment hooks), `AugmentEffects` interface the scene implements |
 | `packages/game/content/augments.ts` | ~27 augments: rarity, tags, stacks, stat bonuses and/or hook behaviors; shop prices |
@@ -340,13 +341,14 @@ The project uses:
 
 | Event | API Call |
 |-------|----------|
-| Hero picked in HeroSelectScene | `POST /api/runs` `{ heroId, mode }` → `{ runId, seed, floorSeed, boardDate }`; standard = random seed, daily = the UTC day's seed. The stored seed stays on the server: `seed` drives the client's random streams, `floorSeed` is floor 1 (`apps/website/lib/runSeeds.ts`) |
-| Room entered or cleared (ranked runs) | `POST /api/runs/:id/checkpoint` `{ seq, kind, floor, roomId, medals? }` (medal counts only on clears), queued in order by `RunState` (`packages/game/state/CheckpointQueue.ts`); the server stamps its own time and checks it (`packages/game/shared/validation/checkpoints.ts`). A boss clear returns `nextFloorSeed`. A checkpoint that can't be delivered makes the run unranked (never submitted) |
-| Run ends (death, quit, victory) | `POST /api/runs/:id/complete` with `RunState.toRunLog()`; the server regenerates floors, checks the log against the stored checkpoints, validates (`packages/game/shared/validation/validateRun.ts`) and computes the score → rank, score, souls |
-| Page load (/kensai) | `GET /api/profile` → souls and unlocks into `MetaState` |
+| Hero picked in HeroSelectScene | `POST /api/runs` `{ heroId, mode, tier?, loadout?: { weapon?, relic? } }` → `{ runId, seed, floorSeed, boardDate, tier, loadout }`; standard = random seed, daily = the UTC day's seed. Standard runs check the tier against `player_profiles.max_tier` and copy the owned items onto the run; daily runs are tier 1 with no gear. The stored seed stays on the server: `seed` drives the client's random streams, `floorSeed` is floor 1 (`apps/website/lib/runSeeds.ts`) |
+| Room entered or cleared (ranked runs) | `POST /api/runs/:id/checkpoint` `{ seq, kind, floor, roomId, medals? }` (medal counts only on clears), queued in order by `RunState` (`packages/game/state/CheckpointQueue.ts`); the server stamps its own time and checks it (`packages/game/shared/validation/checkpoints.ts`). A boss clear returns `nextFloorSeed` and, on standard runs, `floorDrops` (a preview of the floor's banked loot). A checkpoint that can't be delivered makes the run unranked (never submitted) |
+| Run ends (death, quit, victory) | `POST /api/runs/:id/complete` with `RunState.toRunLog()`; the server regenerates floors, checks the log against the stored checkpoints, validates (`packages/game/shared/validation/validateRun.ts`) and computes the score → rank (on its mode and tier board), score, souls, `drops` (banked loot granted), `salvageSouls`, `maxTier` |
+| Page load (/kensai) | `GET /api/profile` → souls, unlocks, items and max tier into `MetaState` |
+| Item salvaged (profile page) | `POST /api/profile/salvage` `{ itemId }` → souls (`BALANCE.loot.salvageSouls`) |
 | Unlock bought (hero select or profile page) | `POST /api/profile/unlock` (exclusives with a medal `requirement` are refused: they are earned, never bought) |
 | Account (auth pages, profile page) | Better Auth through `authClient`: `signUp.email`, `signIn.email`, `signIn.social`, `signIn.anonymous`, `requestPasswordReset`, `resetPassword`, `sendVerificationEmail`, `revokeOtherSessions`, `signOut`. Ours: `PATCH /api/account` (rename), `DELETE /api/account` (`{ confirm: "DELETE" }`), `GET /api/account/export` |
-| Stats page, menu leaderboard | `GET /api/runs` (history), `GET /api/leaderboard?board=daily|weekly|alltime&mode=standard|daily&date=&limit=` (best per player; flagged runs and shadowbanned players only show to themselves) |
+| Stats page, menu leaderboard | `GET /api/runs` (history), `GET /api/leaderboard?board=daily|weekly|alltime&mode=standard|daily&tier=1-5&date=&limit=` (best per player per tier; flagged runs and shadowbanned players only show to themselves) |
 
 ### Database
 
@@ -357,8 +359,9 @@ The project uses:
 | `accounts` | Sign-in methods per user: `credential` (scrypt password hash), `google`, `discord` |
 | `verifications` | Email verification and password reset values |
 | `auth_rate_limits` | Better Auth's per-IP limits on `/api/auth/*` |
-| `runs` | One row per run: seed (server only), mode, hero, status (active → submitted/rejected), result, score, souls, server-timestamped `checkpoints`, `suspicion` report, `flagged` (hidden from others' boards) |
-| `player_profiles` | Souls, unlocks, stat totals (incl. fighting rooms cleared), lifetime medal totals per user |
+| `runs` | One row per run: seed (server only), mode, hero, `tier`, `loadout` (items equipped at start), status (active → submitted/rejected), result, score, souls, server-timestamped `checkpoints`, `suspicion` report, `flagged` (hidden from others' boards) |
+| `player_profiles` | Souls, unlocks, stat totals (incl. fighting rooms cleared), lifetime medal totals, `max_tier` per user |
+| `player_items` | Loot a player owns: base, slot, rarity, item level, quality, extra lines. Granted on submit for unflagged standard runs (one row per run, floor and drop); over the inventory cap drops become souls. Flagging a run on `admin/flags` deletes its items |
 | `pending_rewards` | Exclusive unlocks earned with medals, on hold until `grant_at`; one per user and unlock |
 | `user_settings` | Game settings JSON |
 | `rate_limits` | Token buckets (`apps/website/lib/rateLimit.ts`) for run start/checkpoint/complete, per-email sign-in and password reset, unlocks, account changes and export |

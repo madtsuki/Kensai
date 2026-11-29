@@ -99,6 +99,13 @@
       "when": 1795902174005,
       "tag": "0013_medals",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1795911907245,
+      "tag": "0014_loot",
+      "breakpoints": true
     }
   ]
 }

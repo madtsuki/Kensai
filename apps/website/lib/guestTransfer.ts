@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import type { Database } from "@kensai/db";
-import { events, pendingRewards, playerProfiles, runs, users, userSettings } from "@kensai/db/schema";
+import { events, pendingRewards, playerItems, playerProfiles, runs, users, userSettings } from "@kensai/db/schema";
 
 export interface GuestTransferInput {
   readonly guestId: string;
@@ -20,7 +20,7 @@ export function shouldTransferGuest(input: GuestTransferInput): boolean {
 
 /**
  * Called from the anonymous plugin's onLinkAccount, before Better Auth deletes
- * the guest row. Moves runs, souls, unlocks, medals, pending rewards, settings and analytics events,
+ * the guest row. Moves runs, souls, unlocks, medals, pending rewards, items, settings and analytics events,
  * and a shadowban (signing up must not clear one).
  * Returns true when data moved.
  */
@@ -36,6 +36,7 @@ export async function transferGuestData(db: Database, guestId: string, newUserId
     await transaction.update(runs).set({ userId: newUserId }).where(eq(runs.userId, guestId));
     await transaction.update(playerProfiles).set({ userId: newUserId }).where(eq(playerProfiles.userId, guestId));
     await transaction.update(pendingRewards).set({ userId: newUserId }).where(eq(pendingRewards.userId, guestId));
+    await transaction.update(playerItems).set({ userId: newUserId }).where(eq(playerItems.userId, guestId));
     const [guestSettings] = await transaction
       .select({ userId: userSettings.userId })
       .from(userSettings)

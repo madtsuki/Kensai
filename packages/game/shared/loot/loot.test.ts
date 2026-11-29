@@ -15,7 +15,7 @@ import {
   type ItemRoll,
 } from "./items";
 import { rollFloorDrops } from "./rollDrops";
-import { TIER_COUNT, clampTier, getTier, nextMaxTier } from "./tiers";
+import { TIER_COUNT, clampTier, gearPower, getTier, nextMaxTier } from "./tiers";
 
 const ROOMS = ["r1", "r2", "r3", "r4", "r5", "r6"];
 
@@ -154,5 +154,14 @@ describe("rollFloorDrops", () => {
       return legendary / total;
     };
     expect(legendaryShare(TIER_COUNT)).toBeGreaterThan(legendaryShare(1));
+  });
+});
+
+describe("gearPower", () => {
+  it("is 1 without gear and drops as the tier rises", () => {
+    expect(gearPower(EMPTY_LOADOUT, 1)).toBe(1);
+    const strong = { weapon: { ...katana({ itemLevel: 500, rarity: "legendary" }), id: "w" }, relic: null };
+    expect(gearPower(strong, 1)).toBeGreaterThan(gearPower(strong, 5));
+    expect(gearPower(strong, 5)).toBeGreaterThanOrEqual(1);
   });
 });

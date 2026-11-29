@@ -130,3 +130,24 @@ describe("maxScoreForRun", () => {
     expect(maxScoreForRun(log, planFor)).toBeGreaterThanOrEqual(score);
   });
 });
+
+describe("assessRun with gear", () => {
+  const mostlyFast = () =>
+    run((index, planned) => ({
+      room: { kills: planned, damageTaken: 2 + index, attacks: planned * 4 + index, hits: planned * 3, dodges: index % 3 },
+      clearRatio: index % 5 < 3 ? 1.05 : 2.5 + index * 0.3,
+    }));
+
+  it("loosens the fast-clear flag for overgeared runs", () => {
+    const { log, timings, score } = mostlyFast();
+    expect(assessRun(log, timings, score, planFor).flags).toContain("fast_clears");
+    const geared = assessRun(log, timings, score, planFor, null, 2);
+    expect(geared.flags).not.toContain("fast_clears");
+    expect(geared.features.gearPower).toBe(2);
+  });
+
+  it("caps how much gear can loosen the flags", () => {
+    const { log, timings, score } = run((_index, _planned, cap) => ({ room: { kills: cap }, clearRatio: 1 }));
+    expect(assessRun(log, timings, score, planFor, null, 50).flags).toContain("fast_clears");
+  });
+});

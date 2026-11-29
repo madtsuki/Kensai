@@ -16,6 +16,7 @@ export const RATE_LIMITS = {
   /** Two per room (enter, clear); a fast player clears a room every few seconds. */
   runCheckpoint: { capacity: 60, refillPerSecond: 1 },
   unlock: { capacity: 20, refillPerSecond: 20 / 60 },
+  salvage: { capacity: 30, refillPerSecond: 30 / 60 },
   signInEmail: { capacity: 5, refillPerSecond: 5 / 900 },
   passwordResetEmail: { capacity: 3, refillPerSecond: 3 / 3600 },
   accountUpdate: { capacity: 10, refillPerSecond: 10 / 600 },

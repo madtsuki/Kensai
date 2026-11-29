@@ -18,6 +18,9 @@ import type { RunLog } from "@kensai/game/shared/runLog";
 import type { RecordedCheckpoint } from "@kensai/game/shared/validation/checkpoints";
 import type { SuspicionReport } from "@kensai/game/shared/validation/suspicion";
 import type { MedalCounts } from "@kensai/game/shared/medals";
+import type { ItemRoll, Loadout } from "@kensai/game/shared/loot/items";
+import type { ItemSlot } from "@kensai/game/shared/loot/catalog";
+import type { Rarity } from "@kensai/game/content/augments";
 
 export const users = pgTable(
   "users",
@@ -132,6 +135,10 @@ export const runs = pgTable(
     mode: text("mode").$type<RunMode>().notNull().default("standard"),
     boardDate: date("board_date"),
     heroId: text("hero_id").notNull(),
+    /** Difficulty tier (shared/loot/tiers.ts); always 1 for daily runs. */
+    tier: integer("tier").notNull().default(1),
+    /** Equipped items, copied from player_items at run start; null for daily runs and older rows. */
+    loadout: jsonb("loadout").$type<Loadout>(),
     startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
     endedAt: timestamp("ended_at", { withTimezone: true }),
     status: text("status").$type<RunStatus>().notNull().default("active"),
@@ -150,6 +157,7 @@ export const runs = pgTable(
   (table) => [
     index("runs_user_id_idx").on(table.userId),
     index("runs_status_score_idx").on(table.status, table.score.desc()),
+    index("runs_mode_tier_score_idx").on(table.status, table.mode, table.tier, table.score.desc()),
   ]
 );
 
@@ -173,6 +181,8 @@ export const playerProfiles = pgTable("player_profiles", {
   statsTotals: jsonb("stats_totals").$type<StatsTotals>(),
   /** Lifetime medals from unflagged runs (checkpointed rooms only). */
   medalTotals: jsonb("medal_totals").$type<MedalCounts>().notNull().default(sql`'{}'::jsonb`),
+  /** Highest difficulty tier unlocked: a victory on it unlocks the next (shared/loot/tiers.ts). */
+  maxTier: integer("max_tier").notNull().default(1),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -201,6 +211,35 @@ export const pendingRewards = pgTable(
   (table) => [uniqueIndex("pending_rewards_user_unlock_idx").on(table.userId, table.unlockId)]
 );
 
+/**
+ * Loot a player owns. Rolled on the server from the run seed for floors whose boss
+ * clear is checkpointed (shared/loot/rollDrops.ts) and granted when the run is
+ * submitted unflagged. (run_id, floor, drop_index) keeps a grant idempotent.
+ */
+export const playerItems = pgTable(
+  "player_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    baseId: text("base_id").notNull(),
+    slot: text("slot").$type<ItemSlot>().notNull(),
+    rarity: text("rarity").$type<Rarity>().notNull(),
+    itemLevel: integer("item_level").notNull(),
+    quality: real("quality").notNull(),
+    extras: jsonb("extras").$type<ItemRoll["extras"]>().notNull().default(sql`'[]'::jsonb`),
+    runId: uuid("run_id").references(() => runs.id, { onDelete: "set null" }),
+    floor: integer("floor").notNull(),
+    dropIndex: integer("drop_index").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("player_items_user_id_idx").on(table.userId),
+    uniqueIndex("player_items_run_drop_idx").on(table.runId, table.floor, table.dropIndex),
+  ]
+);
+
 export const userSettings = pgTable("user_settings", {
   userId: uuid("user_id")
     .primaryKey()
@@ -220,6 +259,7 @@ export type Run = typeof runs.$inferSelect;
 export type NewRun = typeof runs.$inferInsert;
 export type PlayerProfile = typeof playerProfiles.$inferSelect;
 export type PendingReward = typeof pendingRewards.$inferSelect;
+export type PlayerItem = typeof playerItems.$inferSelect;
 /** Product analytics events (run_start, room_clear, death, ad_completed, ...). */
 export const events = pgTable(
   "events",

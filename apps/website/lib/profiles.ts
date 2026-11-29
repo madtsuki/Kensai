@@ -5,6 +5,8 @@ import type { Database } from "@kensai/db";
 import { accounts, playerProfiles, users, type PlayerProfile, type StatsTotals } from "@kensai/db/schema";
 import type { MedalCounts } from "@kensai/game/shared/medals";
 import { loadPendingRewards, settleDueRewards, type PendingRewardView } from "@/lib/rewards";
+import { loadItems } from "@/lib/loot";
+import type { ItemInstance } from "@kensai/game/shared/loot/items";
 
 export const EMPTY_TOTALS: StatsTotals = { runs: 0, kills: 0, victories: 0, bestScore: 0, deepestFloor: 0 };
 
@@ -52,6 +54,10 @@ export interface ProfileView {
   readonly medalTotals: MedalCounts;
   /** Exclusive unlocks earned but still on hold. */
   readonly pendingRewards: readonly PendingRewardView[];
+  /** Loot the player owns (shared/loot). */
+  readonly items: readonly ItemInstance[];
+  /** Highest difficulty tier unlocked. */
+  readonly maxTier: number;
 }
 
 export async function loadProfileView(db: Database, userId: string): Promise<ProfileView | null> {
@@ -82,6 +88,8 @@ export async function loadProfileView(db: Database, userId: string): Promise<Pro
     totals: profile.statsTotals ?? EMPTY_TOTALS,
     medalTotals: profile.medalTotals,
     pendingRewards: await loadPendingRewards(db, userId),
+    items: await loadItems(db, userId),
+    maxTier: profile.maxTier,
   };
 }
 
