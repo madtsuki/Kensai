@@ -34,6 +34,7 @@ Offline builds (itch.io) have no server: features that need the API show "online
 | Tier select | — | Hero select | Done (a run setting, game only) |
 | Audio, screen shake, high-contrast warnings | `/kensai/settings` | Menu → Settings; also Pause → Settings in a run | Done |
 | Aim mode, key bindings | `/kensai/settings` | Menu → Settings | Done |
+| Touch controls (button size, left-handed) | `/kensai/settings` | Menu → Settings → Touch controls (touch devices; key bindings tab elsewhere) | Done |
 | Controls reference, replay tutorial | — | Menu → Controls | Done (game only) |
 
 Update this table when either side gains or loses a feature.

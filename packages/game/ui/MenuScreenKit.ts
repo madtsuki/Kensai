@@ -71,9 +71,11 @@ export class MenuScreenKit extends OverlayKit {
         underline.fillStyle(NEON.pink, 1).fillRect(-text.width / 2 - 12, 0, text.width + 24, 2);
         return;
       }
-      this.clickable(text, () => onSelect(tab.id));
-      text.on("pointerover", () => text.setColor(NEON.text.bright));
-      text.on("pointerout", () => text.setColor(NEON.text.idle));
+      // A padded hit area: the label alone is a small target for a thumb.
+      const hitArea = this.add(this.scene.add.zone(x, STYLE.tabsY, text.width + 32, text.height + 20).setInteractive({ useHandCursor: true }));
+      hitArea.on("pointerdown", () => onSelect(tab.id));
+      hitArea.on("pointerover", () => text.setColor(NEON.text.bright));
+      hitArea.on("pointerout", () => text.setColor(NEON.text.idle));
     });
     return right;
   }

@@ -51,6 +51,16 @@ describe("parseSettingsLenient", () => {
     expect(parsed.screenShake).toBe(true);
   });
 
+  it("defaults touch controls for older saved settings and keeps valid ones", () => {
+    const older = gameSettingsSchema.parse({ ...DEFAULT_SETTINGS, touchButtonSize: undefined, touchLeftHanded: undefined });
+    expect(older.touchButtonSize).toBe("normal");
+    expect(older.touchLeftHanded).toBe(false);
+    const lenient = parseSettingsLenient({ touchButtonSize: "huge", touchLeftHanded: true });
+    expect(lenient.touchButtonSize).toBe("normal");
+    expect(lenient.touchLeftHanded).toBe(true);
+    expect(parseSettingsLenient({ touchButtonSize: "large" }).touchButtonSize).toBe("large");
+  });
+
   it("migrates the legacy shoot binding to attack", () => {
     const parsed = parseSettingsLenient({ keybindings: { shoot: 75 } });
     expect(parsed.keybindings.attack).toBe(75);

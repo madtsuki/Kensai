@@ -21,6 +21,8 @@ import {
   AIM_MODE_TEXT,
   KEYBINDING_ACTIONS,
   KEYBINDING_LABELS,
+  TOUCH_BUTTON_SIZE_TEXT,
+  TOUCH_BUTTON_SIZES,
   type GameSettings,
   type KeybindingAction,
 } from "@kensai/settings/settings";
@@ -172,6 +174,45 @@ export default function SettingsPage() {
               onClick={() => persist({ ...settings, highContrastTelegraphs: !settings.highContrastTelegraphs })}
             >
               {settings.highContrastTelegraphs ? "On" : "Off"}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Touch controls</CardTitle>
+          <CardDescription>
+            On-screen buttons on phones and tablets. Changes apply from your next run.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex items-center justify-between gap-4">
+            <Label>Button size</Label>
+            <div className="flex gap-2">
+              {TOUCH_BUTTON_SIZES.map((size) => (
+                <Button
+                  key={size}
+                  variant={settings.touchButtonSize === size ? "default" : "outline"}
+                  size="sm"
+                  aria-pressed={settings.touchButtonSize === size}
+                  onClick={() => persist({ ...settings, touchButtonSize: size })}
+                >
+                  {TOUCH_BUTTON_SIZE_TEXT[size].label}
+                </Button>
+              ))}
+            </div>
+          </div>
+          <div className="flex items-center justify-between gap-4">
+            <Label htmlFor="left-handed">Left-handed (buttons left, joystick right)</Label>
+            <Button
+              id="left-handed"
+              variant={settings.touchLeftHanded ? "default" : "outline"}
+              size="sm"
+              aria-pressed={settings.touchLeftHanded}
+              onClick={() => persist({ ...settings, touchLeftHanded: !settings.touchLeftHanded })}
+            >
+              {settings.touchLeftHanded ? "On" : "Off"}
             </Button>
           </div>
         </CardContent>

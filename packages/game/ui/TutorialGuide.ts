@@ -10,7 +10,7 @@ import { isTouchDevice } from "../input/touch";
 function touchHint(step: TutorialStep): string {
   switch (step) {
     case "move":
-      return "Move: drag on the left side of the screen";
+      return `Move: drag on the ${getSettings().touchLeftHanded ? "right" : "left"} side of the screen`;
     case "slash":
       return "Slash with ATK";
     case "throw":

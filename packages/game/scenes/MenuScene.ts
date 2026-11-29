@@ -10,6 +10,7 @@ import { heroAnimationPrefix, PLAYER_CHARACTER_ID, V1_HERO_IDS } from "../conten
 import type { HeroSelectData } from "./HeroSelectScene";
 import { onSceneTeardown } from "./sceneTeardown";
 import { uiFontSize } from "../ui/phoneLayout";
+import { isTouchDevice } from "../input/touch";
 import { NeonBackdrop } from "../ui/NeonBackdrop";
 
 const STYLE = MAIN_MENU_STYLE;
@@ -164,7 +165,7 @@ export class MenuScene extends Phaser.Scene {
       { label: "Records", color: NEON.text.pink, hint: "Lifetime totals, medals, your account and past runs.", onClick: () => this.openScreen("RecordsScene") },
       { label: "Leaderboard", color: NEON.text.blue, hint: "Daily, weekly and all-time boards.", onClick: () => this.openLeaderboard() },
       { label: "Settings", color: NEON.text.bright, hint: "Audio, screen shake, aim mode and key bindings.", onClick: () => this.openScreen("SettingsScene") },
-      { label: "Controls", color: NEON.text.body, hint: "Keys, mouse and gamepad. Replay the tutorial.", onClick: () => this.openControls() },
+      { label: "Controls", color: NEON.text.body, hint: isTouchDevice() ? "On-screen controls and gamepad. Replay the tutorial." : "Keys, mouse and gamepad. Replay the tutorial.", onClick: () => this.openControls() },
     ];
     const list = STYLE.list;
     buttons.forEach((button, index) => {
@@ -210,7 +211,7 @@ export class MenuScene extends Phaser.Scene {
       .text(STYLE.list.x - 16, STYLE.hintY - 26, "", { fontSize: "14px", color: STYLE.hintColor, fontFamily: HUD_FONT_FAMILY })
       .setOrigin(0, 0.5);
     this.add
-      .text(STYLE.list.x - 16, STYLE.hintY, "↑ ↓  select     ENTER  confirm     click to choose", { fontSize: "12px", color: STYLE.keysColor, fontFamily: HUD_FONT_FAMILY })
+      .text(STYLE.list.x - 16, STYLE.hintY, isTouchDevice() ? "tap to choose" : "↑ ↓  select     ENTER  confirm     click to choose", { fontSize: "12px", color: STYLE.keysColor, fontFamily: HUD_FONT_FAMILY })
       .setOrigin(0, 0.5);
     this.add
       .text(width - 32, STYLE.hintY, "Ninja Adventure art · CC0", { fontSize: "11px", color: STYLE.keysColor, fontFamily: HUD_FONT_FAMILY })

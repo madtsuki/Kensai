@@ -1,6 +1,7 @@
 import * as Phaser from "phaser";
 import { joystickVector, touchInput, type TouchButton } from "../input/touch";
 import { enterFullscreen } from "./fullscreen";
+import { getSettings, TOUCH_BUTTON_SIZE_TEXT } from "@kensai/settings/settings";
 import { HUD_FONT_FAMILY, TOUCH_CONTROLS_STYLE } from "../config/ui";
 
 /** Where a button sits, in multiples of the base button radius. */
@@ -27,10 +28,11 @@ const BUTTONS: readonly ButtonSpec[] = [
   { id: "fullscreen", label: "[ ]", size: 0.45, anchor: { kind: "bottomCenter", offset: 1.2, bottom: 0.7 } },
 ];
 
-function anchorPosition(anchor: ButtonAnchor, base: number, width: number, height: number): { readonly x: number; readonly y: number } {
+/** Where a button sits; left-handed mirrors the right-hand cluster to the left edge. */
+function anchorPosition(anchor: ButtonAnchor, base: number, width: number, height: number, leftHanded = false): { readonly x: number; readonly y: number } {
   switch (anchor.kind) {
     case "bottomRight":
-      return { x: width - anchor.right * base, y: height - anchor.bottom * base };
+      return { x: leftHanded ? anchor.right * base : width - anchor.right * base, y: height - anchor.bottom * base };
     case "bottomCenter":
       return { x: width / 2 + anchor.offset * base, y: height - anchor.bottom * base };
     default: {
@@ -89,14 +91,16 @@ export class TouchControls {
 
   layout(): void {
     const style = TOUCH_CONTROLS_STYLE;
+    const settings = getSettings();
+    const leftHanded = settings.touchLeftHanded;
     const unit = this.unitsPerCssPixel();
-    const base = style.buttonRadiusCss * unit;
+    const base = style.buttonRadiusCss * TOUCH_BUTTON_SIZE_TEXT[settings.touchButtonSize].scale * unit;
     const width = this.scene.scale.width;
     const height = this.scene.scale.height;
 
     for (const { spec, circle, text } of this.buttonObjects) {
       const radius = base * spec.size;
-      const { x, y } = anchorPosition(spec.anchor, base, width, height);
+      const { x, y } = anchorPosition(spec.anchor, base, width, height, leftHanded);
       circle.setPosition(x, y).setRadius(radius);
       // The hit area is fixed at setInteractive time; rebuild it at the new size.
       circle.removeInteractive();
@@ -106,8 +110,10 @@ export class TouchControls {
 
     const top = style.topReservedCss * unit;
     this.joystickZone?.destroy();
+    // The joystick takes the side the buttons leave free.
+    const zoneWidth = width * style.joystickZoneWidth;
     this.joystickZone = this.scene.add
-      .zone(0, top, width * style.joystickZoneWidth, height - top)
+      .zone(leftHanded ? width - zoneWidth : 0, top, zoneWidth, height - top)
       .setOrigin(0, 0)
       .setInteractive();
     this.joystickZone.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, this.onJoystickDown, this);
