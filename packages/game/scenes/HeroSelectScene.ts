@@ -14,6 +14,7 @@ import { describeItem, itemName, type ItemInstance } from "../shared/loot/items"
 import { TIER_COUNT } from "../shared/loot/tiers";
 import { MenuScreenKit } from "../ui/MenuScreenKit";
 import { drawPanel } from "../ui/neon";
+import { TalentTreeOverlay } from "../ui/TalentTreeOverlay";
 
 export interface HeroSelectData {
   readonly mode: RunMode;
@@ -38,6 +39,7 @@ export class HeroSelectScene extends Phaser.Scene {
   private kit: MenuScreenKit | null = null;
   private notice = "";
   private mode: RunMode = "standard";
+  private talents: TalentTreeOverlay | null = null;
 
   constructor() {
     super({ key: "HeroSelectScene" });
@@ -51,9 +53,12 @@ export class HeroSelectScene extends Phaser.Scene {
   create() {
     this.starting = false;
     this.kit = new MenuScreenKit(this);
+    this.talents = new TalentTreeOverlay(this, { onClose: () => this.talents?.hide() });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.kit?.clear();
       this.kit = null;
+      this.talents?.destroy();
+      this.talents = null;
     });
     this.render();
   }
@@ -110,7 +115,17 @@ export class HeroSelectScene extends Phaser.Scene {
           })
           .setOrigin(0.5, 0)
       );
-      kit.label(x, centerY + 120, getTalentTree(hero.talentTreeId ?? "ninja").name.toUpperCase(), "10px", NEON.text.label).setLetterSpacing(3);
+      const tree = getTalentTree(hero.talentTreeId ?? "ninja");
+      kit.label(x, centerY + 112, tree.name.toUpperCase(), "10px", NEON.text.label).setLetterSpacing(3);
+      // Sits on top of the card, so it is hit first; stop the card from also starting the run.
+      const talentsLabel = kit.label(x, centerY + 130, "View talents  ›", "11px", HUD_ACCENT_COLOR).setInteractive({ useHandCursor: true });
+      talentsLabel.on("pointerover", () => talentsLabel.setShadow(0, 0, HUD_ACCENT_COLOR, 10, true, true));
+      talentsLabel.on("pointerout", () => talentsLabel.setShadow(0, 0, HUD_ACCENT_COLOR, 0, true, true));
+      talentsLabel.on("pointerdown", (...args: PointerDownArgs) => {
+        args[3].stopPropagation();
+        getAudioManager(this)?.playSfx("menuAccept");
+        this.talents?.show({ kind: "preview", treeId: tree.id, heroName: hero.displayName });
+      });
 
       if (unlocked) {
         const skins = ownedSkins(heroId, unlocks);

@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, Gamepad2, Settings, User } from "lucide-react";
+import { BarChart3, Gamepad2, Settings, Swords, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
   { href: "/kensai/game", label: "Game", icon: Gamepad2 },
+  { href: "/kensai/heroes", label: "Heroes", icon: Swords },
   { href: "/kensai/profile", label: "Profile", icon: User },
   { href: "/kensai/stats", label: "Stats", icon: BarChart3 },
   { href: "/kensai/settings", label: "Settings", icon: Settings },

@@ -29,6 +29,7 @@ Offline builds (itch.io) have no server: features that need the API show "online
 | Salvage | `/kensai/profile` | Menu → Armory | Done |
 | Unlock shop (heroes, drafts, augment pools, skins) | `/kensai/profile` | Menu → Armory → Unlocks; heroes also in hero select | Done |
 | Medal totals (with medal art), exclusive progress, pending rewards | `/kensai/profile` | Menu → Records → Medals | Done |
+| Heroes: stats, unlock cost, talent trees | `/kensai/heroes` | Hero select ("View talents"), in a run (T) | Done |
 | Skins | — | Hero select | Done |
 | Tier select | — | Hero select | Done (a run setting, game only) |
 | Audio, screen shake, high-contrast warnings | `/kensai/settings` | Menu → Settings; also Pause → Settings in a run | Done |

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getTalentValue, isTalentUnlocked, TALENT_TREES, talentModifiers, xpForNextLevel } from "./talents";
+import { formatTalentRanks, formatTalentValue, getTalentValue, isTalentUnlocked, TALENT_GRID_COLUMNS, TALENT_TREES, talentModifiers, xpForNextLevel } from "./talents";
 import { AUGMENTS, augmentModifiers, augmentPrice, getAugment, RARITIES } from "./augments";
 import { DEFAULT_HERO_PROFILE, HERO_PROFILES } from "./heroes";
 import { ALL_ENEMY_PROFILES } from "./enemies";
@@ -22,7 +22,37 @@ describe("talent trees", () => {
       }
       expect(tree.nodes.length).toBeGreaterThanOrEqual(9);
     });
+
+    it(`${tree.id}: lays out on the grid with arrows that never pass through another talent`, () => {
+      const cells = new Set(tree.nodes.map((node) => `${node.tier}:${node.column}`));
+      expect(cells.size).toBe(tree.nodes.length);
+      for (const node of tree.nodes) {
+        expect(node.column).toBeGreaterThanOrEqual(0);
+        expect(node.column).toBeLessThan(TALENT_GRID_COLUMNS);
+        expect(node.icon).toMatch(/^Ui\/Skill Icon\/.+\.png$/);
+        for (const requirement of node.requires) {
+          const required = tree.nodes.find((candidate) => candidate.id === requirement);
+          if (required === undefined) throw new Error("missing node");
+          // Arrows go straight down, or one column across between adjacent tiers.
+          if (required.column === node.column) {
+            for (let tier = required.tier + 1; tier < node.tier; tier += 1) expect(cells.has(`${tier}:${node.column}`)).toBe(false);
+          } else {
+            expect(node.tier - required.tier).toBe(1);
+            expect(Math.abs(node.column - required.column)).toBe(1);
+          }
+        }
+      }
+    });
   }
+
+  it("formats talent values for players", () => {
+    const swift = TALENT_TREES["ninja"]?.nodes.find((node) => node.id === "swift");
+    const health = TALENT_TREES["ninja"]?.nodes.find((node) => node.id === "extra_health");
+    if (swift === undefined || health === undefined) throw new Error("missing node");
+    expect(formatTalentValue(swift, 1)).toBe("+10%");
+    expect(formatTalentRanks(swift)).toBe("+10% / +22% / +40%");
+    expect(formatTalentValue(health, 2)).toBe("+2");
+  });
 
   it("locks nodes until a prerequisite has a rank", () => {
     const tree = TALENT_TREES["ninja"];

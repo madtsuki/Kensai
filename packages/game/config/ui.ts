@@ -231,6 +231,36 @@ export const OVERLAY_STYLE = {
   buttonHoverAlpha: 0.24,
 } as const;
 
+/**
+ * Talent tree (TalentTreeOverlay): icon slots on a grid, arrows from each
+ * prerequisite, a rank badge per slot and a detail panel for the hovered talent.
+ */
+export const TALENT_TREE_STYLE = {
+  slotSize: 54,
+  columnGap: 30,
+  rowGap: 44,
+  iconScale: 2,
+  detailWidth: 280,
+  /** Space left of the grid for the tier numerals. */
+  tierGutter: 40,
+  treePadding: 22,
+  /** Slot frames: lit (learned or learnable), maxed and locked. */
+  litColor: NEON.teal,
+  maxedColor: NEON.gold,
+  lockedColor: NEON.divider,
+  slotFill: NEON.ink,
+  lockedIconAlpha: 0.28,
+  lockedIconTint: 0x8080a8,
+  idleIconAlpha: 0.7,
+  /** Arrows: lit once the prerequisite has a rank. */
+  arrowLitColor: NEON.teal,
+  arrowIdleColor: 0x4a3a66,
+  arrowWidth: 3,
+  badgeWidth: 30,
+  badgeHeight: 15,
+  tierNumerals: ["I", "II", "III"],
+} as const;
+
 /** Main menu (MenuScene): neon grid floor, embers, title, menu list and hero showcase. */
 export const MAIN_MENU_STYLE = {
   backdrop: {

@@ -16,6 +16,7 @@ import { PICKUP_TEXTURES } from "../entities/Pickup";
 import { AUGMENT_ICON_IDS, AUGMENT_ICONS, augmentIconKey } from "../content/augments";
 import { MEDAL_ICONS, medalIconKey } from "../content/medalIcons";
 import { MEDAL_IDS } from "../shared/medals";
+import { talentIconKey, talentIconPaths } from "../content/talents";
 import { ITEM_BASES, itemIconKey } from "../shared/loot/catalog";
 import { assetPath } from "../loaders/assetPath";
 import { ALL_ENEMY_PROFILES } from "../content/enemies";
@@ -70,6 +71,9 @@ export class BootScene extends Phaser.Scene {
     }
     for (const medal of MEDAL_IDS) {
       this.load.image(medalIconKey(medal), assetPath(MEDAL_ICONS[medal]));
+    }
+    for (const path of talentIconPaths()) {
+      this.load.image(talentIconKey(path), assetPath(path));
     }
     for (const base of ITEM_BASES) {
       this.load.image(itemIconKey(base.id), assetPath(base.icon));
