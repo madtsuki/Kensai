@@ -371,6 +371,8 @@ export const MAIN_MENU_STYLE = {
     sideSpacing: 120,
     haloRadius: 170,
     haloColor: 0x00d4aa,
+    /** Heroes sort by y inside [depth, depth + 1), below every modal (OverlayKit cards sit at 200+). */
+    depth: 2,
   },
   souls: {
     x: 1180,
