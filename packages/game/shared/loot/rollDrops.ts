@@ -1,7 +1,7 @@
 import { createRng, type Rng } from "../../core/rng";
 import { RARITIES, type Rarity } from "../../content/augments";
 import { BALANCE } from "../../content/balance";
-import { EXTRA_LINES, EXTRA_LINE_IDS, ITEM_BASES, type ItemBase } from "./catalog";
+import { EXTRA_LINES, EXTRA_LINE_IDS, ITEM_SLOTS, itemBasesFor, type ItemBase } from "./catalog";
 import type { ItemRoll } from "./items";
 import { getTier } from "./tiers";
 
@@ -29,7 +29,8 @@ function roundQuality(value: number): number {
 function rollItem(rng: Rng, tier: number, rarities: readonly Rarity[]): ItemRoll {
   const definition = getTier(tier);
   const rarity = rng.weighted(rarities, (candidate) => definition.rarityWeights[candidate]);
-  const base: ItemBase = rng.pick(ITEM_BASES);
+  // Slot first, so every slot drops as often however many bases it has.
+  const base: ItemBase = rng.pick(itemBasesFor(rng.pick(ITEM_SLOTS)));
   const itemLevel = rng.int(definition.itemLevelMin, definition.itemLevelMax);
   const quality = roundQuality(rng.next());
   const baseStats = new Set(base.lines.map((line) => line.stat));

@@ -7,8 +7,21 @@ import type { AugmentEffects } from "../../builds/effects";
  * level and rolled qualities (items.ts). Values here are tuned at item level 100,
  * common rarity, average quality. Phaser-free: the server rolls drops from it.
  */
-export const ITEM_SLOTS = ["weapon", "relic"] as const;
+/** Equipment slots, in paper-doll order: weapon, the four armor pieces, relic. */
+export const ITEM_SLOTS = ["weapon", "helmet", "chest", "gloves", "boots", "relic"] as const;
 export type ItemSlot = (typeof ITEM_SLOTS)[number];
+
+export const ARMOR_SLOTS = ["helmet", "chest", "gloves", "boots"] as const satisfies readonly ItemSlot[];
+export type ArmorSlot = (typeof ARMOR_SLOTS)[number];
+
+export const ITEM_SLOT_LABELS: Readonly<Record<ItemSlot, string>> = {
+  weapon: "Weapon",
+  helmet: "Helmet",
+  chest: "Chest",
+  gloves: "Gloves",
+  boots: "Boots",
+  relic: "Relic",
+};
 
 /**
  * How a line grows with item level. "level" lines scale linearly with it (damage,
@@ -46,9 +59,35 @@ export interface RelicBase extends ItemBaseFields {
   hooks(effects: AugmentEffects, power: number): HookHandlers;
 }
 
-export type ItemBase = WeaponBase | RelicBase;
+export interface ArmorBase extends ItemBaseFields {
+  readonly slot: ArmorSlot;
+}
+
+export type ItemBase = WeaponBase | ArmorBase | RelicBase;
 
 const melee = (base: number): ItemStatLine => ({ stat: "meleeDamage", kind: "flat", base, scaling: "level" });
+/** Damage reduction: every armor piece has some, chests the most. */
+const guard = (base: number): ItemStatLine => ({ stat: "armor", kind: "flat", base, scaling: "fixed" });
+const fixed = (stat: ItemStatLine["stat"], kind: ItemStatLine["kind"], base: number): ItemStatLine => ({ stat, kind, base, scaling: "fixed" });
+
+/**
+ * Armor: three bases per slot, each trading a little damage reduction for a
+ * second stat. Icons are drawn by scripts/generate-gear-icons.mjs.
+ */
+export const ARMOR_BASES: readonly ArmorBase[] = [
+  { id: "iron_helm", slot: "helmet", name: "Iron Helm", icon: "Items/Armor/IronHelm.png", lines: [guard(0.04)] },
+  { id: "hood", slot: "helmet", name: "Shinobi Hood", icon: "Items/Armor/Hood.png", lines: [guard(0.02), fixed("critChance", "flat", 0.02)] },
+  { id: "kabuto", slot: "helmet", name: "Kabuto", icon: "Items/Armor/Kabuto.png", lines: [guard(0.05), fixed("moveSpeed", "percent", -0.03)] },
+  { id: "lamellar", slot: "chest", name: "Lamellar", icon: "Items/Armor/Lamellar.png", lines: [guard(0.06)] },
+  { id: "gi", slot: "chest", name: "Training Gi", icon: "Items/Armor/Gi.png", lines: [guard(0.03), fixed("dodgeCooldown", "percent", -0.05)] },
+  { id: "plate", slot: "chest", name: "O-yoroi Plate", icon: "Items/Armor/Plate.png", lines: [guard(0.08), fixed("moveSpeed", "percent", -0.05)] },
+  { id: "tekko", slot: "gloves", name: "Tekko", icon: "Items/Armor/Tekko.png", lines: [guard(0.02), fixed("attackSpeed", "percent", 0.06)] },
+  { id: "wraps", slot: "gloves", name: "Hand Wraps", icon: "Items/Armor/Wraps.png", lines: [guard(0.01), fixed("critChance", "flat", 0.03)] },
+  { id: "gauntlets", slot: "gloves", name: "Gauntlets", icon: "Items/Armor/Gauntlets.png", lines: [guard(0.02), melee(0.15)] },
+  { id: "tabi", slot: "boots", name: "Tabi", icon: "Items/Armor/Tabi.png", lines: [guard(0.01), fixed("moveSpeed", "percent", 0.06)] },
+  { id: "greaves", slot: "boots", name: "Greaves", icon: "Items/Armor/Greaves.png", lines: [guard(0.04)] },
+  { id: "sandals", slot: "boots", name: "Jade Sandals", icon: "Items/Armor/Sandals.png", lines: [guard(0.01), fixed("dodgeCooldown", "percent", -0.08)] },
+];
 
 export const WEAPON_BASES: readonly WeaponBase[] = [
   { id: "katana", slot: "weapon", name: "Katana", icon: "Items/Weapons/Katana/Sprite.png", lines: [melee(0.6), { stat: "critChance", kind: "flat", base: 0.04, scaling: "fixed" }] },
@@ -117,7 +156,12 @@ function gourdChance(power: number): number {
   return Math.min(0.6, 0.15 * power);
 }
 
-export const ITEM_BASES: readonly ItemBase[] = [...WEAPON_BASES, ...RELIC_BASES];
+export const ITEM_BASES: readonly ItemBase[] = [...WEAPON_BASES, ...ARMOR_BASES, ...RELIC_BASES];
+
+/** Bases that fit one slot. */
+export function itemBasesFor(slot: ItemSlot): ItemBase[] {
+  return ITEM_BASES.filter((base) => base.slot === slot);
+}
 
 const ITEM_BASES_BY_ID = new Map<string, ItemBase>(ITEM_BASES.map((base) => [base.id, base]));
 

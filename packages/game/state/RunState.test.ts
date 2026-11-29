@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { RunState } from "./RunState";
+import { EMPTY_LOADOUT } from "../shared/loot/items";
 import { EventBus } from "../EventBus";
 import { DEFAULT_HERO_PROFILE } from "../content/heroes";
 import { generateFloor } from "../shared/dungeon/generateFloor";
@@ -274,7 +275,7 @@ describe("RunState loot", () => {
 
   it("applies the equipped weapon's stats and keeps the tier", () => {
     const unarmed = startRun().getStat("meleeDamage");
-    const run = RunState.start({ hero: DEFAULT_HERO_PROFILE, runId: null, tier: 3, loadout: { weapon: { ...katana, extras: [] }, relic: null } });
+    const run = RunState.start({ hero: DEFAULT_HERO_PROFILE, runId: null, tier: 3, loadout: { ...EMPTY_LOADOUT, weapon: { ...katana, extras: [] } } });
     expect(run.tier).toBe(3);
     expect(run.getStat("meleeDamage")).toBeCloseTo(unarmed + 0.6, 2);
     expect(run.getModifiers().every((modifier) => modifier.source === "item:weapon")).toBe(true);

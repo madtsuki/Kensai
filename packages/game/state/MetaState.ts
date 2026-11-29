@@ -2,7 +2,7 @@ import { z } from "zod";
 import { EventBus } from "../EventBus";
 import { medalCountsSchema, type MedalCounts } from "../shared/medals";
 import { itemInstanceSchema, type ItemInstance } from "../shared/loot/items";
-import type { ItemSlot } from "../shared/loot/catalog";
+import { ITEM_SLOTS, type ItemSlot } from "../shared/loot/catalog";
 import { clampTier } from "../shared/loot/tiers";
 
 /** Storage abstraction so MetaState runs in tests and on the server without localStorage. */
@@ -12,6 +12,18 @@ export interface KeyValueStorage {
 }
 
 const META_STORAGE_KEY = "kensai-meta";
+
+const equippedId = z.string().nullable().default(null);
+
+/** No item in any slot. */
+export const EMPTY_EQUIPPED: Readonly<Record<ItemSlot, string | null>> = {
+  weapon: null,
+  helmet: null,
+  chest: null,
+  gloves: null,
+  boots: null,
+  relic: null,
+};
 
 export const metaSnapshotSchema = z.object({
   version: z.literal(1),
@@ -34,8 +46,15 @@ export const metaSnapshotSchema = z.object({
   selectedTier: z.number().int().min(1).default(1),
   /** Item ids to equip on the next standard run. */
   equipped: z
-    .object({ weapon: z.string().nullable().default(null), relic: z.string().nullable().default(null) })
-    .default({ weapon: null, relic: null }),
+    .object({
+      weapon: equippedId,
+      helmet: equippedId,
+      chest: equippedId,
+      gloves: equippedId,
+      boots: equippedId,
+      relic: equippedId,
+    })
+    .default(EMPTY_EQUIPPED),
 });
 
 export type EquippedIds = MetaSnapshot["equipped"];
@@ -56,7 +75,7 @@ export function createEmptyMeta(): MetaSnapshot {
     items: [],
     maxTier: 1,
     selectedTier: 1,
-    equipped: { weapon: null, relic: null },
+    equipped: { ...EMPTY_EQUIPPED },
   };
 }
 
@@ -221,6 +240,13 @@ export class MetaState {
     return this.snapshot.items.find((item) => item.id === id && item.slot === slot) ?? null;
   }
 
+  /** Ids of the owned items equipped in each slot, as the run start request sends them. */
+  getEquippedLoadoutIds(): Record<ItemSlot, string | null> {
+    const ids = { ...EMPTY_EQUIPPED };
+    for (const slot of ITEM_SLOTS) ids[slot] = this.getEquippedItem(slot)?.id ?? null;
+    return ids;
+  }
+
   /** Equip an owned item (or clear the slot with null). Returns false if the item isn't owned or fits another slot. */
   equip(slot: ItemSlot, itemId: string | null): boolean {
     if (itemId !== null && !this.snapshot.items.some((item) => item.id === itemId && item.slot === slot)) return false;
@@ -233,10 +259,9 @@ export class MetaState {
   private dropStaleChoices(): void {
     const owned = (slot: ItemSlot, id: string | null): string | null =>
       id !== null && this.snapshot.items.some((item) => item.id === id && item.slot === slot) ? id : null;
-    this.snapshot.equipped = {
-      weapon: owned("weapon", this.snapshot.equipped.weapon),
-      relic: owned("relic", this.snapshot.equipped.relic),
-    };
+    const equipped = { ...EMPTY_EQUIPPED };
+    for (const slot of ITEM_SLOTS) equipped[slot] = owned(slot, this.snapshot.equipped[slot]);
+    this.snapshot.equipped = equipped;
     this.snapshot.selectedTier = Math.min(this.snapshot.selectedTier, this.snapshot.maxTier);
   }
 

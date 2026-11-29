@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MetaState, type KeyValueStorage } from "./MetaState";
+import { EMPTY_EQUIPPED, MetaState, type KeyValueStorage } from "./MetaState";
 
 function memoryStorage(initial: Record<string, string> = {}): KeyValueStorage {
   const data = new Map(Object.entries(initial));
@@ -65,7 +65,7 @@ describe("MetaState loot", () => {
     expect(meta.getSouls()).toBe(3);
     expect(meta.getItems()).toEqual([]);
     expect(meta.getMaxTier()).toBe(1);
-    expect(meta.getEquipped()).toEqual({ weapon: null, relic: null });
+    expect(meta.getEquipped()).toEqual(EMPTY_EQUIPPED);
   });
 
   it("equips owned items only and clears them when the server drops them", () => {

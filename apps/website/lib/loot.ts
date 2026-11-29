@@ -4,13 +4,20 @@ import type { Database } from "@kensai/db";
 import { playerItems, playerProfiles, type PlayerItem } from "@kensai/db/schema";
 import { BALANCE } from "@kensai/game/content/balance";
 import type { FloorDrops } from "@kensai/game/shared/loot/banked";
+import { ITEM_SLOTS } from "@kensai/game/shared/loot/catalog";
 import { EMPTY_LOADOUT, itemInstanceSchema, salvageValue, type ItemInstance, type ItemRoll, type Loadout } from "@kensai/game/shared/loot/items";
 
-/** Item ids the client asks to equip at run start; the server looks them up. */
+const requestedId = z.uuid().nullable().optional();
+
+/** Item ids the client asks to equip at run start, one per slot; the server looks them up. */
 export const loadoutRequestSchema = z
   .object({
-    weapon: z.uuid().nullable().optional(),
-    relic: z.uuid().nullable().optional(),
+    weapon: requestedId,
+    helmet: requestedId,
+    chest: requestedId,
+    gloves: requestedId,
+    boots: requestedId,
+    relic: requestedId,
   })
   .default({});
 export type LoadoutRequest = z.infer<typeof loadoutRequestSchema>;
@@ -19,15 +26,15 @@ export type LoadoutResult = { readonly ok: true; readonly loadout: Loadout } | {
 
 /** Check each requested id is an owned item of that slot. Pure. */
 export function resolveLoadout(request: LoadoutRequest, owned: readonly ItemInstance[]): LoadoutResult {
-  const pick = (slot: "weapon" | "relic", id: string | null | undefined): ItemInstance | null | "invalid" => {
-    if (id === null || id === undefined) return null;
+  const loadout: Loadout = { ...EMPTY_LOADOUT };
+  for (const slot of ITEM_SLOTS) {
+    const id = request[slot];
+    if (id === null || id === undefined) continue;
     const item = owned.find((candidate) => candidate.id === id);
-    return item !== undefined && item.slot === slot ? item : "invalid";
-  };
-  const weapon = pick("weapon", request.weapon);
-  const relic = pick("relic", request.relic);
-  if (weapon === "invalid" || relic === "invalid") return { ok: false, reason: "Item not owned or in the wrong slot" };
-  return { ok: true, loadout: { weapon, relic } };
+    if (item === undefined || item.slot !== slot) return { ok: false, reason: "Item not owned or in the wrong slot" };
+    loadout[slot] = item;
+  }
+  return { ok: true, loadout };
 }
 
 /** A stored row as the item the game and API use. Rows that no longer parse (an old base) are dropped. */
@@ -50,7 +57,7 @@ export async function loadItems(db: Database, userId: string): Promise<ItemInsta
 }
 
 export async function loadLoadout(db: Database, userId: string, request: LoadoutRequest): Promise<LoadoutResult> {
-  const ids = [request.weapon, request.relic].filter((id) => typeof id === "string");
+  const ids = ITEM_SLOTS.map((slot) => request[slot]).filter((id) => typeof id === "string");
   if (ids.length === 0) return { ok: true, loadout: EMPTY_LOADOUT };
   const rows = await db
     .select()

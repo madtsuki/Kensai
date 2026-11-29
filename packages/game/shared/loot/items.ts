@@ -37,14 +37,25 @@ export type ItemRoll = z.infer<typeof itemRollSchema>;
 export const itemInstanceSchema = itemRollSchema.extend({ id: z.string().min(1).max(64) });
 export type ItemInstance = z.infer<typeof itemInstanceSchema>;
 
-/** A run's equipped items, snapshotted on the server at run start. */
+const equippedItem = itemInstanceSchema.nullable().default(null);
+
+/** A run's equipped items, one per slot, snapshotted on the server at run start. Missing slots (older runs) are empty. */
 export const loadoutSchema = z.object({
-  weapon: itemInstanceSchema.nullable().default(null),
-  relic: itemInstanceSchema.nullable().default(null),
-});
+  weapon: equippedItem,
+  helmet: equippedItem,
+  chest: equippedItem,
+  gloves: equippedItem,
+  boots: equippedItem,
+  relic: equippedItem,
+}) satisfies z.ZodType<Record<ItemSlot, ItemInstance | null>>;
 export type Loadout = z.infer<typeof loadoutSchema>;
 
-export const EMPTY_LOADOUT: Loadout = { weapon: null, relic: null };
+export const EMPTY_LOADOUT: Loadout = { weapon: null, helmet: null, chest: null, gloves: null, boots: null, relic: null };
+
+/** The loadout's items, in slot order, empty slots left out. */
+export function loadoutItems(loadout: Loadout): ItemInstance[] {
+  return ITEM_SLOTS.map((slot) => loadout[slot]).filter((item) => item !== null);
+}
 
 function qualityFactor(quality: number): number {
   const { min, max } = BALANCE.loot.qualityRange;
@@ -90,8 +101,7 @@ export function relicPower(item: ItemRoll): number {
 
 /** Modifiers from every equipped item. */
 export function loadoutModifiers(loadout: Loadout): StatModifier[] {
-  const items = [loadout.weapon, loadout.relic].filter((item) => item !== null);
-  return items.flatMap((item) => itemModifiers(item));
+  return loadoutItems(loadout).flatMap((item) => itemModifiers(item));
 }
 
 /** How much a loadout multiplies base melee damage (1 = no gear). The server scales damage signals by it. */
@@ -154,6 +164,26 @@ export function describeItem(item: ItemRoll): string[] {
   const lines = itemModifiers(item).map(formatModifier);
   if (base.slot === "relic") lines.unshift(base.describe(relicPower(item)));
   return lines;
+}
+
+/**
+ * Every equipped item's stats added up per stat and kind, as display lines
+ * (e.g. "+18% damage reduction"), plus each equipped relic's effect.
+ */
+export function describeLoadout(items: readonly ItemRoll[]): string[] {
+  const totals = new Map<string, StatModifier>();
+  const effects: string[] = [];
+  for (const item of items) {
+    const base = itemBaseFor(item);
+    if (base?.slot === "relic") effects.push(base.describe(relicPower(item)));
+    for (const modifier of itemModifiers(item)) {
+      const key = `${modifier.stat}:${modifier.kind}`;
+      const current = totals.get(key);
+      totals.set(key, { ...modifier, value: (current?.value ?? 0) + modifier.value, source: "loadout" });
+    }
+  }
+  const lines = [...totals.values()].filter((modifier) => Math.abs(modifier.value) > 1e-9).map(formatModifier);
+  return [...lines, ...effects];
 }
 
 export function salvageValue(item: ItemRoll): number {

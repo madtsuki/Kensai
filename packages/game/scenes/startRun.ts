@@ -27,10 +27,7 @@ export interface DungeonSceneData {
 export function runStartOptions(mode: RunMode): RunStartOptions {
   if (mode === "daily") return DEFAULT_RUN_START;
   const meta = MetaState.get();
-  return {
-    tier: meta.getSelectedTier(),
-    loadout: { weapon: meta.getEquippedItem("weapon")?.id ?? null, relic: meta.getEquippedItem("relic")?.id ?? null },
-  };
+  return { tier: meta.getSelectedTier(), loadout: meta.getEquippedLoadoutIds() };
 }
 
 /**

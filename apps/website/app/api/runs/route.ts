@@ -28,7 +28,7 @@ export async function POST(request: Request) {
     const json = await readJson(request);
     if (!json.ok) return jsonError(400, "Invalid JSON");
     const parsed = startRunSchema.safeParse(json.body);
-    if (!parsed.success) return jsonError(400, "Invalid body: heroId (string), mode? (standard|daily), tier? (1-5), loadout? ({ weapon?, relic? })");
+    if (!parsed.success) return jsonError(400, "Invalid body: heroId (string), mode? (standard|daily), tier? (1-5), loadout? ({ weapon?, helmet?, chest?, gloves?, boots?, relic? }: item ids)");
 
     const db = getDb();
     const limited = await rateLimited(db, `run-start:${user.id}`, RATE_LIMITS.runStart);

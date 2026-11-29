@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { RunLog } from "../shared/runLog";
 import { medalCountsSchema } from "../shared/medals";
 import { EMPTY_LOADOUT, itemInstanceSchema, itemRollSchema, loadoutSchema } from "../shared/loot/items";
+import type { ItemSlot } from "../shared/loot/catalog";
 import type { CheckpointRequest } from "../shared/validation/checkpoints";
 import type { CheckpointReply } from "../state/CheckpointQueue";
 import { apiFetch, clearAuthToken, readAuthToken, storeAuthToken } from "@kensai/api-client/apiFetch";
@@ -56,10 +57,13 @@ export type RunMode = "standard" | "daily";
 /** Tier and equipped item ids for a standard run; the server checks both. */
 export interface RunStartOptions {
   readonly tier: number;
-  readonly loadout: { readonly weapon: string | null; readonly relic: string | null };
+  readonly loadout: Readonly<Record<ItemSlot, string | null>>;
 }
 
-export const DEFAULT_RUN_START: RunStartOptions = { tier: 1, loadout: { weapon: null, relic: null } };
+export const DEFAULT_RUN_START: RunStartOptions = {
+  tier: 1,
+  loadout: { weapon: null, helmet: null, chest: null, gloves: null, boots: null, relic: null },
+};
 export type LeaderboardBoard = "daily" | "weekly" | "alltime";
 
 export const profileSchema = z.object({

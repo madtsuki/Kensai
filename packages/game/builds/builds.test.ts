@@ -5,6 +5,7 @@ import { AUGMENTS, getAugment, type AugmentDefinition } from "../content/augment
 import { draftWeight, isMaxed, rollDraft } from "./draft";
 import { AugmentRuntime } from "./AugmentRuntime";
 import { ItemRuntime } from "./ItemRuntime";
+import { EMPTY_LOADOUT } from "../shared/loot/items";
 import type { AugmentEffects } from "./effects";
 import { STATUS_RULES, StatusEffectSet } from "../combat/StatusEffects";
 import { RunState } from "../state/RunState";
@@ -126,17 +127,17 @@ describe("ItemRuntime", () => {
     const hooks = new GameplayHooks();
     const effects = recordingEffects();
     const runtime = new ItemRuntime(hooks, effects);
-    runtime.equip({ weapon: null, relic: { ...hourglass, extras: [] } });
+    runtime.equip({ ...EMPTY_LOADOUT, relic: { ...hourglass, extras: [] } });
     hooks.emit("onRoomEnter", { roomId: "r", roomType: "combat" });
     expect(effects.calls).toEqual(["shield:1"]);
-    runtime.equip({ weapon: null, relic: null });
+    runtime.equip({ ...EMPTY_LOADOUT, relic: null });
     expect(hooks.count("onRoomEnter")).toBe(0);
   });
 
   it("scales relic effects with item level", () => {
     const hooks = new GameplayHooks();
     const effects = recordingEffects();
-    new ItemRuntime(hooks, effects).equip({ weapon: null, relic: { ...hourglass, extras: [], itemLevel: 500, rarity: "legendary" } });
+    new ItemRuntime(hooks, effects).equip({ ...EMPTY_LOADOUT, relic: { ...hourglass, extras: [], itemLevel: 500, rarity: "legendary" } });
     hooks.emit("onRoomEnter", { roomId: "r", roomType: "combat" });
     expect(effects.calls).toEqual(["shield:4"]);
   });

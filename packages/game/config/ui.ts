@@ -221,6 +221,38 @@ export const MENU_SCREEN_STYLE = {
   backColor: NEON.text.amber,
 } as const;
 
+/**
+ * Armory inventory tab: the paper doll (equipped slots around the hero) on the
+ * left, the bag grid with filters on the right, item details under the grid.
+ */
+export const ARMORY_STYLE = {
+  /** Header line: "Equipped" heading, item count and the sort button. */
+  headerY: 190,
+  doll: { left: 120, width: 400, top: 214, height: 440 },
+  /** Slot boxes: left column helmet, chest, gloves; right column weapon, boots, relic. */
+  slotSize: 68,
+  slotColumnOffset: 128,
+  slotRowsTop: 268,
+  slotRowSpacing: 88,
+  slotIconSize: 44,
+  portraitScale: 3,
+  totalsTop: 500,
+  totalsWrap: 360,
+  filtersY: 236,
+  filterWidth: 80,
+  filterSpacing: 81,
+  grid: { left: 560, top: 266, columns: 9, rows: 4, cell: 56, gap: 8 },
+  cellIconSize: 36,
+  detail: { centerY: 588, height: 116 },
+  /** Pixels the pointer must move before a press becomes a drag. */
+  dragThreshold: 6,
+  /** Two clicks on the same item within this many ms equip or unequip it. */
+  doubleClickMs: 320,
+  dragDepth: 1000,
+  validSlotColor: NEON.teal,
+  emptySlotAlpha: 0.35,
+} as const;
+
 /** Modal cards (OverlayKit): pause, draft, talents, controls, leaderboard, revive. */
 export const OVERLAY_STYLE = {
   buttonHeight: 38,
