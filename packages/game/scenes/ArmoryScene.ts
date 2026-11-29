@@ -11,6 +11,7 @@ import { heroFacesetKey, PLAYER_CHARACTER_ID } from "../content/heroes";
 import { itemIconKey, ITEM_SLOT_LABELS, type ItemSlot } from "../shared/loot/catalog";
 import { describeItem, describeLoadout, isItemSlot, itemName, salvageValue, type ItemInstance } from "../shared/loot/items";
 import { MenuScreenKit } from "../ui/MenuScreenKit";
+import { isPhoneLayout, isTouchDevice } from "../input/touch";
 import {
   equippedItems,
   filterCounts,
@@ -234,10 +235,17 @@ export class ArmoryScene extends Phaser.Scene {
       this.render();
     });
     const counts = filterCounts(bag);
-    INVENTORY_FILTERS.forEach((filter, index) => {
+    const filterLabel = (filter: InventoryFilter): string => `${filter === "all" ? "ALL" : ITEM_SLOT_LABELS[filter].toUpperCase()} ${counts[filter]}`;
+    // Phones: the enlarged chips do not fit in a row; one button cycles the filter instead.
+    if (isPhoneLayout()) {
+      kit.button(STYLE.grid.left + 120, STYLE.filtersY, 240, `SHOW: ${filterLabel(this.filter)}`, true, () => {
+        this.filter = INVENTORY_FILTERS[(INVENTORY_FILTERS.indexOf(this.filter) + 1) % INVENTORY_FILTERS.length] ?? "all";
+        this.page = 0;
+        this.render();
+      });
+    } else INVENTORY_FILTERS.forEach((filter, index) => {
       const x = STYLE.grid.left + STYLE.filterWidth / 2 + index * STYLE.filterSpacing;
-      const label = filter === "all" ? "ALL" : ITEM_SLOT_LABELS[filter].toUpperCase();
-      kit.chip(x, STYLE.filtersY, STYLE.filterWidth, `${label} ${counts[filter]}`, filter === this.filter, () => {
+      kit.chip(x, STYLE.filtersY, STYLE.filterWidth, filterLabel(filter), filter === this.filter, () => {
         this.filter = filter;
         this.page = 0;
         this.render();
@@ -340,8 +348,8 @@ export class ArmoryScene extends Phaser.Scene {
     const item = items.find((candidate) => candidate.id === this.selectedId) ?? null;
     kit.panel(GRID_CENTER_X, centerY, GRID_WIDTH, height, item === null ? undefined : RARITY_COLORS[item.rarity]);
     if (item === null) {
-      kit.label(GRID_CENTER_X, centerY - 8, "Drag an item onto its slot to equip it, or back to the bag to take it off.", "12px", HUD_LABEL_COLOR);
-      kit.label(GRID_CENTER_X, centerY + 14, "Click an item for details · double-click to equip", "11px", NEON.text.faint);
+      const dragHelp = kit.label(GRID_CENTER_X, centerY - 8, "Drag an item onto its slot to equip it, or back to the bag to take it off.", "12px", HUD_LABEL_COLOR).setWordWrapWidth(GRID_WIDTH - 20);
+      kit.label(GRID_CENTER_X, Math.max(centerY + 14, dragHelp.y + dragHelp.height / 2 + 12), isTouchDevice() ? "Tap an item for details · double-tap to equip" : "Click an item for details · double-click to equip", "11px", NEON.text.faint);
       return;
     }
     const left = GRID_CENTER_X - GRID_WIDTH / 2 + 20;
