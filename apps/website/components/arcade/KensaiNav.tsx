@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, Gamepad2, Gem, Settings, Swords, User } from "lucide-react";
+import { BarChart3, Gamepad2, Gem, Settings, Shield, Swords, User } from "lucide-react";
+import { useIsAdmin } from "@/components/useIsAdmin";
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
@@ -14,13 +15,18 @@ const NAV_ITEMS = [
   { href: "/kensai/settings", label: "Settings", icon: Settings },
 ] as const;
 
+/** Shown to admins only (useIsAdmin). */
+const ADMIN_NAV_ITEM = { href: "/admin", label: "Admin", icon: Shield } as const;
+
 /** Game-shell navigation; `variant` switches between the phone top bar and the desktop sidebar. */
 export function KensaiNav({ variant }: { readonly variant: "bar" | "sidebar" }) {
   const pathname = usePathname();
+  const isAdmin = useIsAdmin();
+  const items = isAdmin ? [...NAV_ITEMS, ADMIN_NAV_ITEM] : NAV_ITEMS;
 
   return (
     <>
-      {NAV_ITEMS.map((item) => {
+      {items.map((item) => {
         const isActive = pathname.startsWith(item.href);
         return (
           <Link

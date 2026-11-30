@@ -12,10 +12,12 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { LogOut, Save, User } from "lucide-react";
+import { LogOut, Save, Shield, User } from "lucide-react";
+import { useIsAdmin } from "@/components/useIsAdmin";
 
 export function UserMenu() {
   const { data: session } = authClient.useSession();
+  const isAdmin = useIsAdmin();
 
   if (!session?.user) {
     return null;
@@ -55,6 +57,14 @@ export function UserMenu() {
             Profile
           </Link>
         </DropdownMenuItem>
+        {isAdmin && (
+          <DropdownMenuItem asChild>
+            <Link href="/admin" className="flex items-center gap-2">
+              <Shield className="size-4" />
+              Admin
+            </Link>
+          </DropdownMenuItem>
+        )}
         {isGuest && (
           <DropdownMenuItem asChild>
             <Link href="/sign-up" className="flex items-center gap-2">
