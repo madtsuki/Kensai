@@ -1,5 +1,25 @@
 # @kensai/kensai
 
+## 0.7.0
+
+### Minor Changes
+
+- [#104](https://github.com/adavila0703/Kensai/pull/104) [`0988c8e`](https://github.com/adavila0703/Kensai/commit/0988c8e8305d883c63a046b45ed97f2e8e35b6bb) Thanks [@adavila0703](https://github.com/adavila0703)! - Open the Armory from the pause menu during a run. Once a floor's boss is cleared and its loot is banked, the banked items show in the bag and can be equipped right away for the rest of the run (they are still granted to your inventory when the run ends). Owned items can be swapped in too; daily runs stay gear-free. New `POST /api/runs/:id/equip` checks each change on the server, and the run keeps its strongest gear power for the cheat signals.
+
+- [#111](https://github.com/adavila0703/Kensai/pull/111) [`df49e98`](https://github.com/adavila0703/Kensai/commit/df49e988c041591eca0f40d7ea2a64d42f21698e) Thanks [@adavila0703](https://github.com/adavila0703)! - Hide leaderboards for now: the main menu's Leaderboard entry, the game-over rank card, the home page high scores and the stats page boards are off behind `LEADERBOARDS_ENABLED`. The leaderboard code, API and data stay in place.
+
+- [#107](https://github.com/adavila0703/Kensai/pull/107) [`cbd582f`](https://github.com/adavila0703/Kensai/commit/cbd582f7cc61ac98bad8e163010853cb62bf120f) Thanks [@adavila0703](https://github.com/adavila0703)! - Fighting rooms spawn their enemies at once when you walk in: clear them and the doors open, no more waves. At most 12 are alive at a time; on deep floors the rest step in as you kill.
+
+### Patch Changes
+
+- [#110](https://github.com/adavila0703/Kensai/pull/110) [`b675e07`](https://github.com/adavila0703/Kensai/commit/b675e07838df9fdaf891f3504e40c4ada0de8acc) Thanks [@adavila0703](https://github.com/adavila0703)! - Endless floors (past floor 3) now have fewer, tougher enemies instead of crowds, so deep floors no longer lag. Rooms stop growing after the campaign. Enemies and bosses hit harder right after floor 3, and that growth flattens deeper down. They also attack more often: up to 1.6× by floor 18, with the same wind-ups, so attacks are still easy to read. Enemy HP grows a little faster to make up for the smaller rooms. Projectiles and boss attacks now scale with depth too, not just contact damage. The campaign (floors 1 to 3) is unchanged.
+
+- [#108](https://github.com/adavila0703/Kensai/pull/108) [`cd36165`](https://github.com/adavila0703/Kensai/commit/cd36165802de93cf343ce25edab3c7aa6117caca) Thanks [@adavila0703](https://github.com/adavila0703)! - Endless floors no longer turn enemies into damage sponges: enemy and boss HP grows 1% per floor past floor 3 instead of 12% (by floor 30, about 30× floor 1 instead of 485×). Contact damage on endless floors grows more slowly, so a full-defense build survives several hits deep down. Thorns, Volatile and damage-over-time effects now scale with enemy HP on endless floors. The campaign (floors 1 to 3) is unchanged.
+
+- [#105](https://github.com/adavila0703/Kensai/pull/105) [`1acc45c`](https://github.com/adavila0703/Kensai/commit/1acc45c1e9f90d1543004f5020c181dd92dfc10e) Thanks [@adavila0703](https://github.com/adavila0703)! - Holding the left or right mouse button now keeps slashing or throwing, like holding the attack keys already did.
+
+- [#109](https://github.com/adavila0703/Kensai/pull/109) [`d0a9369`](https://github.com/adavila0703/Kensai/commit/d0a93694a6d3bfdc38940786f5ce90de6fc323b0) Thanks [@adavila0703](https://github.com/adavila0703)! - Menu buttons (Play, hero pick, pause, shop and the rest) play a new confirm tone.
+
 ## 0.6.0
 
 ### Minor Changes
