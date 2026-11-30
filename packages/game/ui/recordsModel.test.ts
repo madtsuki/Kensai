@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { toRunHistoryEntry } from "../services/ApiService";
 import { MEDAL_IDS } from "../shared/medals";
-import { isPurchasable, UNLOCKS } from "../shared/meta";
+import { isPurchasable, isUnlockOffered, UNLOCKS } from "../shared/meta";
 import { accountSummary, exclusiveEntries, historyRow, medalTotals, totalCells } from "./recordsModel";
 
 describe("toRunHistoryEntry", () => {
@@ -80,16 +80,22 @@ describe("medal views", () => {
   });
 
   it("shows exclusives as owned, pending or in progress", () => {
-    const exclusives = UNLOCKS.filter((unlock) => !isPurchasable(unlock));
-    const [first, second] = exclusives;
-    if (first === undefined || second === undefined) throw new Error("catalog needs two exclusives");
-    const entries = exclusiveEntries({
-      unlocks: [first.id],
-      medalTotals: {},
-      pendingRewards: [{ unlockId: second.id, grantAt: "2026-12-01T00:00:00.000Z" }],
+    const exclusives = UNLOCKS.filter((unlock) => !isPurchasable(unlock) && isUnlockOffered(unlock));
+    const [exclusive] = exclusives;
+    if (exclusive === undefined) throw new Error("catalog needs an exclusive on offer");
+    const status = (profile: Parameters<typeof exclusiveEntries>[0]) =>
+      exclusiveEntries(profile).find((entry) => entry.unlock.id === exclusive.id)?.status;
+    expect(status({ unlocks: [exclusive.id], medalTotals: {}, pendingRewards: [] })?.kind).toBe("owned");
+    expect(status({ unlocks: [], medalTotals: {}, pendingRewards: [{ unlockId: exclusive.id, grantAt: "2026-12-01T00:00:00.000Z" }] })).toEqual({
+      kind: "pending",
+      grantAt: "2026-12-01T00:00:00.000Z",
     });
-    expect(entries.find((entry) => entry.unlock.id === first.id)?.status.kind).toBe("owned");
-    expect(entries.find((entry) => entry.unlock.id === second.id)?.status).toEqual({ kind: "pending", grantAt: "2026-12-01T00:00:00.000Z" });
+    expect(status({ unlocks: [], medalTotals: {}, pendingRewards: [] })?.kind).toBe("progress");
+  });
+
+  it("leaves out exclusives of heroes that are not playable now", () => {
+    const ids = exclusiveEntries({ unlocks: [], medalTotals: {}, pendingRewards: [] }).map((entry) => entry.unlock.id);
+    expect(ids).not.toContain("skin:LionYellow");
   });
 
   it("caps progress at the requirement", () => {

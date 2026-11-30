@@ -46,17 +46,14 @@ const FEATURES = [
 const CONTROLS = [
   { keys: ["W", "A", "S", "D"], action: "Move" },
   { keys: ["Mouse"], action: "Aim" },
-  { keys: ["Click", "Space"], action: "Slash" },
-  { keys: ["R-Click", "E"], action: "Throw" },
+  { keys: ["Click", "Space"], action: "Attack" },
   { keys: ["Shift"], action: "Dodge" },
 ] as const;
 
 /** Hero blurbs + 0-5 stat pips for the select screen. */
 const HERO_CARDS: Record<(typeof V1_HERO_IDS)[number], { readonly role: string; readonly stats: readonly [string, number][] }> = {
-  NinjaDark: { role: "Blade master", stats: [["Melee", 5], ["Speed", 5], ["Range", 2], ["Dodge", 4]] },
-  Cavegirl: { role: "Archer", stats: [["Melee", 2], ["Speed", 4], ["Range", 5], ["Crit", 4]] },
-  Hero: { role: "Brawler", stats: [["Melee", 5], ["Speed", 3], ["Range", 2], ["Toughness", 5]] },
-  Monk: { role: "Martial artist", stats: [["Melee", 4], ["Speed", 5], ["Range", 1], ["Dodge", 5]] },
+  NinjaDark: { role: "Shuriken thrower", stats: [["Range", 5], ["Speed", 5], ["Dodge", 4], ["Toughness", 2]] },
+  Hero: { role: "Brawler", stats: [["Melee", 5], ["Speed", 3], ["Dodge", 2], ["Toughness", 5]] },
 };
 
 function SectionTitle({ kicker, title, id }: { readonly kicker: string; readonly title: string; readonly id?: string }) {

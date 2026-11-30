@@ -20,7 +20,6 @@ interface ButtonSpec {
 
 const BUTTONS: readonly ButtonSpec[] = [
   { id: "attack", label: "ATK", size: 1, anchor: { kind: "bottomRight", right: 1.6, bottom: 1.6 } },
-  { id: "secondary", label: "THROW", size: 0.72, anchor: { kind: "bottomRight", right: 3.6, bottom: 1.1 } },
   { id: "dodge", label: "DODGE", size: 0.72, anchor: { kind: "bottomRight", right: 1.3, bottom: 3.5 } },
   { id: "interact", label: "USE", size: 0.6, anchor: { kind: "bottomRight", right: 3.3, bottom: 3 } },
   { id: "talents", label: "T", size: 0.45, anchor: { kind: "bottomCenter", offset: -1.2, bottom: 0.7 } },

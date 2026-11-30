@@ -10,6 +10,7 @@ const HERO_PROFILE_ENTRIES = {
     displayName: "Boy",
     description: "A young adventurer.",
     assetPath: "Actor/Characters/Boy",
+    attackStyle: "melee",
     stats: { speed: 200, maxHealth: 3, projectileDamage: 1 },
     projectileTextureKey: "projectile-shuriken",
     projectileAssetPath: "Items/Projectile/Shuriken.png",
@@ -17,10 +18,11 @@ const HERO_PROFILE_ENTRIES = {
   NinjaDark: {
     id: "NinjaDark",
     displayName: "Shadow Ninja",
-    description: "Blade master. Hits hard up close and dodges often.",
+    description: "Shuriken thrower. Keeps his distance and dodges often.",
     assetPath: "Actor/Characters/NinjaDark",
-    stats: { speed: 220, maxHealth: 3, projectileDamage: 1 },
-    baseStats: { meleeDamage: 1.4, dodgeCooldown: 700, rangedCooldown: 450 },
+    attackStyle: "ranged",
+    stats: { speed: 220, maxHealth: 3, projectileDamage: 1.2 },
+    baseStats: { dodgeCooldown: 700, rangedCooldown: 300 },
     talentTreeId: "ninja",
     projectileTextureKey: "projectile-shuriken",
     projectileAssetPath: "Items/Projectile/Shuriken.png",
@@ -28,10 +30,11 @@ const HERO_PROFILE_ENTRIES = {
   Hero: {
     id: "Hero",
     displayName: "Hero",
-    description: "Brawler. Tough and hits hard, but slow to dodge.",
+    description: "Brawler. Fights up close: tough and hits hard, but slow to dodge.",
     assetPath: "Actor/Characters/Hero",
+    attackStyle: "melee",
     stats: { speed: 190, maxHealth: 4, projectileDamage: 1 },
-    baseStats: { meleeDamage: 1.5, armor: 0.1, dodgeCooldown: 1100, rangedCooldown: 500 },
+    baseStats: { meleeDamage: 1.5, armor: 0.1, dodgeCooldown: 1100 },
     talentTreeId: "brawler",
     projectileTextureKey: "projectile-kunai",
     projectileAssetPath: "Items/Projectile/Kunai.png",
@@ -41,6 +44,7 @@ const HERO_PROFILE_ENTRIES = {
     displayName: "Monk",
     description: "Martial artist. Fast hands and feet, dodges constantly, light on health.",
     assetPath: "Actor/Characters/Monk",
+    attackStyle: "melee",
     stats: { speed: 235, maxHealth: 3, projectileDamage: 0.8 },
     baseStats: { meleeDamage: 1.1, attackSpeed: 1.25, dodgeCooldown: 550, rangedCooldown: 550, critChance: 0.05, pickupRadius: 64 },
     talentTreeId: "monk",
@@ -51,6 +55,7 @@ const HERO_PROFILE_ENTRIES = {
     id: "NinjaRed",
     displayName: "Red Ninja",
     assetPath: "Actor/Characters/NinjaRed",
+    attackStyle: "melee",
     stats: { speed: 210, maxHealth: 3, projectileDamage: 1 },
     projectileTextureKey: "projectile-shuriken",
     projectileAssetPath: "Items/Projectile/Shuriken.png",
@@ -59,6 +64,7 @@ const HERO_PROFILE_ENTRIES = {
     id: "NinjaBlue",
     displayName: "Blue Ninja",
     assetPath: "Actor/Characters/NinjaBlue",
+    attackStyle: "melee",
     stats: { speed: 210, maxHealth: 3, projectileDamage: 1 },
     projectileTextureKey: "projectile-shuriken",
     projectileAssetPath: "Items/Projectile/Shuriken.png",
@@ -68,6 +74,7 @@ const HERO_PROFILE_ENTRIES = {
     displayName: "Cavegirl",
     description: "Archer. Fast, strong arrows; weak in melee.",
     assetPath: "Actor/Characters/Cavegirl",
+    attackStyle: "ranged",
     stats: { speed: 200, maxHealth: 3, projectileDamage: 1.6 },
     baseStats: { meleeDamage: 0.7, rangedCooldown: 200, critChance: 0.08 },
     talentTreeId: "hunter",
@@ -78,6 +85,7 @@ const HERO_PROFILE_ENTRIES = {
     id: "EggBoy",
     displayName: "Egg Boy",
     assetPath: "Actor/Characters/EggBoy",
+    attackStyle: "melee",
     stats: { speed: 190, maxHealth: 3, projectileDamage: 1 },
     projectileTextureKey: "projectile-kunai",
     projectileAssetPath: "Items/Projectile/Kunai.png",
@@ -86,6 +94,7 @@ const HERO_PROFILE_ENTRIES = {
     id: "NinjaMasked",
     displayName: "Masked Ninja",
     assetPath: "Actor/Characters/NinjaMasked",
+    attackStyle: "melee",
     stats: { speed: 210, maxHealth: 3, projectileDamage: 1 },
     projectileTextureKey: "projectile-shuriken",
     projectileAssetPath: "Items/Projectile/Shuriken.png",
@@ -94,6 +103,7 @@ const HERO_PROFILE_ENTRIES = {
     id: "LionYellow",
     displayName: "Lion Hunter",
     assetPath: "Actor/Characters/LionYellow",
+    attackStyle: "melee",
     stats: { speed: 200, maxHealth: 3, projectileDamage: 1 },
     projectileTextureKey: "projectile-arrow",
     projectileAssetPath: "Items/Projectile/Arrow.png",
@@ -102,6 +112,7 @@ const HERO_PROFILE_ENTRIES = {
     id: "CaveLion2",
     displayName: "Cave Lion",
     assetPath: "Actor/Characters/CaveLion2",
+    attackStyle: "melee",
     stats: { speed: 200, maxHealth: 3, projectileDamage: 1 },
     projectileTextureKey: "projectile-kunai",
     projectileAssetPath: "Items/Projectile/Kunai.png",
@@ -113,8 +124,12 @@ export const HERO_PROFILES: Readonly<Record<string, HeroProfile>> = HERO_PROFILE
 /** Fallback when a configured hero id is unknown. */
 export const DEFAULT_HERO_PROFILE: HeroProfile = HERO_PROFILE_ENTRIES.Boy;
 
-/** Heroes playable in v1. Other pack characters become cosmetics later. */
-export const V1_HERO_IDS = ["NinjaDark", "Cavegirl", "Hero", "Monk"] as const;
+/**
+ * Heroes playable in v1: one ranged (Shadow Ninja) and one melee (Hero, the brawler).
+ * Cavegirl and Monk keep their profiles and talent trees but are not offered for now.
+ * Other pack characters become cosmetics later.
+ */
+export const V1_HERO_IDS = ["NinjaDark", "Hero"] as const;
 export type V1HeroId = (typeof V1_HERO_IDS)[number];
 
 /** Hero used when nothing has been selected yet. */

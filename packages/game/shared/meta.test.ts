@@ -7,10 +7,12 @@ import {
   getUnlock,
   isAugmentAvailable,
   isHeroUnlocked,
+  isUnlockOffered,
   LOCKED_AUGMENT_IDS,
   soulsForRun,
   UNLOCKS,
 } from "./meta";
+import { AUGMENTS_ENABLED } from "../config/features";
 import { getAugment } from "../content/augments";
 import { HERO_PROFILES } from "../content/heroes";
 
@@ -55,11 +57,27 @@ describe("unlock catalog", () => {
   it("gates heroes and draft size", () => {
     expect(isHeroUnlocked("NinjaDark", [])).toBe(true);
     expect(isHeroUnlocked("Cavegirl", [])).toBe(false);
-    expect(isHeroUnlocked("Cavegirl", ["hero:Cavegirl"])).toBe(true);
+    // Owned but outside the v1 heroes: not playable for now.
+    expect(isHeroUnlocked("Cavegirl", ["hero:Cavegirl"])).toBe(false);
     expect(isHeroUnlocked("Hero", [])).toBe(false);
     expect(isHeroUnlocked("Hero", ["hero:Hero"])).toBe(true);
     expect(draftChoiceCount([])).toBe(3);
     expect(draftChoiceCount(["draft:extra_choice"])).toBe(4);
     expect(getUnlock("nope")).toBeUndefined();
+  });
+
+  it("offers only unlocks for v1 heroes, and no augment unlocks while augments are paused", () => {
+    const offered = (id: string): boolean => {
+      const unlock = getUnlock(id);
+      if (unlock === undefined) throw new Error(`Unknown unlock ${id}`);
+      return isUnlockOffered(unlock);
+    };
+    expect(offered("hero:Hero")).toBe(true);
+    expect(offered("skin:NinjaRed")).toBe(true);
+    expect(offered("hero:Cavegirl")).toBe(false);
+    expect(offered("hero:Monk")).toBe(false);
+    expect(offered("skin:EggBoy")).toBe(false);
+    expect(offered("pool:arcane")).toBe(AUGMENTS_ENABLED);
+    expect(offered("draft:extra_choice")).toBe(AUGMENTS_ENABLED);
   });
 });

@@ -5,6 +5,8 @@
  * stay gear-free, so the daily board is an equal start for everyone.
  */
 import { MEDALS, medalCount, type MedalCounts, type MedalId } from "./medals";
+import { AUGMENTS_ENABLED } from "../config/features";
+import { V1_HERO_IDS } from "../content/heroes";
 
 export interface RunSummary {
   readonly floorsCleared: number;
@@ -97,6 +99,26 @@ export function isPurchasable(unlock: UnlockDefinition): boolean {
   return unlock.requirement === undefined;
 }
 
+/**
+ * Shown and sold right now: augment unlocks wait while augments are paused
+ * (AUGMENTS_ENABLED), and hero and skin unlocks only for the v1 heroes. Players
+ * keep what they already own; the catalog entries stay.
+ */
+export function isUnlockOffered(unlock: UnlockDefinition): boolean {
+  switch (unlock.kind) {
+    case "draftChoice":
+    case "augmentPool":
+      return AUGMENTS_ENABLED;
+    case "hero":
+    case "skin":
+      return V1_HERO_IDS.some((heroId) => heroId === unlock.heroId);
+    default: {
+      const exhaustiveCheck: never = unlock.kind;
+      throw new Error(`Unhandled unlock kind: ${String(exhaustiveCheck)}`);
+    }
+  }
+}
+
 /** Exclusive unlocks whose medal requirement `totals` meets. */
 export function earnedExclusives(totals: MedalCounts): UnlockDefinition[] {
   return UNLOCKS.filter((unlock) => unlock.requirement !== undefined && medalCount(totals, unlock.requirement.medal) >= unlock.requirement.count);
@@ -131,6 +153,8 @@ export function draftChoiceCount(unlocks: readonly string[]): number {
 /** Heroes that start unlocked. */
 export const STARTER_HERO_IDS: readonly string[] = ["NinjaDark"];
 
+/** Playable now: a v1 hero that is a starter or bought. Owned heroes outside v1 (Cavegirl, Monk) wait. */
 export function isHeroUnlocked(heroId: string, unlocks: readonly string[]): boolean {
+  if (!V1_HERO_IDS.some((id) => id === heroId)) return false;
   return STARTER_HERO_IDS.includes(heroId) || unlocks.includes(`hero:${heroId}`);
 }

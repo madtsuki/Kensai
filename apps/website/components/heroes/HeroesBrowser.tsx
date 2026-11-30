@@ -18,15 +18,24 @@ function percent(value: number): string {
 /** The numbers a player feels: health, speed, damage, cooldowns, crits. */
 function heroStats(hero: HeroProfile): ReadonlyArray<readonly [string, string]> {
   const stats = makeBaseStats(hero.baseStats);
+  const attack: ReadonlyArray<readonly [string, string]> =
+    hero.attackStyle === "melee"
+      ? [
+          ["Attack", "Melee slash"],
+          ["Melee damage", `×${stats.meleeDamage}`],
+          ["Attack speed", `×${stats.attackSpeed}`],
+        ]
+      : [
+          ["Attack", "Ranged throw"],
+          ["Ranged damage", `×${hero.stats.projectileDamage}`],
+          ["Throw cooldown", `${stats.rangedCooldown / 1000}s`],
+        ];
   return [
     ["Health", `${hero.stats.maxHealth} hearts`],
     ["Run speed", `${hero.stats.speed}`],
-    ["Melee damage", `×${stats.meleeDamage}`],
-    ["Ranged damage", `×${hero.stats.projectileDamage}`],
-    ["Attack speed", `×${stats.attackSpeed}`],
+    ...attack,
     ["Crit chance", percent(stats.critChance)],
     ["Dodge cooldown", `${stats.dodgeCooldown / 1000}s`],
-    ["Throw cooldown", `${stats.rangedCooldown / 1000}s`],
     ...(stats.armor > 0 ? [["Damage taken", `-${percent(stats.armor)}`] as const] : []),
   ];
 }

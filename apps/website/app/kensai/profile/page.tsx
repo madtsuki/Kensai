@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { ApiService, type Profile } from "@kensai/game/services/ApiService";
 import { MetaState } from "@kensai/game/state/MetaState";
-import { isPurchasable, requirementLabel, UNLOCKS } from "@kensai/game/shared/meta";
+import { isPurchasable, isUnlockOffered, requirementLabel, UNLOCKS } from "@kensai/game/shared/meta";
 import { MEDAL_IDS, MEDALS, medalCount } from "@kensai/game/shared/medals";
 import { MEDAL_ICONS } from "@kensai/game/content/medalIcons";
 import { accountLevel } from "@kensai/game/shared/lifetimeXp";
@@ -110,7 +110,7 @@ export default function ProfilePage() {
         </CardHeader>
         <CardContent className="space-y-3">
           {message && <p className="text-sm text-destructive">{message}</p>}
-          {UNLOCKS.filter(isPurchasable).map((unlock) => {
+          {UNLOCKS.filter((unlock) => isPurchasable(unlock) && isUnlockOffered(unlock)).map((unlock) => {
             const owned = profile.unlocks.includes(unlock.id);
             const affordable = profile.souls >= unlock.cost;
             return (
@@ -156,7 +156,7 @@ export default function ProfilePage() {
               </div>
             ))}
           </dl>
-          {UNLOCKS.filter((unlock) => !isPurchasable(unlock)).map((unlock) => {
+          {UNLOCKS.filter((unlock) => !isPurchasable(unlock) && isUnlockOffered(unlock)).map((unlock) => {
             const owned = profile.unlocks.includes(unlock.id);
             const pending = profile.pendingRewards.find((reward) => reward.unlockId === unlock.id);
             const requirement = unlock.requirement;

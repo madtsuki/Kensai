@@ -2,7 +2,7 @@ import type { Profile, RunHistoryEntry } from "../services/ApiService";
 import { accountLevel } from "../shared/lifetimeXp";
 import { HERO_PROFILES } from "../content/heroes";
 import { MEDAL_IDS, MEDALS, medalCount, type MedalId, type MedalRarity } from "../shared/medals";
-import { isPurchasable, requirementLabel, UNLOCKS, type UnlockDefinition } from "../shared/meta";
+import { isPurchasable, isUnlockOffered, requirementLabel, UNLOCKS, type UnlockDefinition } from "../shared/meta";
 
 /**
  * Phaser-free view model for the Records scene: the profile page's totals and
@@ -79,7 +79,7 @@ export interface ExclusiveEntry {
 
 /** Medal-earned unlocks: owned, on hold until their grant time, or progress toward the requirement. */
 export function exclusiveEntries(profile: Pick<Profile, "unlocks" | "medalTotals" | "pendingRewards">): ExclusiveEntry[] {
-  return UNLOCKS.filter((unlock) => !isPurchasable(unlock)).map((unlock): ExclusiveEntry => {
+  return UNLOCKS.filter((unlock) => !isPurchasable(unlock) && isUnlockOffered(unlock)).map((unlock): ExclusiveEntry => {
     if (profile.unlocks.includes(unlock.id)) return { unlock, status: { kind: "owned" } };
     const pending = profile.pendingRewards.find((reward) => reward.unlockId === unlock.id);
     if (pending !== undefined) return { unlock, status: { kind: "pending", grantAt: pending.grantAt } };

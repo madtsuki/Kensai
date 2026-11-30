@@ -3,6 +3,7 @@ import { Cooldown } from "../core/time";
 import { MeleeCombo, type ComboStep } from "../combat/MeleeCombo";
 import { COMBAT_TUNING } from "../config/gameplay";
 import type { StatBlock } from "../core/stats";
+import type { AttackStyle } from "../content/types";
 
 /** One frame of player intent, built by the scene from keyboard/mouse (and later gamepad/touch). */
 export interface PlayerInput {
@@ -28,8 +29,8 @@ function directionFor(vectorX: number, vectorY: number): Direction {
 }
 
 /**
- * The player character: movement, facing, dodge roll with i-frames, melee combo
- * and ranged cooldown. Damage and hit resolution live in the scene.
+ * The player character: movement, facing, dodge roll with i-frames, and the hero's
+ * one attack (melee combo, or a throw on the ranged cooldown). Damage and hit resolution live in the scene.
  */
 export class Player extends Phaser.Physics.Arcade.Sprite {
   /** Facing angle in radians (last movement or aim direction). */
@@ -42,7 +43,14 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private invulnerableUntil = 0;
   private lockedUntil = 0;
 
-  constructor(scene: Phaser.Scene, x: number, y: number, private readonly animationPrefix: string) {
+  constructor(
+    scene: Phaser.Scene,
+    x: number,
+    y: number,
+    private readonly animationPrefix: string,
+    /** The hero's one attack: the attack button swings or throws; secondary does nothing. */
+    private readonly attackStyle: AttackStyle
+  ) {
     super(scene, x, y, `${animationPrefix}-idle`, 0);
     scene.add.existing(this);
     scene.physics.add.existing(this);
@@ -116,18 +124,29 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
 
     if (input.attack) {
-      const step = this.combo.trySwing(now, stats.attackSpeed);
-      if (step !== null) {
-        this.facing = aim;
-        // Brief root during the swing so hits feel weighty.
-        this.lockedUntil = now + 90;
-        actions.push({ kind: "melee", step, angle: aim });
-        this.playOnce(`${this.animationPrefix}-attack`);
+      switch (this.attackStyle) {
+        case "melee": {
+          const step = this.combo.trySwing(now, stats.attackSpeed);
+          if (step !== null) {
+            this.facing = aim;
+            // Brief root during the swing so hits feel weighty.
+            this.lockedUntil = now + 90;
+            actions.push({ kind: "melee", step, angle: aim });
+            this.playOnce(`${this.animationPrefix}-attack`);
+          }
+          break;
+        }
+        case "ranged":
+          if (this.rangedCooldown.trigger(now)) {
+            this.facing = aim;
+            actions.push({ kind: "ranged", angle: aim });
+          }
+          break;
+        default: {
+          const exhaustiveCheck: never = this.attackStyle;
+          throw new Error(`Unhandled attack style: ${String(exhaustiveCheck)}`);
+        }
       }
-    }
-
-    if (input.secondary && this.rangedCooldown.trigger(now)) {
-      actions.push({ kind: "ranged", angle: aim });
     }
 
     const rooted = now < this.lockedUntil;

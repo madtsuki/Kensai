@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ItemInstance } from "../shared/loot/items";
-import { isPurchasable, UNLOCKS } from "../shared/meta";
+import { isPurchasable, isUnlockOffered, UNLOCKS } from "../shared/meta";
 import { EMPTY_EQUIPPED } from "../state/MetaState";
 import { describeLoadout } from "../shared/loot/items";
 import { equippedItems, filterCounts, fitsSlot, inventoryView, paginate, paperDoll, shopEntries } from "./armoryModel";
@@ -77,8 +77,8 @@ describe("paper doll", () => {
 });
 
 describe("shopEntries", () => {
-  it("lists only purchasable unlocks with their status", () => {
-    const purchasable = UNLOCKS.filter(isPurchasable);
+  it("lists only purchasable unlocks on offer, with their status", () => {
+    const purchasable = UNLOCKS.filter((unlock) => isPurchasable(unlock) && isUnlockOffered(unlock));
     const owned = purchasable[0];
     const expensive = purchasable.find((unlock) => unlock.cost > 10 && unlock.id !== owned?.id);
     if (owned === undefined || expensive === undefined) throw new Error("catalog needs purchasable unlocks");

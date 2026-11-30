@@ -4,6 +4,9 @@ import type { StatId } from "../core/stats";
 /** Frame layout for character spritesheets. Reuses Ninja Adventure standard. */
 export type FrameLayout = typeof NINJA_ADVENTURE_FRAME_LAYOUT;
 
+export const ATTACK_STYLES = ["melee", "ranged"] as const;
+export type AttackStyle = (typeof ATTACK_STYLES)[number];
+
 /** Base stats and assets for any playable hero */
 export interface HeroProfile {
   readonly id: string;
@@ -22,6 +25,11 @@ export interface HeroProfile {
   readonly projectileTextureKey: string;
   /** Asset path under /assets/ for the projectile image. */
   readonly projectileAssetPath: string;
+  /**
+   * The hero's one attack, on the attack button: "melee" swings the combo, "ranged" throws.
+   * Heroes have no secondary ability; the secondary button does nothing.
+   */
+  readonly attackStyle: AttackStyle;
   /** Talent tree this hero levels through (content/talents.ts). Defaults to the ninja tree. */
   readonly talentTreeId?: string;
   /** Placeholder for future talent IDs or ability keys. Do not wire until AbilityProfile exists. */

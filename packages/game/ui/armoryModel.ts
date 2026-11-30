@@ -1,7 +1,7 @@
 import type { Profile } from "../services/ApiService";
 import { ITEM_SLOTS, type ItemSlot } from "../shared/loot/catalog";
 import { itemName, rarityRank, type ItemInstance, type ItemRoll } from "../shared/loot/items";
-import { isPurchasable, UNLOCKS, type UnlockDefinition } from "../shared/meta";
+import { isPurchasable, isUnlockOffered, UNLOCKS, type UnlockDefinition } from "../shared/meta";
 
 /**
  * Phaser-free view model for the Armory scene and the profile page's inventory:
@@ -105,9 +105,9 @@ export interface ShopEntry {
   readonly status: ShopEntryStatus;
 }
 
-/** Every unlock souls can buy, with whether the player owns or can afford it. */
+/** Every unlock souls can buy now (isUnlockOffered), with whether the player owns or can afford it. */
 export function shopEntries(profile: Pick<Profile, "souls" | "unlocks">): ShopEntry[] {
-  return UNLOCKS.filter(isPurchasable).map((unlock) => ({
+  return UNLOCKS.filter((unlock) => isPurchasable(unlock) && isUnlockOffered(unlock)).map((unlock) => ({
     unlock,
     status: profile.unlocks.includes(unlock.id) ? "owned" : profile.souls >= unlock.cost ? "affordable" : "tooExpensive",
   }));
