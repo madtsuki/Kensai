@@ -7,7 +7,7 @@ import type { StatusKind } from "../combat/StatusEffects";
  */
 export interface AugmentEffects {
   readonly rng: Rng;
-  /** Damage every enemy within `radius` of a point. */
+  /** Damage every enemy within `radius` of a point. The scene scales `amount` on endless floors (`effectDamageScale`). */
   damageInRadius(x: number, y: number, radius: number, amount: number): void;
   applyStatus(targetId: string, kind: StatusKind, stacks?: number): void;
   /** Apply a status to every enemy within `radius` of a point. */

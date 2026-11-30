@@ -7,7 +7,7 @@ export const BALANCE = {
   enemies: {
     /** Extra HP per floor beyond the first, as a fraction of base HP. */
     hpPerFloor: 0.75,
-    /** Extra contact damage per floor beyond the first (rounded down). */
+    /** Extra contact damage per campaign floor beyond the first (rounded down); endless floors use `endless.damagePerFloor`. */
     damagePerFloor: 0.5,
     eliteHpMultiplier: 2.5,
     eliteScale: 1.3,
@@ -25,12 +25,16 @@ export const BALANCE = {
     /** Boss HP is multiplied by this per floor beyond the first. */
     hpPerFloor: 0.6,
   },
-  /** Floors past the campaign (endless): on top of the per-floor growth above. */
+  /**
+   * Floors past the campaign (endless). Retune with the balance-tuning skill
+   * (.agent/skills/balance-tuning): config/balanceModel.ts checks these
+   * against player damage and health, and its snapshot shows the curve.
+   */
   endless: {
-    /** Enemy and boss HP compound by this much per endless floor. */
-    hpGrowth: 0.12,
-    /** Extra contact damage per endless floor (rounded down). */
-    damagePerFloor: 0.25,
+    /** Enemy and boss HP compound by this much per endless floor, on top of the linear per-floor growth. */
+    hpGrowth: 0.01,
+    /** Extra contact damage per endless floor (rounded down), in place of the campaign rate. */
+    damagePerFloor: 0.2,
     /** Room budget compounds by this much per endless floor. */
     budgetGrowth: 0.08,
     /** Each endless floor allows one more enemy per wave, up to this many. */

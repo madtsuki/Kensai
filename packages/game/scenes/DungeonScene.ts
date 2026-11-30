@@ -6,6 +6,7 @@ import type { DungeonSceneData } from "./startRun";
 import type { GameOverData } from "./GameOverScene";
 import { COMBAT_TUNING, PLAYER_INVINCIBILITY_MS, PROJECTILE_SPEED } from "../config/gameplay";
 import {
+  effectDamageScale,
   ELITE_SCALE,
   getBossHp,
   getEnemyDamage,
@@ -1350,10 +1351,11 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
   }
 
   private updateStatuses(deltaMs: number): void {
+    const effectScale = effectDamageScale(RunState.get().getFloor());
     for (const child of [...this.enemies.getChildren()]) {
       if (!(child instanceof Enemy) || !child.active) continue;
       for (const tick of child.statuses.tick(deltaMs)) {
-        this.damageEnemy(child, tick.damage, "effect", 0, child);
+        this.damageEnemy(child, tick.damage * effectScale, "effect", 0, child);
         if (!child.active) break;
       }
       if (!child.active || child.tintFill) continue;
@@ -1379,7 +1381,8 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
       rng: RunState.get().rng.stream("combat"),
       damageInRadius: (x, y, radius, amount) => {
         this.flashRing(x, y, radius, 0xff8a3d);
-        for (const enemy of this.enemiesNear(x, y, radius)) this.damageEnemy(enemy, amount, "effect", 0, { x, y });
+        const scaled = amount * effectDamageScale(RunState.get().getFloor());
+        for (const enemy of this.enemiesNear(x, y, radius)) this.damageEnemy(enemy, scaled, "effect", 0, { x, y });
       },
       applyStatus: (targetId, kind, stacks) => this.findEnemy(targetId)?.statuses.apply(kind, stacks),
       applyStatusInRadius: (x, y, radius, kind, stacks) => {

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { getBossHp, getEnemyDamage, getEnemyHp, tierDamage } from "./scaling";
+import { effectDamageScale, enemyHpFloorMultiplier, getBossHp, getEnemyDamage, getEnemyHp, tierDamage } from "./scaling";
+import { BALANCE } from "../content/balance";
+import { CAMPAIGN_FLOORS, MAX_FLOOR } from "../shared/dungeon/floors";
 import { computeScore, SCORE_RULES } from "../shared/scoring";
 import { makeEnemyProfile } from "../content/testProfiles";
 
@@ -40,7 +42,20 @@ describe("enemy scaling", () => {
     const linearStep = getEnemyHp(3, tough) - getEnemyHp(2, tough);
     expect(getEnemyHp(5, tough) - getEnemyHp(4, tough)).toBeGreaterThan(linearStep);
     expect(getBossHp(6, 100)).toBeGreaterThan(getBossHp(3, 100) * 1.5);
-    expect(getEnemyDamage(11, 1)).toBeGreaterThan(getEnemyDamage(3, 1) + 3);
+    expect(getEnemyDamage(11, 1)).toBeGreaterThan(getEnemyDamage(3, 1));
+  });
+
+  it("keeps campaign contact damage and grows it more slowly on endless floors", () => {
+    expect(getEnemyDamage(2, 1)).toBe(1);
+    expect(getEnemyDamage(3, 1)).toBe(2);
+    const endlessStep = (getEnemyDamage(MAX_FLOOR, 1) - getEnemyDamage(CAMPAIGN_FLOORS, 1)) / (MAX_FLOOR - CAMPAIGN_FLOORS);
+    expect(endlessStep).toBeCloseTo(BALANCE.endless.damagePerFloor, 1);
+  });
+
+  it("scales effect damage only on endless floors, with enemy HP", () => {
+    expect(effectDamageScale(1)).toBe(1);
+    expect(effectDamageScale(CAMPAIGN_FLOORS)).toBe(1);
+    expect(effectDamageScale(MAX_FLOOR)).toBeCloseTo(enemyHpFloorMultiplier(MAX_FLOOR) / enemyHpFloorMultiplier(CAMPAIGN_FLOORS));
   });
 
   it("never gives an enemy less than 1 HP", () => {
