@@ -146,6 +146,9 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
   private currentDraft: { readonly ids: readonly string[]; readonly title: string; readonly source: DraftSource; rerolled: boolean } | null = null;
   private pointerAttackQueued = false;
   private pointerSecondaryQueued = false;
+  /** A mouse button pressed on the world is still down. */
+  private pointerAttackHeld = false;
+  private pointerSecondaryHeld = false;
   private gameOverTriggered = false;
   private floorOverlayVisible = false;
   private paused = false;
@@ -232,6 +235,8 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     this.pendingDrafts = [];
     this.pointerAttackQueued = false;
     this.pointerSecondaryQueued = false;
+    this.pointerAttackHeld = false;
+    this.pointerSecondaryHeld = false;
 
     this.settings = getSettings();
     this.setupInput();
@@ -353,8 +358,13 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
       // Touches drive the on-screen controls (UIScene), never mouse attacks.
       if (this.floorOverlayVisible || pointer.wasTouch) return;
       if (this.settings.aimMode === "aim") {
-        if (pointer.rightButtonDown()) this.pointerSecondaryQueued = true;
-        else if (pointer.leftButtonDown()) this.pointerAttackQueued = true;
+        if (pointer.rightButtonDown()) {
+          this.pointerSecondaryQueued = true;
+          this.pointerSecondaryHeld = true;
+        } else if (pointer.leftButtonDown()) {
+          this.pointerAttackQueued = true;
+          this.pointerAttackHeld = true;
+        }
       }
       // Focus canvas on click so keyboard input works reliably
       this.scale.canvas?.setAttribute("tabindex", "0");
@@ -380,12 +390,18 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
       }
     }
 
+    // Holding a mouse button keeps attacking (the cooldowns pace the repeats). A press
+    // ends on release or when an overlay opens, so a held click never carries over.
+    const mouseCanAttack = this.settings.aimMode === "aim" && !pointer.wasTouch && !this.floorOverlayVisible && !this.modalOpen;
+    this.pointerAttackHeld = this.pointerAttackHeld && mouseCanAttack && pointer.leftButtonDown();
+    this.pointerSecondaryHeld = this.pointerSecondaryHeld && mouseCanAttack && pointer.rightButtonDown();
+
     const frame: ActionFrame = {
       moveX,
       moveY,
       aimAngle,
-      attack: this.keys.attack.isDown || this.pointerAttackQueued,
-      secondary: this.keys.secondary.isDown || this.pointerSecondaryQueued,
+      attack: this.keys.attack.isDown || this.pointerAttackQueued || this.pointerAttackHeld,
+      secondary: this.keys.secondary.isDown || this.pointerSecondaryQueued || this.pointerSecondaryHeld,
       dodgePressed: Phaser.Input.Keyboard.JustDown(this.keys.dodge),
       interactPressed: Phaser.Input.Keyboard.JustDown(this.keys.interact),
       talentsPressed: Phaser.Input.Keyboard.JustDown(this.keys.talents),
