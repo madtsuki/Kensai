@@ -150,6 +150,7 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `packages/settings/consent.ts`, `apps/website/components/ConsentBanner.tsx`, `apps/website/components/LegalLinks.tsx` | Consent (analytics, ads; off until chosen, GPC honored), banner, footer and legal links; see `docs/CONSENT.md` |
 | `apps/website/lib/legal.ts`, `apps/website/lib/retention.ts` | Minimum age; data retention (analytics events pruned after 13 months) |
 | `docs/LAUNCH.md` | Manual launch checklist (itch.io, CrazyGames, domain, balance pass) |
+| `docs/MONETIZATION.md` | Monetization plan: platforms (web, itch, CrazyGames, portals, YouTube Playables, Discord, Steam, mobile), revenue streams, cosmetic store and entitlements design, rollout |
 | `apps/website/app/admin/layout.tsx`, `apps/website/app/admin/page.tsx`, `apps/website/lib/adminOverview.ts` | Admin menu (Overview, Analytics, Flags & bans) and the admin home: player, run and flag counts, deepest floor, latest runs |
 | `apps/website/app/admin/analytics` | Dashboard (D1 retention, median floor/run length, ad completion, deaths by floor, cheat-signal flags and distributions) for ADMIN_EMAILS |
 | `apps/website/app/admin/flags`, `apps/website/lib/shadowban.ts`, `apps/website/lib/admin.ts` | Shadowbans: suspicious runs are flagged on submit, players with 3 flagged runs are shadowbanned; both are hidden from everyone else's leaderboards but still shown to the player. Admin review page (flag/unflag, ban/unban, medal outliers) via server actions; `currentAdmin()` guards admin pages |

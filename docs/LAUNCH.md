@@ -42,5 +42,6 @@ preparation is done in the repo; each item says what is already in place.
 
 ## After launch
 
+- Monetization and more platforms: `docs/MONETIZATION.md`.
 - More floors and bosses, more heroes (other pack characters), Steam build via
   Tauri, input recording + replay verification for leaderboards.
