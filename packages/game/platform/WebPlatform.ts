@@ -1,3 +1,4 @@
+import type { RunEquipRequest } from "../shared/loot/runGear";
 import { ApiService, type LeaderboardBoard, type RunMode, type RunStartOptions } from "../services/ApiService";
 import type { RunLog } from "../shared/runLog";
 import type { CheckpointRequest } from "../shared/validation/checkpoints";
@@ -109,6 +110,10 @@ export class WebPlatform implements PlatformAdapter {
 
   async getProfile() {
     return this.online ? ApiService.getProfile() : null;
+  }
+
+  async equipRunItem(runId: string, request: RunEquipRequest) {
+    return this.online ? ApiService.equipRunItem(runId, request) : null;
   }
 
   async salvageItem(itemId: string) {

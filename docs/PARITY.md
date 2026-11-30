@@ -35,6 +35,7 @@ Offline builds (itch.io) have no server: features that need the API show "online
 | Heroes: stats, unlock cost, talent trees | `/kensai/heroes` | Hero select ("View talents"), in a run (T) | Done |
 | Skins | — | Hero select | Done |
 | Tier select | — | Hero select | Done (a run setting, game only) |
+| Change gear mid-run (owned items and drops of banked floors) | — | Pause → Armory in a run | Done (a run action, game only) |
 | Audio, screen shake, high-contrast warnings | `/kensai/settings` | Menu → Settings; also Pause → Settings in a run | Done |
 | Aim mode, key bindings | `/kensai/settings` | Menu → Settings | Done |
 | Touch controls (button size, left-handed) | `/kensai/settings` | Menu → Settings → Touch controls (touch devices; key bindings tab elsewhere) | Done |

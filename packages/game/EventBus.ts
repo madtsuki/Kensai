@@ -34,6 +34,10 @@ export interface EventMap {
   /** The item under the mouse or next to the player, at a screen point, or null (DungeonScene → UIScene tooltip). */
   "item-hover": [item: import("./shared/loot/items").ItemRoll | null, screenX: number, screenY: number];
   "pause-requested": [];
+  /** The Armory opened from the pause menu closed; the pause menu shows again. */
+  "armory-closed": [];
+  /** The run wears new gear (RunState.setLoadout). */
+  "loadout-changed": [];
   "pause-resume": [];
   "pause-quit": [];
 }

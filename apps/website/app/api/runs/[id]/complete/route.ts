@@ -31,6 +31,8 @@ interface StoredRun {
   readonly seed: string;
   readonly tier: number;
   readonly loadout: Loadout | null;
+  /** Set once the gear changed mid-run (equip route). */
+  readonly peakGearPower: number | null;
   readonly checkpoints: readonly RecordedCheckpoint[];
 }
 
@@ -62,7 +64,7 @@ function validateSubmission(run: StoredRun, log: RunLog, serverElapsedMs: number
   return {
     ok: true,
     score: validation.score,
-    suspicion: assessRun(log, tracker.timings(), validation.score, planFor, medalIssue, gearPower(run.loadout ?? EMPTY_LOADOUT, run.tier)),
+    suspicion: assessRun(log, tracker.timings(), validation.score, planFor, medalIssue, Math.max(run.peakGearPower ?? 1, gearPower(run.loadout ?? EMPTY_LOADOUT, run.tier))),
     fightingRoomsCleared: tracker.timings().length,
     tracker,
     planFor,
@@ -102,6 +104,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
         mode: runs.mode,
         tier: runs.tier,
         loadout: runs.loadout,
+        peakGearPower: runs.peakGearPower,
         startedAt: runs.startedAt,
         status: runs.status,
         checkpoints: runs.checkpoints,

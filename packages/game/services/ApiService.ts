@@ -1,9 +1,10 @@
 import { z } from "zod";
 import type { RunLog } from "../shared/runLog";
 import { medalCountsSchema } from "../shared/medals";
-import { EMPTY_LOADOUT, itemInstanceSchema, itemRollSchema, loadoutSchema } from "../shared/loot/items";
+import { EMPTY_LOADOUT, itemInstanceSchema, itemRollSchema, loadoutSchema, type Loadout } from "../shared/loot/items";
 import type { ItemSlot } from "../shared/loot/catalog";
 import { roomDropSchema } from "../shared/loot/rollDrops";
+import type { RunEquipRequest } from "../shared/loot/runGear";
 import { codexResponseSchema, type CodexResponse } from "../shared/loot/codex";
 import type { CheckpointRequest } from "../shared/validation/checkpoints";
 import type { CheckpointReply } from "../state/CheckpointQueue";
@@ -21,6 +22,7 @@ const leaderboardEntrySchema = z.object({
   mythics: z.number().int().min(0).default(0),
 });
 const salvageResponseSchema = z.object({ souls: z.number() });
+const runEquipResponseSchema = z.object({ loadout: loadoutSchema });
 const doubleSoulsResponseSchema = z.object({ souls: z.number(), bonus: z.number() });
 const eventsResponseSchema = z.object({ ok: z.boolean() });
 
@@ -260,6 +262,15 @@ export class ApiService {
       method: "POST",
       body: JSON.stringify({ log }),
     });
+  }
+
+  /** Change one slot of a run's gear mid-run (owned item or a banked drop); returns the run's loadout. */
+  static async equipRunItem(runId: string, request: RunEquipRequest): Promise<Loadout | null> {
+    const response = await fetchApi(`/api/runs/${encodeURIComponent(runId)}/equip`, runEquipResponseSchema, {
+      method: "POST",
+      body: JSON.stringify(request),
+    });
+    return response?.loadout ?? null;
   }
 
   static async claimDoubleSouls(runId: string): Promise<{ readonly souls: number } | null> {

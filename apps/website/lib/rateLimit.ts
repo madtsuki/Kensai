@@ -15,6 +15,8 @@ export const RATE_LIMITS = {
   runComplete: { capacity: 10, refillPerSecond: 10 / 60 },
   /** Two per room (enter, clear); a fast player clears a room every few seconds. */
   runCheckpoint: { capacity: 60, refillPerSecond: 1 },
+  /** Gear changes from the Armory during a run. */
+  runEquip: { capacity: 30, refillPerSecond: 30 / 60 },
   unlock: { capacity: 20, refillPerSecond: 20 / 60 },
   salvage: { capacity: 30, refillPerSecond: 30 / 60 },
   signInEmail: { capacity: 5, refillPerSecond: 5 / 900 },

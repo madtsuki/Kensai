@@ -201,6 +201,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     this.augmentRuntime = null;
     this.itemRuntime?.dispose();
     this.itemRuntime = null;
+    EventBus.removeListener("loadout-changed", this.onLoadoutChanged);
     EventBus.removeListener("pause-resume", this.onPauseResume);
     EventBus.removeListener("pause-quit", this.onPauseQuit);
     this.feedback.destroy();
@@ -246,6 +247,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
         ...(runId !== null && { sendCheckpoint: (checkpoint: CheckpointRequest) => getPlatform().sendCheckpoint(runId, checkpoint) }),
         tier: this.tier,
         loadout: this.loadout,
+        mode: this.mode,
       });
     }
     const runState = RunState.get();
@@ -307,6 +309,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     this.augmentRuntime.sync(runState.getAugments());
     this.itemRuntime = new ItemRuntime(runState.hooks, this.createAugmentEffects());
     this.itemRuntime.equip(runState.loadout);
+    EventBus.on("loadout-changed", this.onLoadoutChanged);
     EventBus.on("pause-resume", this.onPauseResume);
     EventBus.on("pause-quit", this.onPauseQuit);
 
@@ -1550,7 +1553,6 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     if (base === undefined) return false;
     const runState = this.debugTouch();
     runState.equipForRun({ id: `debug-${baseId}`, baseId, slot: base.slot, rarity, itemLevel: Math.max(1, Math.floor(itemLevel)), quality: 0.5, extras: [] });
-    this.itemRuntime?.equip(runState.loadout);
     return true;
   }
 
@@ -1686,6 +1688,11 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     };
     this.scene.start("GameOverScene", data);
   }
+
+  /** Gear changed mid-run (Armory in the pause menu, or debug): re-subscribe item effects. */
+  private onLoadoutChanged = (): void => {
+    this.itemRuntime?.equip(RunState.get().loadout);
+  };
 
   private onPauseResume = (): void => {
     this.paused = false;

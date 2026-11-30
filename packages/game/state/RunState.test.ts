@@ -283,6 +283,26 @@ describe("RunState loot", () => {
     expect(RunState.start({ hero: DEFAULT_HERO_PROFILE, runId: null, tier: 42 }).tier).toBe(5);
   });
 
+  it("setLoadout swaps gear mid-run: stats follow and loadout-changed fires", () => {
+    let changes = 0;
+    const listener = () => {
+      changes += 1;
+    };
+    EventBus.on("loadout-changed", listener);
+    const unarmed = startRun().getStat("meleeDamage");
+    const run = RunState.start({ hero: DEFAULT_HERO_PROFILE, runId: null, mode: "standard" });
+    run.setLoadout({ ...EMPTY_LOADOUT, weapon: { ...katana, extras: [] } });
+    expect(run.getStat("meleeDamage")).toBeCloseTo(unarmed + 0.6, 2);
+    expect(run.loadout.weapon?.id).toBe("item-1");
+    run.setLoadout(EMPTY_LOADOUT);
+    expect(run.getStat("meleeDamage")).toBeCloseTo(unarmed, 5);
+    expect(run.getModifiers().some((modifier) => modifier.source.startsWith("item:"))).toBe(false);
+    expect(changes).toBe(2);
+    expect(run.mode).toBe("standard");
+    expect(RunState.start({ hero: DEFAULT_HERO_PROFILE, runId: null, mode: "daily" }).mode).toBe("daily");
+    EventBus.removeListener("loadout-changed", listener);
+  });
+
   it("banks a floor's drops once when its boss clear returns them", async () => {
     const banked: number[] = [];
     const listener = (floor: number) => banked.push(floor);
