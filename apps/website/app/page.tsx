@@ -9,6 +9,7 @@ import { HighScoreBoard } from "@/components/arcade/HighScoreBoard";
 import { PixelSprite } from "@/components/arcade/PixelSprite";
 import { HERO_PROFILES, V1_HERO_IDS } from "@kensai/game/content/heroes";
 import { BOSSES } from "@kensai/game/content/bosses";
+import { LEADERBOARDS_ENABLED } from "@kensai/game/config/features";
 import { cn } from "@/lib/utils";
 
 const MARQUEE_ITEMS = [
@@ -36,7 +37,7 @@ const FEATURES = [
   },
   {
     title: "Daily run",
-    text: "One seed for everyone each day. Same dungeon, same odds, one leaderboard.",
+    text: "One seed for everyone each day. Same dungeon, same odds for every player.",
     color: "text-neon-yellow",
     frame: "border-neon-yellow",
   },
@@ -272,13 +273,15 @@ export default function Home() {
           </div>
         </section>
 
-        {/* ---------- High scores ---------- */}
-        <section className="border-y-2 border-border bg-card/40 py-24">
-          <div className="px-6">
-            <SectionTitle id="scores" kicker="— HALL OF FAME —" title="HIGH SCORES" />
-            <HighScoreBoard />
-          </div>
-        </section>
+        {/* ---------- High scores (hidden while LEADERBOARDS_ENABLED is off) ---------- */}
+        {LEADERBOARDS_ENABLED && (
+          <section className="border-y-2 border-border bg-card/40 py-24">
+            <div className="px-6">
+              <SectionTitle id="scores" kicker="— HALL OF FAME —" title="HIGH SCORES" />
+              <HighScoreBoard />
+            </div>
+          </section>
+        )}
 
         {/* ---------- Controls ---------- */}
         <section className="mx-auto max-w-4xl px-6 py-24">

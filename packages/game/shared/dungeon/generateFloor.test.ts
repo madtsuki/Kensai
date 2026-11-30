@@ -4,7 +4,9 @@ import { DIRECTION_OFFSETS, OPPOSITE_DIRECTION, type FloorPlan } from "./types";
 import { doorLane, getRoomTemplate, rectsOverlap, ROOM_TEMPLATES } from "./templates";
 import { enemyCost, wavesCost } from "./encounters";
 import { createRng } from "../../core/rng";
-import { MAX_ENEMIES_PER_WAVE, maxEnemiesPerWave, planWaves } from "./encounters";
+import { floorDifficulty, MAX_ENEMIES_PER_WAVE, planWaves, roomBudget } from "./encounters";
+import { CAMPAIGN_FLOORS, MAX_FLOOR } from "./floors";
+import { BALANCE } from "../../content/balance";
 
 const SEEDS = [...Array(60).keys()].map((index) => `SEED${index * 7919}`);
 
@@ -135,15 +137,14 @@ describe("endless floors", () => {
     expect(generateFloor("ENDLESS", 4).theme).toBe("dungeon");
   });
 
-  it("put more enemies in rooms than the campaign floors", () => {
-    const enemies = (floor: number) =>
-      generateFloor("ENDLESS", floor)
-        .rooms.filter((room) => room.type === "combat")
-        .reduce((sum, room) => sum + room.waves.flat().length, 0) /
-      Math.max(1, generateFloor("ENDLESS", floor).rooms.filter((room) => room.type === "combat").length);
-    expect(enemies(9)).toBeGreaterThan(enemies(3));
-    expect(maxEnemiesPerWave(1)).toBe(MAX_ENEMIES_PER_WAVE);
-    expect(maxEnemiesPerWave(30)).toBeGreaterThan(MAX_ENEMIES_PER_WAVE);
+  it("grow room budgets only slowly, up to a cap", () => {
+    expect(roomBudget(CAMPAIGN_FLOORS + 1, "combat")).toBeGreaterThanOrEqual(roomBudget(CAMPAIGN_FLOORS, "combat"));
+    expect(floorDifficulty(MAX_FLOOR)).toBeLessThanOrEqual(BALANCE.endless.maxBudget);
+    for (let floor = 1; floor <= MAX_FLOOR; floor += 1) {
+      for (const room of generateFloor(`CAP${floor}`, floor).rooms) {
+        for (const wave of room.waves) expect(wave.length).toBeLessThanOrEqual(MAX_ENEMIES_PER_WAVE);
+      }
+    }
   });
 });
 

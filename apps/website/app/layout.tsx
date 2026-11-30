@@ -24,7 +24,7 @@ const vt323 = VT323({
 
 export const metadata: Metadata = {
   title: "Kensai",
-  description: "Hack-and-slash action. Compete on the leaderboard. Master the arena.",
+  description: "Hack-and-slash action. Build your hero. Master the arena.",
   // Added to an iPhone home screen, the game opens without Safari's bars (app/manifest.ts).
   appleWebApp: { capable: true, title: "Kensai", statusBarStyle: "black-translucent" },
 };

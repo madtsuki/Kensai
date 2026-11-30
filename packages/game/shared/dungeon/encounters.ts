@@ -2,7 +2,7 @@ import type { Rng } from "../../core/rng";
 import { MONSTER_PROFILES } from "../../content/enemies/monsters";
 import type { EncounterWave, FloorTheme, RoomType } from "./types";
 import { BALANCE } from "../../content/balance";
-import { endlessDepth } from "./floors";
+import { CAMPAIGN_FLOORS, endlessDepth } from "./floors";
 
 /** Enemies that can appear on each floor theme. Bosses live in content/bosses.ts. */
 export const THEME_ENEMY_POOLS: Readonly<Record<FloorTheme, readonly string[]>> = {
@@ -19,10 +19,15 @@ export function enemyCost(enemyId: string): number {
   return Math.max(1, profile.xp);
 }
 
-/** Base budget for a combat room on a floor; grows each floor, and compounds on endless floors. */
+/**
+ * Base budget for a combat room on a floor: grows each campaign floor, then
+ * only slowly on endless floors, up to a cap (they scale enemy stats instead).
+ */
 export function floorDifficulty(floor: number): number {
-  const linear = BALANCE.encounters.baseBudget + (floor - 1) * BALANCE.encounters.budgetPerFloor;
-  return linear * (1 + BALANCE.endless.budgetGrowth) ** endlessDepth(floor);
+  const campaignFloor = Math.min(floor, CAMPAIGN_FLOORS);
+  const campaign = BALANCE.encounters.baseBudget + (campaignFloor - 1) * BALANCE.encounters.budgetPerFloor;
+  const endless = campaign + endlessDepth(floor) * BALANCE.endless.budgetPerFloor;
+  return Math.max(campaign, Math.min(BALANCE.endless.maxBudget, endless));
 }
 
 export function roomBudget(floor: number, type: RoomType): number {
@@ -30,11 +35,6 @@ export function roomBudget(floor: number, type: RoomType): number {
 }
 
 export const MAX_ENEMIES_PER_WAVE = BALANCE.encounters.maxEnemiesPerWave;
-
-/** Wave size cap on a floor: endless floors allow one more enemy each, up to a ceiling. */
-export function maxEnemiesPerWave(floor: number): number {
-  return Math.min(BALANCE.endless.maxEnemiesPerWave, MAX_ENEMIES_PER_WAVE + endlessDepth(floor));
-}
 
 /**
  * Split a budget into waves of enemies from the theme pool. Deterministic for

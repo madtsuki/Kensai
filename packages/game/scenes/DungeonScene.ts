@@ -980,7 +980,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
 
     const runState = RunState.get();
     const before = runState.getHealth();
-    runState.takeDamage(tierDamage(amount, runState.tier), sourceId);
+    runState.takeDamage(tierDamage(amount, runState.tier, runState.getFloor()), sourceId);
     this.player.grantInvulnerability(now, PLAYER_INVINCIBILITY_MS);
 
     const push = knockbackVelocity(from, this.player, 180);

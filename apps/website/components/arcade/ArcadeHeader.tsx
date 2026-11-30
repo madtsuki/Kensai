@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { UserMenu } from "@/components/UserMenu";
 import { showsSiteChrome } from "@/components/LegalLinks";
 import { useIsAdmin } from "@/components/useIsAdmin";
+import { LEADERBOARDS_ENABLED } from "@kensai/game/config/features";
 
 /** Header for auth, legal and other standalone pages (same routes as SiteFooter). */
 export function SiteHeader() {
@@ -31,12 +32,14 @@ export function ArcadeHeader() {
           <span className="hidden font-arcade text-xl text-neon-cyan/80 sm:inline">剣聖</span>
         </Link>
         <nav className="flex items-center gap-2 sm:gap-3">
-          <Link
-            href="/#scores"
-            className="hidden font-display text-[10px] text-muted-foreground transition-colors hover:text-neon-cyan md:inline"
-          >
-            Hi-Scores
-          </Link>
+          {LEADERBOARDS_ENABLED && (
+            <Link
+              href="/#scores"
+              className="hidden font-display text-[10px] text-muted-foreground transition-colors hover:text-neon-cyan md:inline"
+            >
+              Hi-Scores
+            </Link>
+          )}
           <Link
             href="/#bosses"
             className="mr-2 hidden font-display text-[10px] text-muted-foreground transition-colors hover:text-neon-cyan md:inline"

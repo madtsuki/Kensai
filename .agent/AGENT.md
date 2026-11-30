@@ -117,6 +117,7 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `packages/game/scenes/RecordsScene.ts`, `packages/game/ui/recordsModel.ts`, `packages/game/ui/TextEntry.ts` | Records (menu): lifetime totals, account summary, rename, link to the site's account page (`PlatformAdapter.accountPageUrl()`), medals and exclusives, run history; keyboard text entry for menu scenes |
 | `packages/game/scenes/SettingsScene.ts` | Settings (menu): audio, screen shake, high-contrast warnings, aim mode, key bindings (touch devices: a Touch controls tab instead, `touchButtonSize` and `touchLeftHanded`); labels and helpers shared with the settings page (`KEYBINDING_LABELS`, `AIM_MODE_TEXT`, `stepVolume`, `defaultSettings` in `packages/settings/settings.ts`) |
 | `packages/game/config/` | Config/constants |
+| `packages/game/config/features.ts` | Feature switches: `LEADERBOARDS_ENABLED` (off) hides the menu Leaderboard, the game-over rank card, the home page high scores and the stats page boards; the leaderboard code, API and data stay |
 | `packages/game/config/ui.ts` | HUD styling (colors, font sizes, positions) |
 | `packages/game/config/gameplay.ts` | PLAYER_SPEED, PROJECTILE_SPEED, ENEMY_SPEED, etc. |
 | `packages/game/entities/` | Player (movement, dodge, combo, cooldowns), Enemy, Monster (AI via EnemyBrain), Projectile + ProjectilePool, Pickup, WorldItem (glowing gear on the ground) |
@@ -132,7 +133,7 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `packages/game/shared/runLog.ts`, `packages/game/shared/validation/` | Run log schema, server-side run validation against the floor seeds, live checkpoint checks (`checkpoints.ts`), behavior signals for valid runs (`suspicion.ts`: pace, damage, accuracy, kill caps, score share, medal rates → `runs.suspicion`), medal cross-checks (`medals.ts`: each medal against its room's stats and clear checkpoint; a mismatch flags the run as `impossible_medal` instead of rejecting it) |
 | `apps/website/lib/runSeeds.ts` | Client and per-floor seeds derived from the stored run seed with `AUTH_SECRET`; next floor revealed on boss-clear checkpoints |
 | `apps/website/lib/boards.ts` | UTC days, ISO weeks, HMAC daily seeds |
-| `packages/game/ui/LeaderboardPanel.ts` | In-game leaderboard (daily run, today, week, all time; standard boards per tier), same boards as `/kensai/stats` |
+| `packages/game/ui/LeaderboardPanel.ts` | In-game leaderboard (daily run, today, week, all time; standard boards per tier), same boards as `/kensai/stats`. Hidden while `LEADERBOARDS_ENABLED` is off |
 | `packages/game/platform/` | PlatformAdapter + web/itch/crazygames implementations, rewarded/interstitial ads, interstitial pacing |
 | `apps/kensai/`, `apps/kensai/vite.config.ts` | Standalone static build (`pnpm build:game` → `apps/kensai/dist/`), copies only manifest assets |
 | `packages/game/loaders/assetManifest.ts` | Every runtime asset the game can load; size budget (15 MB) checked in tests and the standalone build |
