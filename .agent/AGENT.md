@@ -217,6 +217,7 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `.github/workflows/version.yml`, `.github/workflows/release.yml`, `scripts/release-tag.sh`, `scripts/release-notes.mjs`, `docs/RELEASING.md` | Release flow: the game and the website each have a version and `CHANGELOG.md` in their app folder. A "Release" PR bumps them; merging it tags `game-vX.Y.Z` / `website-vX.Y.Z`, and a game tag makes `release.yml` zip the itch and CrazyGames builds into a GitHub release |
 | `docs/ROADMAP.md` | v1 phases, stacked PR branches, glossary |
 | `docs/LOOT_PLAN.md` | Loot v2 plan: curated drops and named uniques, Mythics (fixed supply, serials, accounts only), codex and announcements |
+| `docs/TALENT_TREE_PLAN.md` | Talent trees v2 plan: two paths per hero (spec picked in hero select), capstone abilities on the secondary button, point cap and tier gates, either/or nodes taking over the augments, PR plan |
 | `docs/PARITY.md`, `.agent/rules/parity.md` | Website ↔ game feature parity: the rule, its exceptions and the feature matrix |
 
 **Important:** If you change the file structure (new folders, moved files, renamed modules), update this section to reflect the new structure.
