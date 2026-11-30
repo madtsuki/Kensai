@@ -7,8 +7,8 @@ import type { RunLog } from "../runLog";
 import { MONSTER_PROFILES } from "../../content/enemies/monsters";
 import { getBoss } from "../../content/bosses";
 
-/** Minimum time to clear one wave: spawn delay plus a few hits. */
-export const MIN_MS_PER_WAVE = 1200;
+/** Minimum time to clear a fighting room: every planned enemy spawns on entry, then a few hits. */
+export const MIN_ROOM_CLEAR_MS = 1200;
 /** Summoners and bosses add enemies beyond the plan; allow this many extra kills per summoning enemy. */
 export const SUMMON_KILL_ALLOWANCE = 12;
 /** Augments also come from shops; allow this many beyond the rooms that could offer one. */
@@ -27,6 +27,11 @@ export function areAdjacent(first: RoomPlan, second: RoomPlan): boolean {
     const offset = DIRECTION_OFFSETS[side];
     return first.gridX + offset.x === second.gridX && first.gridY + offset.y === second.gridY;
   });
+}
+
+/** Least time a room can be cleared in: 0 for peaceful rooms. */
+export function minClearMs(room: RoomPlan): number {
+  return room.waves.length > 0 ? MIN_ROOM_CLEAR_MS : 0;
 }
 
 /** Most kills a room can produce: its planned enemies plus summon allowances. */
@@ -102,7 +107,7 @@ export function validateRun(floorSeed: (floor: number) => string, log: RunLog, u
       clearedRoomKeys.add(key);
       if (room.waves.length > 0) {
         const clearTime = entry.clearedAtMs - entry.enteredAtMs;
-        const needed = room.waves.length * MIN_MS_PER_WAVE;
+        const needed = minClearMs(room);
         if (clearTime < needed) return reject(`room ${entry.roomId} cleared too fast`);
         minimumDuration += needed;
         roomsCleared += 1;

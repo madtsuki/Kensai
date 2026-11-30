@@ -3,7 +3,7 @@ import { generateFloor } from "../dungeon/generateFloor";
 import type { FloorPlan } from "../dungeon/types";
 import { CheckpointTracker, type RecordedCheckpoint } from "../validation/checkpoints";
 import { walkOrder } from "../validation/fixtures";
-import { MIN_MS_PER_WAVE } from "../validation/validateRun";
+import { minClearMs } from "../validation/validateRun";
 import { bankedDrops, clearedRooms } from "./banked";
 import { rollFloorDrops } from "./rollDrops";
 
@@ -16,7 +16,7 @@ function playFloor(floor: number, startSeq: number, startMs: number, skipBoss = 
   let time = startMs;
   for (const room of walkOrder(planFor(floor)).slice(1)) {
     checkpoints.push({ seq: startSeq + checkpoints.length, kind: "enter", floor, roomId: room.id, atMs: time });
-    time += Math.max(200, room.waves.length * MIN_MS_PER_WAVE * 2);
+    time += Math.max(200, minClearMs(room) * 2);
     if (skipBoss && room.type === "boss") continue;
     checkpoints.push({ seq: startSeq + checkpoints.length, kind: "clear", floor, roomId: room.id, atMs: time });
     time += 1500;

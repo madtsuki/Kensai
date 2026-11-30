@@ -79,11 +79,22 @@ interface InputKeys {
   readonly pause: Phaser.Input.Keyboard.Key;
 }
 
-/** The fight currently happening in a room (doors locked until all waves are dead). */
+/** A planned enemy of the room and the loot carrier it stands for. */
+interface PlannedEnemy {
+  readonly enemyId: string;
+  readonly carrier: { readonly roomId: string; readonly wave: number; readonly slot: number };
+}
+
+/**
+ * The fight currently happening in a room: planned enemies spawn on entry (up
+ * to the alive cap, the rest step in as others die); doors open once all are dead.
+ */
 interface Encounter {
   readonly room: RoomPlan;
-  waveIndex: number;
-  spawningNextWave: boolean;
+  spawning: boolean;
+  readonly reserve: PlannedEnemy[];
+  nextMarker: number;
+  nextReinforcementAt: number;
 }
 
 const SHOP_HEAL_PRICE = 20;
@@ -104,7 +115,12 @@ function availableAugments(unlocks: readonly string[]): AugmentDefinition[] {
   return AUGMENTS.filter((augment) => isAugmentAvailable(augment.id, unlocks));
 }
 const SHOP_HEALS_PER_ROOM = 2;
-const WAVE_GAP_MS = 700;
+const ENCOUNTER_SPAWN_DELAY_MS = 250;
+/** Gap between reserve enemies stepping in, so a burst of kills doesn't pop several at once. */
+const REINFORCEMENT_GAP_MS = 300;
+/** Enemies sharing a spawn marker step out on a small spiral, this far apart (px). */
+const SPAWN_SPREAD_PX = 14;
+const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 
 /** Physics overlap callbacks hand us bodies, tiles or game objects; unwrap to the game object. */
 function toGameObject(
@@ -463,56 +479,75 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
       this.startEncounter(room);
     }
 
-    if (this.encounter !== null && !this.encounter.spawningNextWave && this.aliveEnemies() === 0) {
-      this.advanceEncounter();
+    const encounter = this.encounter;
+    if (encounter === null || encounter.spawning) return;
+    if (encounter.reserve.length > 0) {
+      this.spawnReinforcements(encounter);
+    } else if (this.aliveEnemies() === 0) {
+      this.encounter = null;
+      this.clearRoom(encounter.room);
     }
   }
 
   private startEncounter(room: RoomPlan): void {
-    this.encounter = { room, waveIndex: -1, spawningNextWave: false };
+    const encounter: Encounter = { room, spawning: true, reserve: [], nextMarker: 0, nextReinforcementAt: 0 };
+    this.encounter = encounter;
     this.floor.lockDoors(room);
     getAudioManager(this)?.playSfx("doorLock");
-    this.advanceEncounter();
+    this.time.delayedCall(ENCOUNTER_SPAWN_DELAY_MS, () => {
+      if (this.encounter !== encounter) return;
+      this.spawnRoomEnemies(encounter);
+      encounter.spawning = false;
+    });
   }
 
-  private advanceEncounter(): void {
-    const encounter = this.encounter;
-    if (encounter === null) return;
-    const nextIndex = encounter.waveIndex + 1;
-    const wave = encounter.room.waves[nextIndex];
-    if (wave === undefined) {
-      this.encounter = null;
-      this.clearRoom(encounter.room);
+  /**
+   * Spawn the room's planned enemies at once, up to `maxAliveEnemies`; the rest
+   * wait in `reserve` and step in as others die. The plan's waves still name
+   * each enemy (`wave`, `slot`) for loot carriers; they no longer come in turns.
+   */
+  private spawnRoomEnemies(encounter: Encounter): void {
+    const { room } = encounter;
+    const planned: PlannedEnemy[] = room.waves.flatMap((wave, waveIndex) =>
+      wave.map((enemyId, slot) => ({ enemyId, carrier: { roomId: room.id, wave: waveIndex, slot } }))
+    );
+    const maxAlive = BALANCE.encounters.maxAliveEnemies;
+    planned.forEach((enemy, index) => {
+      if (index < maxAlive) this.spawnPlannedEnemy(encounter, enemy);
+      else encounter.reserve.push(enemy);
+    });
+  }
+
+  /** Bring in waiting enemies, one at a time, while fewer than the cap are alive. */
+  private spawnReinforcements(encounter: Encounter): void {
+    if (this.time.now < encounter.nextReinforcementAt) return;
+    if (this.aliveEnemies() >= BALANCE.encounters.maxAliveEnemies) return;
+    const next = encounter.reserve.shift();
+    if (next === undefined) return;
+    this.spawnPlannedEnemy(encounter, next);
+    encounter.nextReinforcementAt = this.time.now + REINFORCEMENT_GAP_MS;
+  }
+
+  private spawnPlannedEnemy(encounter: Encounter, planned: PlannedEnemy): void {
+    const { room } = encounter;
+    if (room.type === "boss" && isBossId(planned.enemyId)) {
+      const center = this.floor.roomCenter(room);
+      const boss = this.spawnBoss(planned.enemyId, center.x, center.y - 60);
+      if (boss !== null) boss.lootCarrier = planned.carrier;
       return;
     }
-    encounter.spawningNextWave = true;
-    const delay = nextIndex === 0 ? 250 : WAVE_GAP_MS;
-    this.time.delayedCall(delay, () => {
-      if (this.encounter !== encounter) return;
-      encounter.waveIndex = nextIndex;
-      this.spawnWave(encounter.room, wave, nextIndex);
-      encounter.spawningNextWave = false;
-    });
-  }
-
-  private spawnWave(room: RoomPlan, wave: readonly string[], waveIndex: number): void {
     const markers = getRoomTemplate(room.templateId).spawns;
-    const isBossWave = room.type === "boss" && waveIndex === 0;
-    wave.forEach((enemyId, index) => {
-      const marker = markers[index % markers.length];
-      if (marker === undefined) return;
-      const point = this.floor.spawnPoint(room, marker);
-      const carrier = { roomId: room.id, wave: waveIndex, slot: index };
-      if (isBossWave && isBossId(enemyId)) {
-        const center = this.floor.roomCenter(room);
-        const boss = this.spawnBoss(enemyId, center.x, center.y - 60);
-        if (boss !== null) boss.lootCarrier = carrier;
-        return;
-      }
-      const rank: EncounterRank = room.type === "elite" ? "elite" : "normal";
-      const enemy = this.spawnEnemy(enemyId, point.x, point.y, rank);
-      if (enemy !== null) enemy.lootCarrier = carrier;
-    });
+    const marker = markers[encounter.nextMarker % markers.length];
+    // Enemies sharing a marker in the opening batch step out on a spiral; later ones cycle back to ring 0.
+    const ring = encounter.spawning ? Math.floor(encounter.nextMarker / markers.length) : 0;
+    encounter.nextMarker += 1;
+    if (marker === undefined) return;
+    const point = this.floor.spawnPoint(room, marker);
+    const angle = ring * GOLDEN_ANGLE;
+    const radius = ring === 0 ? 0 : SPAWN_SPREAD_PX * Math.sqrt(ring);
+    const rank: EncounterRank = room.type === "elite" ? "elite" : "normal";
+    const enemy = this.spawnEnemy(planned.enemyId, point.x + Math.cos(angle) * radius, point.y + Math.sin(angle) * radius, rank);
+    if (enemy !== null) enemy.lootCarrier = planned.carrier;
   }
 
   private spawnEnemy(enemyId: string, x: number, y: number, rank: EncounterRank): Monster | null {
@@ -1625,7 +1660,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
       encounter:
         this.encounter === null
           ? null
-          : { room: this.encounter.room.id, wave: this.encounter.waveIndex, spawning: this.encounter.spawningNextWave },
+          : { room: this.encounter.room.id, spawning: this.encounter.spawning, reserve: this.encounter.reserve.length },
       pendingDrafts: this.pendingDrafts.length,
       pickups: this.pickups.liveCount,
       debugRun: RunState.get().isDebugRun(),

@@ -18,6 +18,8 @@ export const BALANCE = {
     budgetPerFloor: 5,
     roomTypeMultiplier: { start: 0, combat: 1, elite: 1.6, treasure: 0, shop: 0, boss: 0.6 },
     maxEnemiesPerWave: 6,
+    /** Most enemies alive in a room at once (summons included); the rest step in as others die. */
+    maxAliveEnemies: 12,
   },
   bosses: {
     /** Boss HP is multiplied by this per floor beyond the first. */

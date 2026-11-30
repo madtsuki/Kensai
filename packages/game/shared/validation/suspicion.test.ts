@@ -5,7 +5,7 @@ import type { RoomLog, RunLog } from "../runLog";
 import type { RoomClearTiming } from "./checkpoints";
 import { walkOrder } from "./fixtures";
 import { assessRun, maxScoreForRun, SUSPICION_THRESHOLDS } from "./suspicion";
-import { maxKillsForRoom, MIN_MS_PER_WAVE, validateRun } from "./validateRun";
+import { maxKillsForRoom, minClearMs, validateRun } from "./validateRun";
 
 const planFor = (floor: number): FloorPlan => generateFloor(`SUSPECT-${floor}`, floor);
 const fighting = walkOrder(planFor(1)).filter((room) => room.waves.length > 0);
@@ -16,8 +16,9 @@ function run(shape: (index: number, plannedKills: number, cap: number) => { room
   const rooms: RoomLog[] = fighting.map((room, index) => {
     const planned = room.waves.reduce((sum, wave) => sum + wave.length, 0);
     const { room: overrides, clearRatio } = shape(index, planned, maxKillsForRoom(room));
-    const clearMs = Math.round(room.waves.length * MIN_MS_PER_WAVE * clearRatio);
-    timings.push({ floor: 1, roomId: room.id, waves: room.waves.length, clearMs });
+    const minimumMs = minClearMs(room);
+    const clearMs = Math.round(minimumMs * clearRatio);
+    timings.push({ floor: 1, roomId: room.id, minimumMs, clearMs });
     return {
       floor: 1,
       roomId: room.id,

@@ -3,7 +3,7 @@ import type { RunLog } from "../runLog";
 import { computeScore } from "../scoring";
 import { isRareMedal, MEDAL_IDS, type MedalId } from "../medals";
 import type { RoomClearTiming } from "./checkpoints";
-import { maxKillsForRoom, MIN_MS_PER_WAVE } from "./validateRun";
+import { maxKillsForRoom } from "./validateRun";
 
 /**
  * Behavior signals for runs that passed validation. Each flag on its own can
@@ -135,7 +135,7 @@ export function maxScoreForRun(log: RunLog, planFor: (floor: number) => FloorPla
 
 function paceFeatures(timings: readonly RoomClearTiming[]): { fastClearShare: number; paceVariation: number | null } {
   if (timings.length === 0) return { fastClearShare: 0, paceVariation: null };
-  const ratios = timings.map((timing) => timing.clearMs / Math.max(1, timing.waves * MIN_MS_PER_WAVE));
+  const ratios = timings.map((timing) => timing.clearMs / Math.max(1, timing.minimumMs));
   const fast = ratios.filter((ratio) => ratio <= SUSPICION_THRESHOLDS.nearMinimumClearRatio).length;
   const mean = ratios.reduce((sum, ratio) => sum + ratio, 0) / ratios.length;
   const variance = ratios.reduce((sum, ratio) => sum + (ratio - mean) ** 2, 0) / ratios.length;
