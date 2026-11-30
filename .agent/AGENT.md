@@ -151,7 +151,9 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `apps/website/lib/legal.ts`, `apps/website/lib/retention.ts` | Minimum age; data retention (analytics events pruned after 13 months) |
 | `docs/LAUNCH.md` | Manual launch checklist (itch.io, CrazyGames, domain, balance pass) |
 | `docs/MONETIZATION.md` | Monetization plan: platforms (web, itch, CrazyGames, portals, YouTube Playables, Discord, Steam, mobile), revenue streams, cosmetic store and entitlements design, rollout |
-| `apps/website/app/admin/layout.tsx`, `apps/website/app/admin/page.tsx`, `apps/website/lib/adminOverview.ts` | Admin menu (Overview, Analytics, Flags & bans) and the admin home: player, run and flag counts, deepest floor, latest runs |
+| `apps/website/app/admin/layout.tsx`, `apps/website/app/admin/page.tsx`, `apps/website/lib/adminOverview.ts`, `apps/website/app/admin/AdminToggle.tsx` | Admin menu (Overview, Analytics, Players, Flags & bans, Item drops) and the admin home: player, run and flag counts, deepest floor, latest runs; one-button forms for the admin server actions. Admin pages are website only (no game parity) |
+| `apps/website/app/admin/users`, `apps/website/lib/adminUsers.ts` | Players: search by name, email or id, filters (accounts, guests, shadowbanned, with flagged runs), paging, shadowban; a player page (`users/[id]`) with account, sign-in methods, sessions, profile, latest runs (flag or unflag) and owned items |
+| `apps/website/app/admin/items`, `apps/website/lib/adminItems.ts` | Item drops: every base that can drop per slot (weapons first): stats at item level 100, where it drops, share of regular drops or unique weight, how many players own one, each Mythic copy and its holder; rarity odds and item levels per tier, the `BALANCE.loot` knobs |
 | `apps/website/app/admin/analytics` | Dashboard (D1 retention, median floor/run length, ad completion, deaths by floor, cheat-signal flags and distributions) for ADMIN_EMAILS |
 | `apps/website/app/admin/flags`, `apps/website/lib/shadowban.ts`, `apps/website/lib/admin.ts` | Shadowbans: suspicious runs are flagged on submit, players with 3 flagged runs are shadowbanned; both are hidden from everyone else's leaderboards but still shown to the player. Admin review page (flag/unflag, ban/unban, medal outliers) via server actions; `currentAdmin()` guards admin pages |
 | `apps/website/lib/rewards.ts`, `apps/website/lib/medalSignals.ts` | Medal persistence: unflagged runs add their cleared rooms' medals to `player_profiles.medal_totals`; exclusive unlocks they earn go to `pending_rewards` and are granted (or voided if the run or player got flagged) on the first profile load after a 24h hold. Lifetime medal rates per fighting room list players for review on `admin/flags` |
@@ -355,7 +357,7 @@ Rule: `.agent/rules/ui-style.md`. How-to and skeletons: the `ui-style` skill (`.
 
 ### Website ↔ game parity
 
-Anything a player can do or see about their progress on the website, they can do or see in the game, and the reverse. The website may add depth (longer history, bigger tables), never a player action of its own. Exceptions: account security (sign-in, passwords, email links, export, delete), consent and legal, admin; the game links to the site for those. The feature matrix lives in `docs/PARITY.md`: update it in the same PR when either side changes.
+Anything a player can do or see about their progress on the website, they can do or see in the game, and the reverse. The website may add depth (longer history, bigger tables), never a player action of its own. Exceptions: account security (sign-in, passwords, email links, export, delete), consent and legal; the game links to the site for those. Admin pages (`/admin/*`) are website only and need no parity at all. The feature matrix lives in `docs/PARITY.md`: update it in the same PR when either side changes.
 
 ---
 
