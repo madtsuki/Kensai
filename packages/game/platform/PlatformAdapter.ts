@@ -1,3 +1,5 @@
+import type { RunEquipRequest } from "../shared/loot/runGear";
+import type { Loadout } from "../shared/loot/items";
 import type {
   CompleteRunResponse,
   LeaderboardBoard,
@@ -53,6 +55,8 @@ export interface PlatformAdapter {
   getProfile(): Promise<Profile | null>;
   /** Turn an owned item into souls; null when offline or signed out. */
   salvageItem(itemId: string): Promise<{ readonly souls: number; readonly profile: Profile } | null>;
+  /** Change one slot of a ranked run's gear (Armory in the pause menu); the run's loadout, null when offline. Throws ApiError when refused. */
+  equipRunItem(runId: string, request: RunEquipRequest): Promise<Loadout | null>;
   /** Mythic supply, holders and latest finds; null when offline. */
   getCodex(): Promise<CodexResponse | null>;
   /** The player's last 25 runs; null when offline or signed out. */

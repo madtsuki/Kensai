@@ -8,15 +8,17 @@ import { toggleFullscreen } from "./fullscreen";
 
 export interface PauseOverlayCallbacks {
   onResume: () => void;
+  /** Opens the Armory over the paused run; the pause menu shows again when it closes. */
+  onArmory?: () => void;
   onQuit?: () => void;
 }
 
 const CARD_WIDTH = 380;
-const CARD_HEIGHT = 420;
+const CARD_HEIGHT = 430;
 const BUTTON_WIDTH = 220;
 const BUTTON_SPACING = 52;
 
-/** Pause menu (resume, settings, quit) and its quick settings page. */
+/** Pause menu (resume, armory, settings, fullscreen, quit) and its quick settings page. */
 export class PauseOverlay {
   private readonly kit: OverlayKit;
 
@@ -48,24 +50,33 @@ export class PauseOverlay {
     this.kit.heading(centerX, top + 46, "Paused", HUD_ACCENT_COLOR, "24px");
     this.kit.label(centerX, top + 78, "一時停止  ·  CATCH YOUR BREATH", "10px", NEON.text.pink).setLetterSpacing(3);
 
-    const firstY = top + CARD_HEIGHT / 2 - 20;
+    const firstY = top + 140;
     this.kit.button(centerX, firstY, BUTTON_WIDTH, "RESUME", true, () => {
       getAudioManager(this.scene)?.playSfx("menuAccept");
       this.hide();
       this.callbacks.onResume();
     }, NEON.text.green);
-    this.kit.button(centerX, firstY + BUTTON_SPACING, BUTTON_WIDTH, "SETTINGS", true, () => {
+    const onArmory = this.callbacks.onArmory;
+    if (onArmory !== undefined) {
+      this.kit.button(centerX, firstY + BUTTON_SPACING, BUTTON_WIDTH, "ARMORY", true, () => {
+        getAudioManager(this.scene)?.playSfx("menuAccept");
+        this.hide();
+        onArmory();
+      }, NEON.text.violet);
+    }
+    const settingsY = firstY + BUTTON_SPACING * (onArmory !== undefined ? 2 : 1);
+    this.kit.button(centerX, settingsY, BUTTON_WIDTH, "SETTINGS", true, () => {
       getAudioManager(this.scene)?.playSfx("menuAccept");
       this.renderSettings();
     }, NEON.text.idle);
     // Keyboard and mouse players have no on-screen fullscreen button in a run.
     const scale = this.scene.scale;
     if (scale.fullscreen.available) {
-      this.kit.button(centerX, firstY + BUTTON_SPACING * 2, BUTTON_WIDTH, scale.isFullscreen ? "EXIT FULLSCREEN" : "FULLSCREEN", true, () => {
+      this.kit.button(centerX, settingsY + BUTTON_SPACING, BUTTON_WIDTH, scale.isFullscreen ? "EXIT FULLSCREEN" : "FULLSCREEN", true, () => {
         toggleFullscreen(scale);
       }, NEON.text.blue, "pointerup");
     }
-    const quitY = firstY + BUTTON_SPACING * (scale.fullscreen.available ? 3 : 2);
+    const quitY = settingsY + BUTTON_SPACING * (scale.fullscreen.available ? 2 : 1);
     this.kit.button(centerX, quitY, BUTTON_WIDTH, "QUIT", true, () => {
       getAudioManager(this.scene)?.playSfx("menuCancel");
       this.hide();

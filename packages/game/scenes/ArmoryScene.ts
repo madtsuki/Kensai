@@ -3,6 +3,9 @@ import { getAudioManager } from "../services/AudioManager";
 import type { Profile, RunMode } from "../services/ApiService";
 import { getPlatform } from "../platform";
 import { MetaState } from "../state/MetaState";
+import { RunState } from "../state/RunState";
+import { EventBus } from "../EventBus";
+import { bankedRunItems, isBankedItemId, runEquipRequest } from "../shared/loot/runGear";
 import { reportError } from "../services/errorReporting";
 import { ARMORY_STYLE, HUD_ACCENT_COLOR, HUD_FONT_FAMILY, HUD_LABEL_COLOR, HUD_VALUE_COLOR, LOOT_STYLE, MENU_SCREEN_STYLE, NEON } from "../config/ui";
 import { BALANCE } from "../content/balance";
@@ -10,7 +13,7 @@ import { heroFacesetKey, PLAYER_CHARACTER_ID } from "../content/heroes";
 import { itemIconKey, ITEM_SLOT_LABELS, type ItemSlot } from "../shared/loot/catalog";
 import { itemLore } from "../shared/loot/dropTable";
 import { claimedText, codexEntries, findText, type CodexResponse } from "../shared/loot/codex";
-import { describeItem, describeLoadout, isItemSlot, itemName, salvageValue, type ItemInstance } from "../shared/loot/items";
+import { describeItem, describeLoadout, isItemSlot, itemName, loadoutItems, salvageValue, type ItemInstance } from "../shared/loot/items";
 import { MenuScreenKit } from "../ui/MenuScreenKit";
 import { isPhoneLayout, isTouchDevice } from "../input/touch";
 import {
@@ -53,6 +56,9 @@ const TABS: ReadonlyArray<{ readonly id: ArmoryTab; readonly label: string }> = 
   { id: "codex", label: "Codex" },
 ];
 
+/** Opened from the pause menu: no unlock shop mid-run. */
+const RUN_TABS = TABS.filter((tab) => tab.id !== "shop");
+
 const CODEX_PAGE_SIZE = 5;
 /** Holders listed per Mythic row before "+N more". */
 const CODEX_HOLDERS_SHOWN = 4;
@@ -70,6 +76,12 @@ export interface ArmoryData {
   readonly tab?: ArmoryTab;
   /** Back returns here instead of the main menu (hero select's "Change gear"). */
   readonly returnTo?: { readonly scene: "HeroSelectScene"; readonly mode: RunMode };
+  /**
+   * Opened from the pause menu, over the paused run: equipping changes the
+   * run's gear now (owned items and drops of floors the run banked), and Back
+   * closes the Armory and shows the pause menu again.
+   */
+  readonly inRun?: boolean;
 }
 
 function isDragPlace(value: unknown): value is DragPlace {
@@ -100,6 +112,7 @@ export class ArmoryScene extends Phaser.Scene {
   private state: LoadState = { status: "loading" };
   private tab: ArmoryTab = "inventory";
   private returnTo: ArmoryData["returnTo"] = undefined;
+  private inRun = false;
   private filter: InventoryFilter = "all";
   private sort: InventorySort = "slot";
   private page = 0;
@@ -123,6 +136,7 @@ export class ArmoryScene extends Phaser.Scene {
   init(data: ArmoryData) {
     this.tab = data.tab ?? "inventory";
     this.returnTo = data.returnTo;
+    this.inRun = data.inRun === true;
     this.filter = "all";
     this.sort = "slot";
     this.page = 0;
@@ -182,8 +196,8 @@ export class ArmoryScene extends Phaser.Scene {
     this.slotFrames.clear();
     const meta = MetaState.get();
     const profile = this.state.status === "ready" ? this.state.profile : null;
-    kit.title("Armory", `${profile?.souls ?? meta.getSouls()} souls`, "武器庫  ·  GEAR AND UNLOCKS");
-    kit.tabs(TABS, this.tab, (tab) => {
+    kit.title("Armory", `${profile?.souls ?? meta.getSouls()} souls`, this.inRun ? "武器庫  ·  CHANGE GEAR MID-RUN" : "武器庫  ·  GEAR AND UNLOCKS");
+    kit.tabs(this.inRun ? RUN_TABS : TABS, this.tab, (tab) => {
       this.tab = tab;
       this.page = 0;
       this.confirmingSalvage = null;
@@ -192,7 +206,10 @@ export class ArmoryScene extends Phaser.Scene {
     });
     kit.back(() => {
       getAudioManager(this)?.playSfx("menuCancel");
-      if (this.returnTo === undefined) this.scene.start("MenuScene");
+      if (this.inRun) {
+        this.scene.stop();
+        EventBus.emit("armory-closed");
+      } else if (this.returnTo === undefined) this.scene.start("MenuScene");
       else this.scene.start(this.returnTo.scene, { mode: this.returnTo.mode });
     });
 
@@ -238,12 +255,17 @@ export class ArmoryScene extends Phaser.Scene {
   }
 
   private renderInventory(kit: MenuScreenKit, profile: Profile): void {
-    const equipped = MetaState.get().getEquipped();
-    this.renderDoll(kit, profile.items, equipped);
+    const equipped = this.equippedIds();
+    const items = this.inventoryItems(profile);
+    this.renderDoll(kit, items, equipped);
 
     const equippedIds = new Set(Object.values(equipped).filter((id) => id !== null));
-    const bag = profile.items.filter((item) => !equippedIds.has(item.id));
-    kit.text(STYLE.grid.left, STYLE.headerY, `${profile.items.length}/${BALANCE.loot.inventoryCap} items · tier ${profile.maxTier} unlocked`, "12px", HUD_LABEL_COLOR);
+    const bag = items.filter((item) => !equippedIds.has(item.id));
+    const banked = items.filter((item) => isBankedItemId(item.id)).length;
+    const header = this.inRun
+      ? `${profile.items.length} owned + ${banked} banked this run · changes apply now`
+      : `${profile.items.length}/${BALANCE.loot.inventoryCap} items · tier ${profile.maxTier} unlocked`;
+    kit.text(STYLE.grid.left, STYLE.headerY, header, "12px", HUD_LABEL_COLOR);
     kit.button(STYLE.grid.left + GRID_WIDTH - 90, STYLE.headerY, 180, `SORT: ${INVENTORY_SORT_LABELS[this.sort].toUpperCase()}`, true, () => {
       this.sort = INVENTORY_SORTS[(INVENTORY_SORTS.indexOf(this.sort) + 1) % INVENTORY_SORTS.length] ?? "slot";
       this.page = 0;
@@ -281,7 +303,8 @@ export class ArmoryScene extends Phaser.Scene {
       if (item !== undefined) this.addItemIcon(kit, item, center.x, center.y, STYLE.cellIconSize, "bag");
     }
     if (bag.length === 0) {
-      const message = profile.items.length === 0 ? "No loot yet. Clear a floor's boss on a standard run." : "Everything you own is equipped.";
+      const noLoot = this.inRun ? "No loot yet. Clear this floor's boss to bank its drops." : "No loot yet. Clear a floor's boss on a standard run.";
+      const message = items.length === 0 ? noLoot : "Everything you own is equipped.";
       kit.label(GRID_CENTER_X, STYLE.grid.top + gridHeight / 2, message, "13px", HUD_VALUE_COLOR);
     }
     kit.pager(view.page, view.pageCount, (page) => {
@@ -289,7 +312,80 @@ export class ArmoryScene extends Phaser.Scene {
       this.confirmingSalvage = null;
       this.render();
     });
-    this.renderDetail(kit, profile.items, equipped);
+    this.renderDetail(kit, items, equipped);
+  }
+
+  /** Owned items; in a run also the drops of its banked floors and whatever it wears. */
+  private inventoryItems(profile: Profile): ItemInstance[] {
+    if (!this.inRun) return profile.items;
+    const runState = RunState.get();
+    const items = [...profile.items, ...bankedRunItems(runState.getBankedFloors())];
+    const known = new Set(items.map((item) => item.id));
+    return [...items, ...loadoutItems(runState.loadout).filter((item) => !known.has(item.id))];
+  }
+
+  /** Item id per slot: the run's gear in a run, else the gear chosen for the next run. */
+  private equippedIds(): Readonly<Record<ItemSlot, string | null>> {
+    if (!this.inRun) return MetaState.get().getEquipped();
+    const loadout = RunState.get().loadout;
+    return {
+      weapon: loadout.weapon?.id ?? null,
+      helmet: loadout.helmet?.id ?? null,
+      chest: loadout.chest?.id ?? null,
+      gloves: loadout.gloves?.id ?? null,
+      boots: loadout.boots?.id ?? null,
+      relic: loadout.relic?.id ?? null,
+    };
+  }
+
+  /** Why gear can't change in this run, or null when it can. */
+  private runGearBlocked(): string | null {
+    if (!this.inRun) return null;
+    const runState = RunState.get();
+    if (runState.mode === "daily") return "Daily runs use no gear.";
+    if (runState.runId === null) return "Changing gear mid-run needs a ranked run.";
+    return null;
+  }
+
+  /** Put an item in a slot (or empty it): for the next run from the menu, right now in a run. */
+  private setSlot(slot: ItemSlot, item: ItemInstance | null): void {
+    this.notice = "";
+    this.confirmingSalvage = null;
+    if (!this.inRun) {
+      MetaState.get().equip(slot, item?.id ?? null);
+      getAudioManager(this)?.playSfx(item === null ? "menuCancel" : "menuAccept");
+      this.render();
+      return;
+    }
+    void this.equipInRun(slot, item);
+  }
+
+  /** The server checks the item (owned, or a drop of a banked floor) before the run wears it. */
+  private async equipInRun(slot: ItemSlot, item: ItemInstance | null): Promise<void> {
+    const blocked = this.runGearBlocked();
+    const runId = RunState.get().runId;
+    if (blocked !== null || runId === null) {
+      this.notice = blocked ?? "";
+      this.render();
+      return;
+    }
+    if (this.busy) return;
+    this.busy = true;
+    this.render();
+    try {
+      const loadout = await getPlatform().equipRunItem(runId, runEquipRequest(slot, item));
+      if (loadout === null) {
+        this.notice = "Changing gear needs the Kensai server.";
+      } else {
+        RunState.get().setLoadout(loadout);
+        getAudioManager(this)?.playSfx(item === null ? "menuCancel" : "menuAccept");
+      }
+    } catch (error) {
+      reportError(error);
+      this.notice = "Could not change gear. Try again.";
+    }
+    this.busy = false;
+    this.render();
   }
 
   private renderDoll(kit: MenuScreenKit, items: readonly ItemInstance[], equipped: Readonly<Record<ItemSlot, string | null>>): void {
@@ -381,7 +477,12 @@ export class ArmoryScene extends Phaser.Scene {
     );
     const isEquipped = equipped[item.slot] === item.id;
     const right = GRID_CENTER_X + GRID_WIDTH / 2 - 80;
-    kit.button(right, centerY - 22, 140, isEquipped ? "UNEQUIP" : "EQUIP", !this.busy, () => this.toggleEquip(item));
+    kit.button(right, centerY - 22, 140, isEquipped ? "UNEQUIP" : "EQUIP", !this.busy && this.runGearBlocked() === null, () => this.toggleEquip(item));
+    // A banked drop is not owned yet: it is granted when the run is submitted.
+    if (isBankedItemId(item.id)) {
+      kit.label(right, centerY + 22, "BANKED · YOURS\nWHEN THE RUN ENDS", "10px", HUD_ACCENT_COLOR).setAlign("center");
+      return;
+    }
     const confirming = this.confirmingSalvage === item.id;
     kit.button(right, centerY + 22, 140, confirming ? `CONFIRM +${salvageValue(item)}` : "SALVAGE", !isEquipped && !this.busy, () => void this.salvage(item));
   }
@@ -430,35 +531,26 @@ export class ArmoryScene extends Phaser.Scene {
       this.render();
       return;
     }
-    const meta = MetaState.get();
-    this.notice = "";
+    this.selectedId = item.id;
     if (to === "bag") {
-      meta.equip(item.slot, null);
-      getAudioManager(this)?.playSfx("menuCancel");
+      this.setSlot(item.slot, null);
     } else if (fitsSlot(item, to)) {
-      meta.equip(to, item.id);
-      getAudioManager(this)?.playSfx("menuAccept");
+      this.setSlot(to, item);
     } else {
       this.notice = `${itemName(item)} goes in the ${ITEM_SLOT_LABELS[item.slot].toLowerCase()} slot.`;
+      this.confirmingSalvage = null;
+      this.render();
     }
-    this.selectedId = item.id;
-    this.confirmingSalvage = null;
-    this.render();
   }
 
   private ownedItem(itemId: unknown): ItemInstance | null {
     if (typeof itemId !== "string" || this.state.status !== "ready") return null;
-    return this.state.profile.items.find((item) => item.id === itemId) ?? null;
+    return this.inventoryItems(this.state.profile).find((item) => item.id === itemId) ?? null;
   }
 
   private toggleEquip(item: ItemInstance): void {
-    const meta = MetaState.get();
-    const equipping = meta.getEquipped()[item.slot] !== item.id;
-    meta.equip(item.slot, equipping ? item.id : null);
-    getAudioManager(this)?.playSfx(equipping ? "menuAccept" : "menuCancel");
-    this.confirmingSalvage = null;
-    this.notice = "";
-    this.render();
+    const equipping = this.equippedIds()[item.slot] !== item.id;
+    this.setSlot(item.slot, equipping ? item : null);
   }
 
   private async salvage(item: ItemInstance): Promise<void> {

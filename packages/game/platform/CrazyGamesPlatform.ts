@@ -1,3 +1,4 @@
+import type { RunEquipRequest } from "../shared/loot/runGear";
 import { ApiService, type LeaderboardBoard, type RunMode, type RunStartOptions } from "../services/ApiService";
 import type { RunLog } from "../shared/runLog";
 import type { CheckpointRequest } from "../shared/validation/checkpoints";
@@ -139,6 +140,10 @@ export class CrazyGamesPlatform implements PlatformAdapter {
 
   getProfile() {
     return ApiService.getProfile().catch(() => null);
+  }
+
+  equipRunItem(runId: string, request: RunEquipRequest) {
+    return ApiService.equipRunItem(runId, request).catch(() => null);
   }
 
   salvageItem(itemId: string) {

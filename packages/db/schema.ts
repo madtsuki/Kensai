@@ -138,6 +138,8 @@ export const runs = pgTable(
     tier: integer("tier").notNull().default(1),
     /** Equipped items, copied from player_items at run start; null for daily runs and older rows. */
     loadout: jsonb("loadout").$type<Loadout>(),
+    /** Highest gear power (shared/loot/tiers.ts `gearPower`) the run wore once its gear changed mid-run; null if it never did. */
+    peakGearPower: real("peak_gear_power"),
     startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
     endedAt: timestamp("ended_at", { withTimezone: true }),
     status: text("status").$type<RunStatus>().notNull().default("active"),

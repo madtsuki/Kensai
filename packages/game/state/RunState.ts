@@ -36,6 +36,8 @@ import { MedalTracker } from "./MedalTracker";
 import { countMedals, type MedalCounts, type MedalEvent } from "../shared/medals";
 import { EMPTY_LOADOUT, itemModifiers, loadoutModifiers, type ItemInstance, type ItemRoll, type Loadout } from "../shared/loot/items";
 import { clampTier } from "../shared/loot/tiers";
+import { ITEM_SLOTS } from "../shared/loot/catalog";
+import type { RunMode } from "../services/ApiService";
 
 export interface StartRunOptions {
   readonly hero: HeroProfile;
@@ -50,6 +52,8 @@ export interface StartRunOptions {
   readonly tier?: number;
   /** Equipped items, as the server copied them onto the run. */
   readonly loadout?: Loadout;
+  /** Standard or daily; daily runs wear no gear. Defaults to standard. */
+  readonly mode?: RunMode;
 }
 
 export interface BankedFloor {
@@ -84,6 +88,7 @@ export class RunState {
   readonly hooks = new GameplayHooks();
   readonly startedAt: number;
   readonly tier: number;
+  readonly mode: RunMode;
   private equipped: Loadout;
 
   private baseStats: StatBlock;
@@ -138,6 +143,7 @@ export class RunState {
     this.startedAt = now;
     this.floorStartedAt = now;
     this.tier = clampTier(options.tier ?? 1);
+    this.mode = options.mode ?? "standard";
     this.equipped = options.loadout ?? EMPTY_LOADOUT;
     if (options.floorSeed !== undefined) this.floorSeeds.set(1, options.floorSeed);
     else if (options.runId !== null) this.unranked = true;
@@ -224,8 +230,21 @@ export class RunState {
 
   /** Debug only: swap one equipped item for the rest of the run (callers mark the run as debug). */
   equipForRun(item: ItemInstance): void {
-    this.equipped = { ...this.equipped, [item.slot]: item };
-    this.setModifiersFrom(`item:${item.slot}`, itemModifiers(item));
+    this.setLoadout({ ...this.equipped, [item.slot]: item });
+  }
+
+  /**
+   * Wear a new loadout for the rest of the run (the Armory in the pause menu,
+   * once the server accepted the change). Emits "loadout-changed" so the scene
+   * re-subscribes item effects.
+   */
+  setLoadout(loadout: Loadout): void {
+    this.equipped = loadout;
+    for (const slot of ITEM_SLOTS) {
+      const item = loadout[slot];
+      this.setModifiersFrom(`item:${slot}`, item === null ? [] : itemModifiers(item));
+    }
+    EventBus.emit("loadout-changed");
   }
 
   /** Floors whose boss clear banked loot this run, as the server previewed them. */

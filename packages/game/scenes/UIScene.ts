@@ -16,6 +16,7 @@ import { MINIMAP_STYLE } from "../config/ui";
 import { TouchControls } from "../ui/TouchControls";
 import { isTouchDevice } from "../input/touch";
 import { onSceneTeardown } from "./sceneTeardown";
+import type { ArmoryData } from "./ArmoryScene";
 
 type OpenOverlay = "none" | "pause" | "talentsBrowse" | "floorComplete" | "draft" | "revive";
 
@@ -67,6 +68,7 @@ export class UIScene extends Phaser.Scene {
     });
     this.pauseOverlay = new PauseOverlay(this, {
       onResume: () => this.handlePauseResume(),
+      onArmory: () => this.openArmory(),
       onQuit: () => {
         this.open = "none";
       },
@@ -79,6 +81,7 @@ export class UIScene extends Phaser.Scene {
     EventBus.on("revive-ad-playing", this.showReviveWaiting, this);
     EventBus.on("revive-resolved", this.hideRevive, this);
     EventBus.on("pause-requested", this.showPauseOverlay, this);
+    EventBus.on("armory-closed", this.onArmoryClosed, this);
     this.scale.on("resize", this.onResize, this);
     if (isTouchDevice()) this.touchControls = new TouchControls(this);
   }
@@ -94,6 +97,18 @@ export class UIScene extends Phaser.Scene {
     this.pauseOverlay.hide();
     this.open = "none";
     EventBus.emit("pause-resume");
+  }
+
+  /** The Armory over the paused run (it stays paused); closing it shows the pause menu again. */
+  private openArmory(): void {
+    if (this.open !== "pause") return;
+    const data: ArmoryData = { inRun: true };
+    this.scene.launch("ArmoryScene", data);
+    this.scene.bringToTop("ArmoryScene");
+  }
+
+  private onArmoryClosed(): void {
+    if (this.open === "pause") this.pauseOverlay?.show();
   }
 
   private showFloorComplete(): void {
@@ -179,6 +194,8 @@ export class UIScene extends Phaser.Scene {
     this.revivePrompt?.destroy();
     this.revivePrompt = null;
     EventBus.removeListener("pause-requested", this.showPauseOverlay);
+    EventBus.removeListener("armory-closed", this.onArmoryClosed);
+    if (this.scene.isActive("ArmoryScene")) this.scene.stop("ArmoryScene");
     this.hud?.destroy();
     this.minimap?.destroy();
     this.bossBar?.destroy();
