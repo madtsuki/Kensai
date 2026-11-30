@@ -3,7 +3,7 @@ import { MAX_FLOOR, findRoom } from "../dungeon/generateFloor";
 import type { FloorPlan, RoomPlan } from "../dungeon/types";
 import { medalCountsSchema, type MedalCounts } from "../medals";
 import type { RunLog } from "../runLog";
-import { areAdjacent, MIN_MS_PER_WAVE } from "./validateRun";
+import { areAdjacent, minClearMs } from "./validateRun";
 
 /**
  * Server-timestamped checkpoints. The client reports each room it enters and
@@ -44,7 +44,8 @@ export type CheckpointResult =
 export interface RoomClearTiming {
   readonly floor: number;
   readonly roomId: string;
-  readonly waves: number;
+  /** Least time the room can be cleared in (`minClearMs`). */
+  readonly minimumMs: number;
   readonly clearMs: number;
 }
 
@@ -55,7 +56,7 @@ function roomKey(floor: number, roomId: string): string {
 /**
  * Replays checkpoints against the floor plans and checks each new one:
  * rooms exist, are entered next to a visited room, are cleared after they were
- * entered and no faster than their waves allow, and floors change only after
+ * entered and no faster than a room allows, and floors change only after
  * the boss. Pure: the server rebuilds it from the stored list on each request.
  */
 export class CheckpointTracker {
@@ -169,10 +170,11 @@ export class CheckpointTracker {
     if (this.cleared.has(key)) return { ok: false, reason: `room ${room.id} cleared twice` };
     if (room.waves.length > 0) {
       const clearMs = atMs - enteredAt;
-      if (clearMs < room.waves.length * MIN_MS_PER_WAVE - CHECKPOINT_CLOCK_SLACK_MS) {
+      const minimumMs = minClearMs(room);
+      if (clearMs < minimumMs - CHECKPOINT_CLOCK_SLACK_MS) {
         return { ok: false, reason: `room ${room.id} cleared too fast` };
       }
-      this.clearTimings.push({ floor: this.floor, roomId: room.id, waves: room.waves.length, clearMs });
+      this.clearTimings.push({ floor: this.floor, roomId: room.id, minimumMs, clearMs });
     }
     this.cleared.add(key);
     const bossCleared = room.type === "boss";

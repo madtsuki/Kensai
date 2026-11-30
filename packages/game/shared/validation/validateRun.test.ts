@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { maxKillsForRoom, MIN_MS_PER_WAVE, validateRun } from "./validateRun";
+import { maxKillsForRoom, minClearMs, validateRun } from "./validateRun";
 import { generateFloor } from "../dungeon/generateFloor";
 import type { FloorPlan, RoomPlan } from "../dungeon/types";
 import { NO_BEHAVIOR, walkOrder } from "./fixtures";
@@ -15,7 +15,7 @@ function honestLog(): RunLog {
   let time = 0;
   const rooms: RoomLog[] = walkOrder(plan).map((room) => {
     const enteredAtMs = time;
-    const clearTime = Math.max(500, room.waves.length * MIN_MS_PER_WAVE * 2);
+    const clearTime = Math.max(500, minClearMs(room) * 2);
     time += clearTime + 2000;
     const kills = room.waves.reduce((sum, wave) => sum + wave.length, 0);
     return {

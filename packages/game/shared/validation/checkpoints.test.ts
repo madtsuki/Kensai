@@ -4,7 +4,7 @@ import type { FloorPlan } from "../dungeon/types";
 import type { RunLog } from "../runLog";
 import { CHECKPOINT_CLOCK_SLACK_MS, checkLogAgainstCheckpoints, CheckpointTracker, type RecordedCheckpoint } from "./checkpoints";
 import { NO_BEHAVIOR, walkOrder } from "./fixtures";
-import { MIN_MS_PER_WAVE } from "./validateRun";
+import { minClearMs } from "./validateRun";
 
 const planFor = (floor: number): FloorPlan => generateFloor(`SEED-${floor}`, floor);
 
@@ -15,7 +15,7 @@ function playFloor(floor: number, startSeq: number, startMs: number): RecordedCh
   let time = startMs;
   for (const room of walkOrder(plan).slice(1)) {
     checkpoints.push({ seq: startSeq + checkpoints.length, kind: "enter", floor, roomId: room.id, atMs: time });
-    time += Math.max(200, room.waves.length * MIN_MS_PER_WAVE * 2);
+    time += Math.max(200, minClearMs(room) * 2);
     checkpoints.push({ seq: startSeq + checkpoints.length, kind: "clear", floor, roomId: room.id, atMs: time });
     time += 1500;
   }
@@ -78,10 +78,10 @@ describe("CheckpointTracker", () => {
     expect(result.ok).toBe(false);
   });
 
-  it("rejects clears faster than the room's waves allow, with slack for the network", () => {
+  it("rejects clears faster than a room allows, with slack for the network", () => {
     const room = walkOrder(planFor(1)).slice(1).find((candidate) => candidate.waves.length > 0);
     if (room === undefined) throw new Error("no fighting room next to the start");
-    const minimum = room.waves.length * MIN_MS_PER_WAVE;
+    const minimum = minClearMs(room);
     const enter: RecordedCheckpoint = { seq: 0, kind: "enter", floor: 1, roomId: room.id, atMs: 10_000 };
     const tooFast = { seq: 1, kind: "clear" as const, floor: 1, roomId: room.id, atMs: 10_000 + minimum - CHECKPOINT_CLOCK_SLACK_MS - 1 };
     const justEnough = { ...tooFast, atMs: 10_000 + minimum - CHECKPOINT_CLOCK_SLACK_MS };
