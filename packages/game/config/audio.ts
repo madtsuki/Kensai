@@ -272,7 +272,7 @@ export const AUDIO_BINDINGS = {
     enemyDeath: SOUND_CATALOG.elemental.explosion,
     roundComplete: JINGLE_CATALOG.success1,
     gameOver: JINGLE_CATALOG.gameOver,
-    menuAccept: SOUND_CATALOG.menu.accept,
+    menuAccept: SOUND_CATALOG.menu.accept3,
     menuCancel: SOUND_CATALOG.menu.cancel,
     medal: SOUND_CATALOG.bonus.bonus,
     medalRare: SOUND_CATALOG.bonus.bonus3,
