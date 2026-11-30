@@ -4,13 +4,17 @@ import { getDb, isDatabaseConfigured } from "@kensai/db";
 import { HERO_PROFILES } from "@kensai/game/content/heroes";
 import { currentAdmin } from "@/lib/admin";
 import { loadAdminOverview } from "@/lib/adminOverview";
+import { formatAdminTime } from "@/lib/adminUsers";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 export const dynamic = "force-dynamic";
 
-function formatTime(value: string | Date): string {
-  return new Date(value).toISOString().slice(0, 16).replace("T", " ");
-}
+const ADMIN_TOOLS: ReadonlyArray<readonly [string, string, string]> = [
+  ["/admin/analytics", "Analytics", "Retention, run depth and length, ad completion, deaths by floor, cheat-signal distributions"],
+  ["/admin/users", "Players", "Search every player, filter shadowbanned or flagged, open a player's runs and items"],
+  ["/admin/flags", "Flags & bans", "Review suspicious runs, flag or unflag, shadowban players, medal outliers"],
+  ["/admin/items", "Item drops", "Every weapon, armor piece and relic that can drop: stats, sources, odds, owners, Mythic copies"],
+];
 
 /** Admin home: headline numbers, links to the other admin tools and the latest runs. */
 export default async function AdminPage() {
@@ -43,22 +47,16 @@ export default async function AdminPage() {
         ))}
       </div>
       <div className="grid md:grid-cols-2 gap-4">
-        <Link href="/admin/analytics">
-          <Card className="hover:bg-muted/40">
-            <CardHeader>
-              <CardTitle>Analytics</CardTitle>
-              <CardDescription>Retention, run depth and length, ad completion, deaths by floor, cheat-signal distributions</CardDescription>
-            </CardHeader>
-          </Card>
-        </Link>
-        <Link href="/admin/flags">
-          <Card className="hover:bg-muted/40">
-            <CardHeader>
-              <CardTitle>Flags &amp; bans</CardTitle>
-              <CardDescription>Review suspicious runs, flag or unflag, shadowban players, medal outliers</CardDescription>
-            </CardHeader>
-          </Card>
-        </Link>
+        {ADMIN_TOOLS.map(([href, title, description]) => (
+          <Link key={href} href={href}>
+            <Card className="h-full hover:bg-muted/40">
+              <CardHeader>
+                <CardTitle>{title}</CardTitle>
+                <CardDescription>{description}</CardDescription>
+              </CardHeader>
+            </Card>
+          </Link>
+        ))}
       </div>
       <Card>
         <CardHeader>
@@ -81,9 +79,9 @@ export default async function AdminPage() {
             <tbody>
               {recentRuns.map((run) => (
                 <tr key={run.id} className={run.flagged ? "text-destructive" : undefined}>
-                  <td className="whitespace-nowrap">{formatTime(run.started_at)}</td>
+                  <td className="whitespace-nowrap">{formatAdminTime(run.started_at)}</td>
                   <td>
-                    {run.display_name}
+                    <Link href={`/admin/users/${run.user_id}`} className="hover:underline">{run.display_name}</Link>
                     {run.is_guest ? <span className="text-muted-foreground"> (guest)</span> : null}
                   </td>
                   <td>{HERO_PROFILES[run.hero_id]?.displayName ?? run.hero_id}</td>

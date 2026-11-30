@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { sql } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { z } from "zod";
@@ -7,8 +8,8 @@ import { currentAdmin } from "@/lib/admin";
 import { SHADOWBAN_AFTER_FLAGGED_RUNS } from "@/lib/shadowban";
 import { MEDAL_OUTLIER_RULES, medalOutliers, type MedalOutlier } from "@/lib/medalSignals";
 import { MEDALS, medalCountsSchema } from "@kensai/game/shared/medals";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { AdminToggle } from "../AdminToggle";
 import { setRunFlagged, setShadowbanned } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -46,18 +47,6 @@ async function loadRows(): Promise<FlaggedRow[]> {
     const parsed = rowSchema.safeParse(row);
     return parsed.success ? [parsed.data] : [];
   });
-}
-
-function Toggle({ action, id, value, label }: { action: (formData: FormData) => Promise<void>; id: string; value: boolean; label: string }) {
-  return (
-    <form action={action}>
-      <input type="hidden" name="id" value={id} />
-      <input type="hidden" name="value" value={String(value)} />
-      <Button type="submit" size="xs" variant={value ? "destructive" : "outline"}>
-        {label}
-      </Button>
-    </form>
-  );
 }
 
 /** Review runs with cheat signals: flag or unflag runs, shadowban or unban players. Admins only (ADMIN_EMAILS). */
@@ -133,7 +122,7 @@ export default async function FlagsPage() {
               {rows.map((row) => (
                 <tr key={row.id} className="border-t border-border align-top">
                   <td className="py-1">
-                    {row.display_name}
+                    <Link href={`/admin/users/${row.user_id}`} className="hover:underline">{row.display_name}</Link>
                     <div className="text-xs text-muted-foreground">{row.is_guest ? "guest" : row.email}</div>
                   </td>
                   <td>{row.mode}</td>
@@ -145,10 +134,10 @@ export default async function FlagsPage() {
                   </td>
                   <td className="text-xs">{row.ended_at === null ? "–" : new Date(row.ended_at).toISOString().slice(0, 16).replace("T", " ")}</td>
                   <td>
-                    <Toggle action={setRunFlagged} id={row.id} value={!row.flagged} label={row.flagged ? "Unflag" : "Flag"} />
+                    <AdminToggle action={setRunFlagged} id={row.id} value={!row.flagged} label={row.flagged ? "Unflag" : "Flag"} />
                   </td>
                   <td>
-                    <Toggle action={setShadowbanned} id={row.user_id} value={!row.shadowbanned} label={row.shadowbanned ? "Unban" : "Shadowban"} />
+                    <AdminToggle action={setShadowbanned} id={row.user_id} value={!row.shadowbanned} label={row.shadowbanned ? "Unban" : "Shadowban"} />
                   </td>
                 </tr>
               ))}
@@ -178,13 +167,15 @@ export default async function FlagsPage() {
             <tbody>
               {outliers.map((row) => (
                 <tr key={row.userId} className="border-t border-border">
-                  <td className="py-2">{row.displayName}</td>
+                  <td className="py-2">
+                    <Link href={`/admin/users/${row.userId}`} className="hover:underline">{row.displayName}</Link>
+                  </td>
                   <td className="text-right pr-4">{row.runs}</td>
                   <td className="text-xs">
                     {row.outliers.map((outlier) => `${MEDALS[outlier.medal].name} ${outlier.rate} (${outlier.limit})`).join(", ")}
                   </td>
                   <td>
-                    <Toggle action={setShadowbanned} id={row.userId} value={!row.shadowbanned} label={row.shadowbanned ? "Unban" : "Shadowban"} />
+                    <AdminToggle action={setShadowbanned} id={row.userId} value={!row.shadowbanned} label={row.shadowbanned ? "Unban" : "Shadowban"} />
                   </td>
                 </tr>
               ))}

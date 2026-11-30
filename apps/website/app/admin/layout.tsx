@@ -8,7 +8,9 @@ export const dynamic = "force-dynamic";
 const ADMIN_SECTIONS = [
   { href: "/admin", label: "Overview" },
   { href: "/admin/analytics", label: "Analytics" },
+  { href: "/admin/users", label: "Players" },
   { href: "/admin/flags", label: "Flags & bans" },
+  { href: "/admin/items", label: "Item drops" },
 ] as const;
 
 /** Shared admin menu. Everyone but admins (ADMIN_EMAILS, verified) gets a 404, as on each admin page. */

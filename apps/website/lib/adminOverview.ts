@@ -16,6 +16,7 @@ const countsSchema = z.object({
 
 const recentRunSchema = z.object({
   id: z.string(),
+  user_id: z.string(),
   display_name: z.string(),
   is_guest: z.boolean(),
   hero_id: z.string(),
@@ -52,7 +53,7 @@ export async function loadAdminOverview(db: Database, recentLimit = 25): Promise
       (SELECT max((result->>'floorReached')::int) FROM runs WHERE status = 'submitted' AND NOT flagged) AS deepest_floor
   `);
   const recentResult = await db.execute(sql`
-    SELECT r.id, u.display_name, u.is_guest, r.hero_id, r.mode, r.tier, r.status, r.flagged, r.score,
+    SELECT r.id, r.user_id, u.display_name, u.is_guest, r.hero_id, r.mode, r.tier, r.status, r.flagged, r.score,
       (r.result->>'floorReached')::int AS floor_reached,
       (r.result->>'victory')::boolean AS victory,
       r.started_at

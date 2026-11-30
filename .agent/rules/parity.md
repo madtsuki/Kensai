@@ -12,6 +12,7 @@ paths:
 # Website ↔ game parity
 
 - Every player-facing progress feature on the website (profile, inventory, unlocks, medals, stats, boards, settings) must also exist in the game, and the reverse. The website may show more, never do more.
-- Exceptions: account security (sign-in, passwords, email links, export, delete), consent and legal pages, admin. The game links to the website for those.
+- Exceptions: account security (sign-in, passwords, email links, export, delete), consent and legal pages. The game links to the website for those.
+- Admin pages (`apps/website/app/admin/**`) are website only and need no game counterpart, and nothing in the game links to them.
 - Game screens reach the server through `getPlatform()`; offline platforms show "online only" rather than hiding the feature.
 - Adding, removing or moving a feature on either side: update the matrix in `docs/PARITY.md` in the same PR.

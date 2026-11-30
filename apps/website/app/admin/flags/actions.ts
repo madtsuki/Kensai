@@ -30,7 +30,7 @@ export async function setRunFlagged(formData: FormData): Promise<void> {
     await db.delete(playerItems).where(eq(playerItems.runId, toggle.id));
     await revokeRunCopies(db, toggle.id);
   }
-  revalidatePath("/admin/flags");
+  revalidatePath("/admin", "layout");
 }
 
 /** Shadowban or unban a player (all their runs hidden from others' boards). */
@@ -39,5 +39,5 @@ export async function setShadowbanned(formData: FormData): Promise<void> {
   const toggle = readToggle(formData);
   if (toggle === null) return;
   await getDb().update(users).set({ shadowbanned: toggle.value }).where(eq(users.id, toggle.id));
-  revalidatePath("/admin/flags");
+  revalidatePath("/admin", "layout");
 }
