@@ -16,6 +16,7 @@ import { NeonBackdrop } from "../ui/NeonBackdrop";
 import { FullscreenButton } from "../ui/fullscreen";
 import { drawCorners } from "../ui/neon";
 import { onSceneTeardown } from "./sceneTeardown";
+import { LEADERBOARDS_ENABLED } from "../config/features";
 
 /** Most loot lines listed; the rest are summed up as "+N more". */
 const MAX_LOOT_LINES = 5;
@@ -94,7 +95,9 @@ export class GameOverScene extends Phaser.Scene {
     const soulsText = this.createCards(centerX, [
       { label: "SCORE", value: "0", color: STYLE.cards.scoreColor, countTo: score },
       { label: "FLOORS", value: String(gameState.getFloorsCleared()), color: STYLE.cards.floorsColor },
-      { label: "RANK", value: rank === null ? "—" : `#${rank}`, color: rank === null ? STYLE.cards.emptyColor : STYLE.cards.rankColor },
+      ...(LEADERBOARDS_ENABLED
+        ? [{ label: "RANK", value: rank === null ? "—" : `#${rank}`, color: rank === null ? STYLE.cards.emptyColor : STYLE.cards.rankColor }]
+        : []),
       { label: "SOULS", value: `+${data.soulsEarned ?? 0}`, color: STYLE.cards.soulsColor },
     ]);
     this.offerDoubleSouls(centerX, data, soulsText);

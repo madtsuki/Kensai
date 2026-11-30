@@ -5,6 +5,7 @@ import { HUD_FONT_FAMILY, LOOT_STYLE, MAIN_MENU_STYLE, NEON } from "../config/ui
 import { EventBus } from "../EventBus";
 import { markTestHookReady } from "../testing/testHook";
 import { LeaderboardPanel } from "../ui/LeaderboardPanel";
+import { LEADERBOARDS_ENABLED } from "../config/features";
 import { ControlsPanel } from "../ui/ControlsPanel";
 import { MetaState } from "../state/MetaState";
 import { heroAnimationPrefix, PLAYER_CHARACTER_ID, V1_HERO_IDS } from "../content/heroes";
@@ -166,15 +167,16 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private createMenu(): void {
-    const buttons: MenuButton[] = [
+    const allButtons: ReadonlyArray<MenuButton | null> = [
       { label: "Play", color: NEON.text.green, hint: "Pick a hero and dive into a fresh dungeon.", onClick: () => this.openHeroSelect("standard") },
       { label: "Daily Run", color: NEON.text.gold, hint: "Daily Run: one seed for everyone today. Same floors, same enemies.", onClick: () => this.openHeroSelect("daily") },
       { label: "Armory", color: NEON.text.violet, hint: "Equip loot, salvage items and spend souls on unlocks.", onClick: () => this.openScreen("ArmoryScene") },
       { label: "Records", color: NEON.text.pink, hint: "Lifetime totals, medals, your account and past runs.", onClick: () => this.openScreen("RecordsScene") },
-      { label: "Leaderboard", color: NEON.text.blue, hint: "Daily, weekly and all-time boards.", onClick: () => this.openLeaderboard() },
+      LEADERBOARDS_ENABLED ? { label: "Leaderboard", color: NEON.text.blue, hint: "Daily, weekly and all-time boards.", onClick: () => this.openLeaderboard() } : null,
       { label: "Settings", color: NEON.text.bright, hint: "Audio, screen shake, aim mode and key bindings.", onClick: () => this.openScreen("SettingsScene") },
       { label: "Controls", color: NEON.text.body, hint: isTouchDevice() ? "On-screen controls and gamepad. Replay the tutorial." : "Keys, mouse and gamepad. Replay the tutorial.", onClick: () => this.openControls() },
     ];
+    const buttons = allButtons.filter((button): button is MenuButton => button !== null);
     const list = STYLE.list;
     buttons.forEach((button, index) => {
       const y = list.top + index * list.rowHeight;
