@@ -76,7 +76,7 @@ export interface RolledItem {
  * that can drop here; anything else is a regular base, slot first so every
  * slot drops as often however many bases it has.
  */
-function rollItem(rng: Rng, context: DropContext, rarities: readonly Rarity[]): RolledItem {
+export function rollItem(rng: Rng, context: DropContext, rarities: readonly Rarity[]): RolledItem {
   if (rng.chance(mythicChanceAt(context))) {
     const mythic = pickWeighted(rng, mythicsAt(context));
     if (mythic !== undefined) {

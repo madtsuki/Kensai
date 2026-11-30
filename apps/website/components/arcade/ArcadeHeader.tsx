@@ -6,6 +6,7 @@ import { authClient } from "@/lib/authClient";
 import { Button } from "@/components/ui/button";
 import { UserMenu } from "@/components/UserMenu";
 import { showsSiteChrome } from "@/components/LegalLinks";
+import { useIsAdmin } from "@/components/useIsAdmin";
 
 /** Header for auth, legal and other standalone pages (same routes as SiteFooter). */
 export function SiteHeader() {
@@ -18,6 +19,7 @@ export function SiteHeader() {
 export function ArcadeHeader() {
   const { data: session } = authClient.useSession();
   const isSignedIn = session !== null;
+  const isAdmin = useIsAdmin();
 
   return (
     <header className="sticky top-0 z-50 border-b-2 border-border bg-background/85 backdrop-blur-md">
@@ -41,6 +43,11 @@ export function ArcadeHeader() {
           >
             Bosses
           </Link>
+          {isAdmin && (
+            <Link href="/admin" className="mr-2 font-display text-[10px] text-neon-yellow transition-colors hover:text-neon-cyan">
+              Admin
+            </Link>
+          )}
           {isSignedIn ? (
             <>
               <Button size="sm" asChild>
