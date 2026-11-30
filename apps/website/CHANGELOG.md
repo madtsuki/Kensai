@@ -1,5 +1,15 @@
 # @kensai/website
 
+## 0.7.0
+
+### Minor Changes
+
+- [#101](https://github.com/adavila0703/Kensai/pull/101) [`011f3d7`](https://github.com/adavila0703/Kensai/commit/011f3d7e897fa77f956690cfdcd87bb0aaac7748) Thanks [@adavila0703](https://github.com/adavila0703)! - Admin: a Players page (search, filters for shadowbanned and flagged players, shadowban) with a page per player (runs, items, sign-in methods), and an Item drops page listing every weapon, armor piece and relic that can drop with its stats, sources, odds, owners and Mythic copies.
+
+- [#104](https://github.com/adavila0703/Kensai/pull/104) [`0988c8e`](https://github.com/adavila0703/Kensai/commit/0988c8e8305d883c63a046b45ed97f2e8e35b6bb) Thanks [@adavila0703](https://github.com/adavila0703)! - Open the Armory from the pause menu during a run. Once a floor's boss is cleared and its loot is banked, the banked items show in the bag and can be equipped right away for the rest of the run (they are still granted to your inventory when the run ends). Owned items can be swapped in too; daily runs stay gear-free. New `POST /api/runs/:id/equip` checks each change on the server, and the run keeps its strongest gear power for the cheat signals.
+
+- [#111](https://github.com/adavila0703/Kensai/pull/111) [`df49e98`](https://github.com/adavila0703/Kensai/commit/df49e988c041591eca0f40d7ea2a64d42f21698e) Thanks [@adavila0703](https://github.com/adavila0703)! - Hide leaderboards for now: the main menu's Leaderboard entry, the game-over rank card, the home page high scores and the stats page boards are off behind `LEADERBOARDS_ENABLED`. The leaderboard code, API and data stay in place.
+
 ## 0.6.0
 
 ### Minor Changes
