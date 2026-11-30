@@ -15,6 +15,7 @@ const BOARD_TABS: ReadonlyArray<{ readonly label: string; readonly board: Leader
 import { HERO_PROFILES } from "@kensai/game/content/heroes";
 import { TIER_COUNT } from "@kensai/game/shared/loot/tiers";
 import { MetaState } from "@kensai/game/state/MetaState";
+import { LEADERBOARDS_ENABLED } from "@kensai/game/config/features";
 
 const TIERS = [...Array(TIER_COUNT).keys()].map((index) => index + 1);
 
@@ -42,7 +43,7 @@ export default function StatsPage() {
 
   useEffect(() => {
     const selected = BOARD_TABS[tab];
-    if (selected === undefined) return;
+    if (!LEADERBOARDS_ENABLED || selected === undefined) return;
     let cancelled = false;
     ApiService.getLeaderboard({ board: selected.board, mode: selected.mode, limit: 10, tier: selected.mode === "standard" ? tier : 1 })
       .then((board) => {
@@ -60,33 +61,34 @@ export default function StatsPage() {
 
   return (
     <div className="p-8 space-y-6 max-w-4xl">
-      <Card>
-        <CardHeader>
-          <CardTitle>Leaderboard</CardTitle>
-          <CardDescription>
-            Best score per player. The daily run uses the same seed for everyone each UTC day; standard boards are split by difficulty tier.
-          </CardDescription>
-          <div className="flex gap-2 pt-2">
-            {BOARD_TABS.map((entry, index) => (
-              <Button key={entry.label} size="sm" variant={index === tab ? "default" : "outline"} onClick={() => {
-                  setLeaderboard(null);
-                  setTab(index);
-                }}>
-                {entry.label}
-              </Button>
-            ))}
-          </div>
-          {BOARD_TABS[tab]?.mode === "standard" && (
-            <div className="flex gap-2 pt-1">
-              {TIERS.map((value) => (
-                <Button key={value} size="sm" variant={value === tier ? "secondary" : "ghost"} onClick={() => {
+      {LEADERBOARDS_ENABLED && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Leaderboard</CardTitle>
+            <CardDescription>
+              Best score per player. The daily run uses the same seed for everyone each UTC day; standard boards are split by difficulty tier.
+            </CardDescription>
+            <div className="flex gap-2 pt-2">
+              {BOARD_TABS.map((entry, index) => (
+                <Button key={entry.label} size="sm" variant={index === tab ? "default" : "outline"} onClick={() => {
                     setLeaderboard(null);
-                    setTier(value);
+                    setTab(index);
                   }}>
-                  Tier {value}
+                  {entry.label}
                 </Button>
               ))}
             </div>
+            {BOARD_TABS[tab]?.mode === "standard" && (
+              <div className="flex gap-2 pt-1">
+                {TIERS.map((value) => (
+                  <Button key={value} size="sm" variant={value === tier ? "secondary" : "ghost"} onClick={() => {
+                      setLeaderboard(null);
+                      setTier(value);
+                    }}>
+                    Tier {value}
+                  </Button>
+                ))}
+              </div>
           )}
         </CardHeader>
         <CardContent>
@@ -131,6 +133,7 @@ export default function StatsPage() {
           {leaderboard?.some((entry) => entry.revived) === true && <p className="pt-2 text-xs text-muted-foreground">♻ used a revive</p>}
         </CardContent>
       </Card>
+      )}
 
       <Card>
         <CardHeader>

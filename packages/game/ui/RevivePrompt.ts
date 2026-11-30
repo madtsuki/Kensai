@@ -1,5 +1,6 @@
 import type * as Phaser from "phaser";
 import { HUD_VALUE_COLOR, NEON } from "../config/ui";
+import { LEADERBOARDS_ENABLED } from "../config/features";
 import { OverlayKit } from "./OverlayKit";
 
 export interface RevivePromptCallbacks {
@@ -26,7 +27,7 @@ export class RevivePrompt {
     const centerX = left + width / 2;
     this.kit.heading(centerX, top + 36, "You fell", NEON.text.red, "16px");
     this.kit.label(centerX, top + 74, "Watch an ad to revive with full health?", "13px", HUD_VALUE_COLOR);
-    this.kit.label(centerX, top + 98, "Once per run. Revived runs are marked on leaderboards.", "10px");
+    this.kit.label(centerX, top + 98, LEADERBOARDS_ENABLED ? "Once per run. Revived runs are marked on leaderboards." : "Once per run.", "10px");
     this.kit.button(centerX - 95, top + height - 50, 170, "REVIVE (AD)", true, () => {
       this.kit.clear();
       this.callbacks.onAccept();

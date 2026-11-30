@@ -18,8 +18,8 @@ Offline builds (itch.io) have no server: features that need the API show "online
 
 | Feature | Website | Game | Status |
 |---|---|---|---|
-| Leaderboards: daily run, today, this week, all time | `/kensai/stats` | Menu → Leaderboard | Done |
-| Leaderboards per tier, revive marker | `/kensai/stats` | Menu → Leaderboard | Done |
+| Leaderboards: daily run, today, this week, all time | `/kensai/stats` | Menu → Leaderboard | Hidden (`LEADERBOARDS_ENABLED`) |
+| Leaderboards per tier, revive marker | `/kensai/stats` | Menu → Leaderboard | Hidden (`LEADERBOARDS_ENABLED`) |
 | Run history (last 25 runs, mode and tier) | `/kensai/stats` | Menu → Records → Run history | Done |
 | Lifetime totals (runs, victories, kills, best score, deepest floor, lifetime XP, account level) | `/kensai/profile` | Menu → Records | Done |
 | Name, guest status, souls | `/kensai/profile` | Menu → Records | Done |
@@ -28,7 +28,7 @@ Offline builds (itch.io) have no server: features that need the API show "online
 | Inventory: paper doll (6 slots), bag filters and sorting, drag-and-drop equip | `/kensai/profile` | Menu → Armory → Inventory; hero select shows the gear and links there | Done |
 | Mythics on hold (serial, time left) | `/kensai/profile` (inventory card) | Armory (detail panel) and the game over screen | Done |
 | Item codex: named items, Mythic supply, holders, latest finds | `/kensai/items` | Menu → Armory → Codex; latest find on the main menu | Done |
-| Mythic holder badge (◆) on leaderboards | `/kensai/stats`, home high-score board | Menu leaderboard | Done |
+| Mythic holder badge (◆) on leaderboards | `/kensai/stats`, home high-score board | Menu leaderboard | Hidden (`LEADERBOARDS_ENABLED`) |
 | Salvage | `/kensai/profile` | Menu → Armory | Done |
 | Unlock shop (heroes, drafts, augment pools, skins) | `/kensai/profile` | Menu → Armory → Unlocks; heroes also in hero select | Done |
 | Medal totals (with medal art), exclusive progress, pending rewards | `/kensai/profile` | Menu → Records → Medals | Done |
