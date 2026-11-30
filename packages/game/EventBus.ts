@@ -15,7 +15,7 @@ export interface EventMap {
   "revive-ad-playing": [];
   /** The revive flow ended (revived or not); UIScene closes its prompt. */
   "revive-resolved": [];
-  "tutorial-started": [];
+  "tutorial-started": [attackStyle: import("./content/types").AttackStyle];
   "tutorial-progress": [step: import("./content/tutorial").TutorialStep];
   "tutorial-finished": [];
   "draft-picked": [augmentId: string | null];

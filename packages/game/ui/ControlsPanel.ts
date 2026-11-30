@@ -8,8 +8,7 @@ import { uiSize } from "./phoneLayout";
 /** The on-screen controls (TouchControls), shown instead of keys on touch devices. */
 const TOUCH_LINES: ReadonlyArray<readonly [string, string]> = [
   ["Move", "drag on the joystick side"],
-  ["Slash (melee)", "ATK"],
-  ["Throw (ranged)", "THROW"],
+  ["Attack (slash or throw, by hero)", "ATK"],
   ["Dodge roll", "DODGE"],
   ["Interact (chests, shop, portal)", "USE"],
   ["Talent tree", "T"],
@@ -22,8 +21,8 @@ const ACTION_LABELS: Readonly<Record<KeybindingAction, string>> = {
   moveDown: "Move down",
   moveLeft: "Move left",
   moveRight: "Move right",
-  attack: "Slash (melee)",
-  secondary: "Throw (ranged)",
+  attack: "Attack (slash or throw, by hero)",
+  secondary: "Secondary (unused for now)",
   dodge: "Dodge roll",
   interact: "Interact (chests, shop, portal)",
   talents: "Talent tree",
@@ -32,7 +31,7 @@ const ACTION_LABELS: Readonly<Record<KeybindingAction, string>> = {
 
 const GAMEPAD_LINES: readonly string[] = [
   "Left stick: move · Right stick: aim",
-  "A: slash · X: throw · B / RB: dodge",
+  "A: attack · B / RB: dodge",
   "Y: interact · Back: talents · Start: pause",
 ];
 

@@ -5,6 +5,7 @@ import { RunState } from "../state/RunState";
 import type { DungeonSceneData } from "./startRun";
 import type { GameOverData } from "./GameOverScene";
 import { COMBAT_TUNING, PLAYER_INVINCIBILITY_MS, PROJECTILE_SPEED } from "../config/gameplay";
+import { AUGMENTS_ENABLED } from "../config/features";
 import {
   effectDamageScale,
   ELITE_SCALE,
@@ -282,7 +283,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     const startRoom = plan.rooms.find((room) => room.id === plan.startRoomId);
     if (startRoom === undefined) throw new Error("Floor plan has no start room");
     const spawn = this.floor.roomCenter(startRoom);
-    this.player = new Player(this, spawn.x, spawn.y, heroAnimationPrefix(MetaState.get().getSkin(this.heroProfile.id)));
+    this.player = new Player(this, spawn.x, spawn.y, heroAnimationPrefix(MetaState.get().getSkin(this.heroProfile.id)), this.heroProfile.attackStyle);
 
     const camera = this.cameras.main;
     camera.setBackgroundColor(THEME_TILES[plan.theme].background);
@@ -346,7 +347,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
       // A little gold to practise picking up.
       this.dropPickups(this.player.x + 70, this.player.y + 20, "gold", 3);
       EventBus.on("tutorial-finished", this.onTutorialFinished);
-      this.time.delayedCall(100, () => EventBus.emit("tutorial-started"));
+      this.time.delayedCall(100, () => EventBus.emit("tutorial-started", this.heroProfile.attackStyle));
     }
 
     EventBus.emit("current-scene-ready", this);
@@ -655,7 +656,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     }
   }
 
-  /** Shop: three augments for gold, a heal, and a paid reroll of the augments. */
+  /** Shop: three augments for gold, a heal, and a paid reroll of the augments (heal only while augments are paused). */
   private openShop(room: RoomPlan): void {
     const runState = RunState.get();
     const center = this.floor.roomCenter(room);
@@ -696,7 +697,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
         });
       });
     };
-    stock();
+    if (AUGMENTS_ENABLED) stock();
 
     let healsLeft = SHOP_HEALS_PER_ROOM;
     const heart = this.add.sprite(center.x - 60, center.y + 60, DUNGEON_TEXTURES.heart).setScale(2).setDepth(5);
@@ -716,6 +717,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
       }
     });
 
+    if (!AUGMENTS_ENABLED) return;
     const reroll = this.add.sprite(center.x + 60, center.y + 60, augmentIconKey("scroll")).setScale(2).setDepth(5);
     const rerollLabel = this.add
       .text(reroll.x, reroll.y + 18, `Reroll ${rerollPrice(runState.getShopRerolls())}g`, { fontFamily: "monospace", fontSize: "9px", color: "#4aa3ff" })
@@ -1125,6 +1127,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
 
   /** Queue a draft; several sources can fire at once (e.g. boss clear and treasure). */
   private offerDraft(source: DraftSource, title: string): void {
+    if (!AUGMENTS_ENABLED) return;
     const runState = RunState.get();
     const unlocks = MetaState.get().getUnlocks();
     const offers = rollDraft(runState.rng.stream("draft"), runState.getAugments(), {
@@ -1431,8 +1434,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
       this.tutorialProgress("move");
     }
     for (const action of actions) {
-      if (action.kind === "melee") this.tutorialProgress("slash");
-      else if (action.kind === "ranged") this.tutorialProgress("throw");
+      if (action.kind === "melee" || action.kind === "ranged") this.tutorialProgress("attack");
       else if (action.kind === "dodge") this.tutorialProgress("dodge");
     }
     if (RunState.get().getGold() > 0) this.tutorialProgress("pickup");

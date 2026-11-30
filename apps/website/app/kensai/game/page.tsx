@@ -19,15 +19,13 @@ const PhaserGame = dynamic(
 function ControlsHint() {
   const [settings] = useState(() => getSettings());
   const attackKey = keyCodeToLabel(settings.keybindings.attack);
-  const throwKey = keyCodeToLabel(settings.keybindings.secondary);
   const dodgeKey = keyCodeToLabel(settings.keybindings.dodge);
 
   if (settings.aimMode === "straight") {
     return (
       <p className="font-arcade text-lg leading-tight text-muted-foreground">
         <span className="text-neon-cyan">WASD</span> Move & Aim &nbsp;|&nbsp;
-        <span className="text-neon-cyan">{attackKey}</span> Slash &nbsp;|&nbsp;
-        <span className="text-neon-cyan">{throwKey}</span> Throw &nbsp;|&nbsp;
+        <span className="text-neon-cyan">{attackKey}</span> Attack &nbsp;|&nbsp;
         <span className="text-neon-cyan">{dodgeKey}</span> Dodge
       </p>
     );
@@ -37,8 +35,7 @@ function ControlsHint() {
     <p className="font-arcade text-lg leading-tight text-muted-foreground">
       <span className="text-neon-cyan">WASD</span> Move &nbsp;|&nbsp;
       <span className="text-neon-cyan">Mouse</span> Aim &nbsp;|&nbsp;
-      <span className="text-neon-cyan">Click</span>/<span className="text-neon-cyan">{attackKey}</span> Slash &nbsp;|&nbsp;
-      <span className="text-neon-cyan">Right click</span>/<span className="text-neon-cyan">{throwKey}</span> Throw &nbsp;|&nbsp;
+      <span className="text-neon-cyan">Click</span>/<span className="text-neon-cyan">{attackKey}</span> Attack &nbsp;|&nbsp;
       <span className="text-neon-cyan">{dodgeKey}</span> Dodge
     </p>
   );

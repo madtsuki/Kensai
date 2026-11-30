@@ -117,7 +117,7 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `packages/game/scenes/RecordsScene.ts`, `packages/game/ui/recordsModel.ts`, `packages/game/ui/TextEntry.ts` | Records (menu): lifetime totals, account summary, rename, link to the site's account page (`PlatformAdapter.accountPageUrl()`), medals and exclusives, run history; keyboard text entry for menu scenes |
 | `packages/game/scenes/SettingsScene.ts` | Settings (menu): audio, screen shake, high-contrast warnings, aim mode, key bindings (touch devices: a Touch controls tab instead, `touchButtonSize` and `touchLeftHanded`); labels and helpers shared with the settings page (`KEYBINDING_LABELS`, `AIM_MODE_TEXT`, `stepVolume`, `defaultSettings` in `packages/settings/settings.ts`) |
 | `packages/game/config/` | Config/constants |
-| `packages/game/config/features.ts` | Feature switches: `LEADERBOARDS_ENABLED` (off) hides the menu Leaderboard, the game-over rank card, the home page high scores and the stats page boards; the leaderboard code, API and data stay |
+| `packages/game/config/features.ts` | Feature switches: `LEADERBOARDS_ENABLED` (off) hides the menu Leaderboard, the game-over rank card, the home page high scores and the stats page boards; the leaderboard code, API and data stay. `AUGMENTS_ENABLED` (off) pauses augments: no drafts in a run, no augments in the shop, augment unlocks hidden (`isUnlockOffered` in `shared/meta.ts`); augment content, runtime and the balance model's augment budget stay |
 | `packages/game/config/ui.ts` | HUD styling (colors, font sizes, positions) |
 | `packages/game/config/gameplay.ts` | PLAYER_SPEED, PROJECTILE_SPEED, ENEMY_SPEED, etc. |
 | `packages/game/entities/` | Player (movement, dodge, combo, cooldowns), Enemy, Monster (AI via EnemyBrain), Projectile + ProjectilePool, Pickup, WorldItem (glowing gear on the ground) |
@@ -127,7 +127,7 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `packages/game/loaders/CharacterLoader.ts` | Character asset loading |
 | `packages/game/core/` | Phaser-free building blocks: `rng.ts` (seeded streams), `stats.ts` (stat pipeline), `hooks.ts` (gameplay hooks), `time.ts` (cooldowns) |
 | `packages/game/shared/` | Phaser-free code shared with `apps/website/app/api/` (scoring) |
-| `packages/game/content/` | Data-only content: heroes, enemies, talents, types |
+| `packages/game/content/` | Data-only content: heroes (`V1_HERO_IDS`: Shadow Ninja, ranged, and Hero, the melee brawler; Cavegirl and Monk keep their data but are not playable. `attackStyle` puts the hero's one attack on the attack button; the secondary button does nothing), enemies, talents, types |
 | `packages/game/state/RunState.ts` | Per-run state: health, score, gold, talents, stats, seed, RNG, hooks |
 | `packages/game/state/MetaState.ts` | Persistent progression mirror: souls, unlocks (from the server profile), selected hero and skins |
 | `packages/game/shared/runLog.ts`, `packages/game/shared/validation/` | Run log schema, server-side run validation against the floor seeds, live checkpoint checks (`checkpoints.ts`), behavior signals for valid runs (`suspicion.ts`: pace, damage, accuracy, kill caps, score share, medal rates → `runs.suspicion`), medal cross-checks (`medals.ts`: each medal against its room's stats and clear checkpoint; a mismatch flags the run as `impossible_medal` instead of rejecting it) |
@@ -502,7 +502,7 @@ If you modify any files/styles/structures/configurations/workflows mentioned in 
 | **Floor** | One generated dungeon level (graph of rooms) ending in a boss room. Floors 1-3 are the campaign (beating floor 3 is the victory); deeper floors are endless. |
 | **Room template** | Hand-made room layout (walls, doors, spawn markers, props). |
 | **Talent** | Per-hero tree node; points come from leveling up during a run. Resets each run. |
-| **Augment** | Random drafted modifier (pick 1 of 3) with rarity and tags. Resets each run. |
+| **Augment** | Random drafted modifier (pick 1 of 3) with rarity and tags. Resets each run. Paused for now (`AUGMENTS_ENABLED`). |
 | **Gold** | In-run currency for shop rooms. |
 | **Souls** | Persistent meta currency earned per run; spent on unlocks. |
 

@@ -4,17 +4,21 @@ import { HUD_ACCENT_COLOR, HUD_FONT_FAMILY, HUD_LABEL_COLOR, HUD_VALUE_COLOR, NE
 import { drawPanel } from "./neon";
 import { getSettings, keyCodeToLabel } from "@kensai/settings/settings";
 import { TUTORIAL_STEPS, type TutorialStep } from "../content/tutorial";
+import type { AttackStyle } from "../content/types";
 import { isTouchDevice } from "../input/touch";
 
+/** "Slash" for a melee hero, "Throw" for a ranged one. */
+function attackVerb(style: AttackStyle): string {
+  return style === "melee" ? "Slash" : "Throw";
+}
+
 /** Checklist wording for the on-screen controls. */
-function touchHint(step: TutorialStep): string {
+function touchHint(step: TutorialStep, style: AttackStyle): string {
   switch (step) {
     case "move":
       return `Move: drag on the ${getSettings().touchLeftHanded ? "right" : "left"} side of the screen`;
-    case "slash":
-      return "Slash with ATK";
-    case "throw":
-      return "Throw with THROW";
+    case "attack":
+      return `${attackVerb(style)} with ATK`;
     case "dodge":
       return "Dodge roll with DODGE: you can't be hit while rolling";
     case "pickup":
@@ -29,20 +33,23 @@ function touchHint(step: TutorialStep): string {
 }
 
 /**
- * First-run guide in the start room: a checklist (move, slash, throw, dodge,
- * pick up gold, leave through a door) that ticks off as DungeonScene reports progress.
+ * First-run guide in the start room: a checklist (move, attack (slash or throw, by
+ * hero), dodge, pick up gold, leave through a door) that ticks off as DungeonScene
+ * reports progress.
  */
 export class TutorialGuide {
   private readonly done = new Set<TutorialStep>();
   private objects: Phaser.GameObjects.GameObject[] = [];
   private active = false;
+  private attackStyle: AttackStyle = "melee";
 
   constructor(private readonly scene: Phaser.Scene) {
     EventBus.on("tutorial-started", this.onStart);
     EventBus.on("tutorial-progress", this.onProgress);
   }
 
-  private onStart = (): void => {
+  private onStart = (attackStyle: AttackStyle): void => {
+    this.attackStyle = attackStyle;
     this.active = true;
     this.done.clear();
     this.render();
@@ -61,16 +68,14 @@ export class TutorialGuide {
   };
 
   private hint(step: TutorialStep): string {
-    if (isTouchDevice()) return touchHint(step);
+    if (isTouchDevice()) return touchHint(step, this.attackStyle);
     const keys = getSettings().keybindings;
     const move = [keys.moveUp, keys.moveLeft, keys.moveDown, keys.moveRight].map(keyCodeToLabel).join("");
     switch (step) {
       case "move":
         return `Move with ${move} (or the left stick)`;
-      case "slash":
-        return `Slash with ${keyCodeToLabel(keys.attack)} or left click`;
-      case "throw":
-        return `Throw with ${keyCodeToLabel(keys.secondary)} or right click`;
+      case "attack":
+        return `${attackVerb(this.attackStyle)} with ${keyCodeToLabel(keys.attack)} or left click`;
       case "dodge":
         return `Dodge roll with ${keyCodeToLabel(keys.dodge)}: you can't be hit while rolling`;
       case "pickup":

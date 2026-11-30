@@ -93,7 +93,11 @@ function totalsOf(kind: "flat" | "percent", value: number): Totals {
   return kind === "flat" ? { flat: value, percent: 0 } : { flat: 0, percent: value };
 }
 
-/** Every augment's bonus to a stat at max stacks (only bonuses that help). */
+/**
+ * Every augment's bonus to a stat at max stacks (only bonuses that help). Still counted
+ * while augments are paused (AUGMENTS_ENABLED): the guardrails keep that power budget
+ * for whatever replaces them (a deeper talent tree, item effects).
+ */
 function augmentTotals(stat: StatId, wantsLower: boolean): Totals {
   let totals = NO_TOTALS;
   for (const augment of AUGMENTS) {
@@ -157,7 +161,7 @@ function statAt(hero: HeroProfile, tier: number, floor: number, stat: StatId, wa
   return cap === undefined ? value : Math.min(cap.max, Math.max(cap.min, value));
 }
 
-/** Best-case damage rate: the stronger of melee (per swing, times attack speed) and ranged (per shot, times shots per second). */
+/** Best-case damage rate of the hero's one attack: melee (per swing, times attack speed) or ranged (per shot, times shots per second). */
 function playerDamageAt(hero: HeroProfile, tier: number, floor: number): number {
   const critChance = statAt(hero, tier, floor, "critChance");
   const critMultiplier = statAt(hero, tier, floor, "critMultiplier");
@@ -166,7 +170,7 @@ function playerDamageAt(hero: HeroProfile, tier: number, floor: number): number 
   const shotsPerSecond = 1000 / statAt(hero, tier, floor, "rangedCooldown", true);
   const meleeSwingsPerSecond = 1000 / makeBaseStats().rangedCooldown;
   const ranged = statAt(hero, tier, floor, "rangedDamage") * (shotsPerSecond / meleeSwingsPerSecond);
-  return Math.max(melee, ranged) * critFactor;
+  return (hero.attackStyle === "melee" ? melee : ranged) * critFactor;
 }
 
 const TOUGHEST_BOSS_HP = Math.max(...BOSSES.map((boss) => boss.baseHp));
