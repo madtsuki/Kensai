@@ -20,6 +20,8 @@ interface ButtonSpec {
 
 const BUTTONS: readonly ButtonSpec[] = [
   { id: "attack", label: "ATK", size: 1, anchor: { kind: "bottomRight", right: 1.6, bottom: 1.6 } },
+  /** The capstone ability: hidden until the run learns one (setAbility). */
+  { id: "secondary", label: "SKILL", size: 0.72, anchor: { kind: "bottomRight", right: 3.6, bottom: 1.1 } },
   { id: "dodge", label: "DODGE", size: 0.72, anchor: { kind: "bottomRight", right: 1.3, bottom: 3.5 } },
   { id: "interact", label: "USE", size: 0.6, anchor: { kind: "bottomRight", right: 3.3, bottom: 3 } },
   { id: "talents", label: "T", size: 0.45, anchor: { kind: "bottomCenter", offset: -1.2, bottom: 0.7 } },
@@ -84,6 +86,7 @@ export class TouchControls {
       this.buttonObjects.push({ spec, circle, text });
       this.root.add([circle, text]);
     }
+    this.setAbility(null);
 
     scene.input.on(Phaser.Input.Events.POINTER_MOVE, this.onPointerMove, this);
     scene.input.on(Phaser.Input.Events.POINTER_UP, this.onPointerUp, this);
@@ -144,6 +147,24 @@ export class TouchControls {
       this.joystickBase.setVisible(false);
       this.joystickThumb.setVisible(false);
     }
+  }
+
+  /** Show the ability button with its label, or hide it (no ability learned). */
+  setAbility(label: string | null): void {
+    const entry = this.buttonObjects.find((object) => object.spec.id === "secondary");
+    if (entry === undefined) return;
+    entry.circle.setVisible(label !== null);
+    entry.text.setVisible(label !== null);
+    if (label !== null) entry.text.setText(label);
+  }
+
+  /** Dim the ability button while it recharges (0 ready, 1 just used). */
+  setAbilityCooldown(fraction: number): void {
+    const entry = this.buttonObjects.find((object) => object.spec.id === "secondary");
+    if (entry === undefined || !entry.circle.visible) return;
+    const alpha = fraction > 0 ? 0.35 : 1;
+    entry.circle.setAlpha(alpha);
+    entry.text.setAlpha(alpha);
   }
 
   /** Centre of a button in page (CSS) coordinates, for tests. */

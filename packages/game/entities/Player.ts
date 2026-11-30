@@ -19,7 +19,9 @@ export interface PlayerInput {
 export type PlayerAction =
   | { readonly kind: "melee"; readonly step: ComboStep; readonly angle: number }
   | { readonly kind: "ranged"; readonly angle: number }
-  | { readonly kind: "dodge"; readonly angle: number };
+  | { readonly kind: "dodge"; readonly angle: number }
+  /** The learned capstone ability, on the secondary button. */
+  | { readonly kind: "ability"; readonly angle: number };
 
 type Direction = "up" | "down" | "left" | "right";
 
@@ -30,7 +32,8 @@ function directionFor(vectorX: number, vectorY: number): Direction {
 
 /**
  * The player character: movement, facing, dodge roll with i-frames, and the hero's
- * one attack (melee combo, or a throw on the ranged cooldown). Damage and hit resolution live in the scene.
+ * one attack (melee combo, or a throw on the ranged cooldown), plus the capstone
+ * ability on the secondary button once learned. Damage and hit resolution live in the scene.
  */
 export class Player extends Phaser.Physics.Arcade.Sprite {
   /** Facing angle in radians (last movement or aim direction). */
@@ -38,8 +41,12 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private readonly combo = new MeleeCombo();
   private readonly rangedCooldown = new Cooldown(350);
   private readonly dodgeCooldown = new Cooldown(900);
+  /** Null until the run learns its capstone ability. */
+  private abilityCooldown: Cooldown | null = null;
   private dodgingUntil = 0;
   private dodgeAngle = 0;
+  /** Speed of the current dash; null for a dodge roll (which follows move speed). */
+  private dashSpeed: number | null = null;
   private invulnerableUntil = 0;
   private lockedUntil = 0;
 
@@ -48,7 +55,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     x: number,
     y: number,
     private readonly animationPrefix: string,
-    /** The hero's one attack: the attack button swings or throws; secondary does nothing. */
+    /** The hero's one attack: the attack button swings or throws. */
     private readonly attackStyle: AttackStyle
   ) {
     super(scene, x, y, `${animationPrefix}-idle`, 0);
@@ -76,12 +83,30 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.invulnerableUntil = Math.max(this.invulnerableUntil, now + durationMs);
   }
 
-  /** 0 when ready, 1 right after use. For HUD cooldown indicators. */
-  cooldowns(now: number): { readonly dodge: number; readonly ranged: number } {
-    return { dodge: this.dodgeCooldown.remainingFraction(now), ranged: this.rangedCooldown.remainingFraction(now) };
+  /** 0 when ready, 1 right after use. For HUD cooldown indicators; `ability` is null until one is learned. */
+  cooldowns(now: number): { readonly dodge: number; readonly ranged: number; readonly ability: number | null } {
+    return {
+      dodge: this.dodgeCooldown.remainingFraction(now),
+      ranged: this.rangedCooldown.remainingFraction(now),
+      ability: this.abilityCooldown?.remainingFraction(now) ?? null,
+    };
   }
 
-  /** Make the ranged throw available immediately (Reflex augment). */
+  /** Put an ability on the secondary button (null: none). Ready to use right away. */
+  setAbilityCooldown(durationMs: number | null): void {
+    this.abilityCooldown = durationMs === null ? null : new Cooldown(durationMs);
+  }
+
+  /** A fixed-direction burst with i-frames (Ground Slam's leap). Other input waits until it ends. */
+  dash(now: number, angle: number, durationMs: number, speed: number): void {
+    this.dodgeAngle = angle;
+    this.dodgingUntil = now + durationMs;
+    this.dashSpeed = speed;
+    this.grantInvulnerability(now, durationMs);
+    this.combo.reset();
+  }
+
+  /** Make the ranged throw available immediately (Reflex talent). */
   resetRangedCooldown(): void {
     this.rangedCooldown.reset();
   }
@@ -90,7 +115,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.combo.reset();
     this.rangedCooldown.reset();
     this.dodgeCooldown.reset();
+    this.abilityCooldown?.reset();
     this.dodgingUntil = 0;
+    this.dashSpeed = null;
     this.invulnerableUntil = 0;
     this.lockedUntil = 0;
   }
@@ -108,7 +135,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
     // Dodge roll: fixed-direction burst with i-frames; ignores other input while active.
     if (this.isDodging(now)) {
-      const speed = stats.moveSpeed * COMBAT_TUNING.dodgeSpeedMultiplier;
+      const speed = this.dashSpeed ?? stats.moveSpeed * COMBAT_TUNING.dodgeSpeedMultiplier;
       this.setVelocity(Math.cos(this.dodgeAngle) * speed, Math.sin(this.dodgeAngle) * speed);
       this.setAlpha(0.6);
       return actions;
@@ -117,6 +144,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (input.dodge && this.dodgeCooldown.trigger(now)) {
       this.dodgeAngle = moving ? moveAngle : this.facing;
       this.dodgingUntil = now + COMBAT_TUNING.dodgeDurationMs;
+      this.dashSpeed = null;
       this.grantInvulnerability(now, COMBAT_TUNING.dodgeInvulnerabilityMs);
       this.combo.reset();
       actions.push({ kind: "dodge", angle: this.dodgeAngle });
@@ -147,6 +175,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
           throw new Error(`Unhandled attack style: ${String(exhaustiveCheck)}`);
         }
       }
+    }
+
+    if (input.secondary && this.abilityCooldown?.trigger(now) === true) {
+      this.facing = aim;
+      actions.push({ kind: "ability", angle: aim });
     }
 
     const rooted = now < this.lockedUntil;

@@ -36,7 +36,7 @@ function run(shape: (index: number, plannedKills: number, cap: number) => { room
   });
   const log: RunLog = {
     rooms,
-    augments: [],
+    talents: [],
     bossesKilled: 1,
     floorReached: 2,
     floorsCleared: 1,
@@ -48,7 +48,7 @@ function run(shape: (index: number, plannedKills: number, cap: number) => { room
     durationMs: fighting.length * 60_000,
     clientScore: 0,
   };
-  const validated = validateRun((floor) => `SUSPECT-${floor}`, log);
+  const validated = validateRun((floor) => `SUSPECT-${floor}`, log, { heroId: "NinjaDark", spec: "shadow" });
   const score = validated.ok ? validated.score : 0;
   return { log, timings, score };
 }

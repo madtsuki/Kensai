@@ -111,7 +111,7 @@ describe("checkLogAgainstCheckpoints", () => {
   }));
   const log: RunLog = {
     rooms,
-    augments: [],
+    talents: [],
     bossesKilled: 1,
     floorReached: 2,
     floorsCleared: 1,

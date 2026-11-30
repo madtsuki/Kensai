@@ -1,6 +1,6 @@
 /**
  * Stat pipeline: base stats -> flat modifiers -> percent modifiers -> caps.
- * Talents, augments and status effects contribute StatModifier[]; the run
+ * Talents, items and abilities contribute StatModifier[]; the run
  * recomputes the final stats whenever its modifier list changes.
  */
 
@@ -30,7 +30,7 @@ export interface StatModifier {
   readonly kind: ModifierKind;
   /** flat: added to the base. percent: 0.1 means +10%. */
   readonly value: number;
-  /** Where the modifier came from, e.g. "talent:swift" or "augment:glass_cannon". */
+  /** Where the modifier came from, e.g. "talent:fleet" or "item:weapon". */
   readonly source: string;
 }
 
@@ -99,7 +99,7 @@ export function computeStats(
   return result;
 }
 
-/** Remove every modifier from one source (e.g. when an augment is lost). */
+/** Remove every modifier from one source (e.g. when an ability ends). */
 export function withoutSource(
   modifiers: readonly StatModifier[],
   source: string

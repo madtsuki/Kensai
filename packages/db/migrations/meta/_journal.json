@@ -120,6 +120,13 @@
       "when": 1796006010661,
       "tag": "0016_run_gear_changes",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796019546051,
+      "tag": "0017_talent_spec",
+      "breakpoints": true
     }
   ]
 }

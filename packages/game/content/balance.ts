@@ -1,7 +1,7 @@
 /**
  * One place for the numbers that shape difficulty and economy. Change values
  * here; code reads them through the helpers in config/scaling.ts,
- * shared/dungeon/encounters.ts, content/augments.ts and builds/draft.ts.
+ * shared/dungeon/encounters.ts and DungeonScene.
  */
 export const BALANCE = {
   enemies: {
@@ -31,6 +31,12 @@ export const BALANCE = {
    * against player damage and health, and its snapshot shows the curve.
    */
   endless: {
+    /**
+     * Endless floors keep this share of the campaign's linear HP growth per floor
+     * (enemies.hpPerFloor, bosses.hpPerFloor). Talent trees cap at 20 points, so
+     * player power levels off after the campaign; HP grows slower to match.
+     */
+    hpPerFloorShare: 0.35,
     /** Enemy and boss HP compound by this much per endless floor, on top of the linear per-floor growth. */
     hpGrowth: 0.02,
     /**
@@ -39,7 +45,7 @@ export const BALANCE = {
      * after the campaign, when builds are near full power, then flatter so the
      * deepest floors never one-shot a defensive build.
      */
-    damageGrowth: 0.45,
+    damageGrowth: 0.3,
     /** Enemies and bosses attack this much more often per endless floor: shorter cooldowns and rests (wind-ups stay readable). */
     attackTempoGrowth: 0.04,
     /** Fastest attack tempo endless floors reach, as a multiple of the campaign's. */
@@ -61,18 +67,12 @@ export const BALANCE = {
     eliteClearGold: { min: 8, max: 15 },
     treasureGold: { min: 10, max: 20 },
     heartDropChance: 0.05,
-    roomClearDraftChance: 0.35,
     bossXpMultiplier: 8,
     eliteXpMultiplier: 2,
   },
   shop: {
-    basePrices: { common: 25, rare: 45, epic: 70, legendary: 110 },
-    /** +25% per floor after the first. */
-    pricePerFloor: 0.25,
     healPrice: 20,
     healsPerShop: 2,
-    rerollBase: 10,
-    rerollStep: 5,
   },
   /**
    * Difficulty tiers, easiest first. Tier N drops item levels (N-1)*100+1 to N*100.

@@ -28,15 +28,22 @@ export const roomLogSchema = z.object({
   medals: z.array(medalEventSchema).max(100).default([]),
 });
 
-export const augmentPickSchema = z.object({
-  augmentId: z.string().max(40),
-  floor: z.number().int().min(1).max(LOG_MAX_FLOOR),
-  roomId: z.string().max(20),
+/** One talent point spent (content/talentRules.ts replays them on the server). */
+export const talentSpendSchema = z.object({
+  nodeId: z.string().max(40),
+  /** The side picked on a choice node. */
+  choiceId: z.string().max(40).optional(),
+  /** The player's level when the point was spent. */
+  level: z.number().int().min(1).max(200),
 });
+
+/** Most talent points a run can spend; matches TALENT_POINT_CAP in content/talents.ts (kept literal so the schema has no game imports). */
+const LOG_MAX_TALENT_SPENDS = 20;
 
 export const runLogSchema = z.object({
   rooms: z.array(roomLogSchema).max(LOG_MAX_FLOOR * 14),
-  augments: z.array(augmentPickSchema).max(LOG_MAX_FLOOR * 10),
+  /** Talent points in the order they were spent. Logs from clients before talent trees v2 have none (and carried augments, now ignored). */
+  talents: z.array(talentSpendSchema).max(LOG_MAX_TALENT_SPENDS).default([]),
   bossesKilled: z.number().int().min(0).max(LOG_MAX_FLOOR),
   floorReached: z.number().int().min(1).max(LOG_MAX_FLOOR),
   floorsCleared: z.number().int().min(0).max(LOG_MAX_FLOOR),
@@ -52,5 +59,4 @@ export const runLogSchema = z.object({
 });
 
 export type RoomLog = z.infer<typeof roomLogSchema>;
-export type AugmentPick = z.infer<typeof augmentPickSchema>;
 export type RunLog = z.infer<typeof runLogSchema>;

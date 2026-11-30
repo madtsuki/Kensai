@@ -6,7 +6,7 @@ export const ANALYTICS_EVENTS = [
   "room_clear",
   "floor_reached",
   "death",
-  "augment_pick",
+  "ability_used",
   "ad_shown",
   "ad_completed",
   "run_end",

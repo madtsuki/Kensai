@@ -5,7 +5,8 @@ import type { RunMode } from "../services/ApiService";
 import { getPlatform } from "../platform";
 import { MetaState } from "../state/MetaState";
 import { HERO_PROFILES, heroFacesetKey, PLAYER_CHARACTER_ID, V1_HERO_IDS } from "../content/heroes";
-import { getTalentTree } from "../content/talents";
+import { getTalentPath, getTalentTree, pathAbility } from "../content/talents";
+import { ABILITIES } from "../content/abilities";
 import { getUnlock, isHeroUnlocked, requirementLabel, UNLOCKS } from "../shared/meta";
 import { medalCount } from "../shared/medals";
 import { HUD_ACCENT_COLOR, HUD_FONT_FAMILY, HUD_LABEL_COLOR, LOOT_STYLE, MENU_SCREEN_STYLE, NEON } from "../config/ui";
@@ -20,7 +21,7 @@ export interface HeroSelectData {
 }
 
 const CARD_WIDTH = 260;
-const CARD_HEIGHT = 320;
+const CARD_HEIGHT = 350;
 /** Width of the tier and gear strip above the hero cards. */
 const LOADOUT_WIDTH = 1060;
 /** Equipped gear icons in that strip. */
@@ -118,11 +119,23 @@ export class HeroSelectScene extends Phaser.Scene {
           .setOrigin(0.5, 0)
       );
       // Lines below the description move down when it wraps longer (phones enlarge text).
-      const tierY = Math.max(centerY + 112, description.y + description.height + 12);
-      const talentsY = tierY + 18;
-      const footerY = Math.max(centerY + 150, talentsY + 22);
+      const tierY = Math.max(centerY + 106, description.y + description.height + 12);
+      const abilityY = tierY + 18;
+      const talentsY = abilityY + 20;
+      const footerY = Math.max(centerY + 162, talentsY + 22);
       const tree = getTalentTree(hero.talentTreeId ?? "ninja");
-      kit.label(x, tierY, tree.name.toUpperCase(), "10px", NEON.text.label).setLetterSpacing(3);
+      // The spec: which of the tree's two paths this hero plays, and the ability it ends in.
+      const spec = getTalentPath(tree, meta.getSpec(heroId)) ?? tree.paths[0];
+      const ability = pathAbility(spec);
+      if (unlocked) {
+        this.cycler(kit, x, tierY, `Spec: ${spec.name}  ⟳`, NEON.text.pink, () => {
+          const next = tree.paths[(tree.paths.indexOf(spec) + 1) % tree.paths.length] ?? spec;
+          meta.selectSpec(heroId, next.id);
+        });
+      } else {
+        kit.label(x, tierY, tree.name.toUpperCase(), "10px", NEON.text.label).setLetterSpacing(3);
+      }
+      if (ability !== undefined) kit.label(x, abilityY, `Ability: ${ABILITIES[ability].name}`, "10px", NEON.text.gold);
       // Sits on top of the card, so it is hit first; stop the card from also starting the run.
       const talentsLabel = kit.label(x, talentsY, "View talents  ›", "11px", HUD_ACCENT_COLOR).setInteractive({ useHandCursor: true });
       talentsLabel.on("pointerover", () => talentsLabel.setShadow(0, 0, HUD_ACCENT_COLOR, 10, true, true));
@@ -130,7 +143,7 @@ export class HeroSelectScene extends Phaser.Scene {
       talentsLabel.on("pointerdown", (...args: PointerDownArgs) => {
         args[3].stopPropagation();
         getAudioManager(this)?.playSfx("menuAccept");
-        this.talents?.show({ kind: "preview", treeId: tree.id, heroName: hero.displayName });
+        this.talents?.show({ kind: "preview", treeId: tree.id, heroName: hero.displayName, spec: spec.id });
       });
 
       if (unlocked) {

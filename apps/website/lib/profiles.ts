@@ -7,6 +7,7 @@ import { accounts, playerProfiles, users, type PlayerProfile, type StatsTotals }
 import type { MedalCounts } from "@kensai/game/shared/medals";
 import { loadPendingRewards, settleDueRewards, type PendingRewardView } from "@/lib/rewards";
 import { loadItems } from "@/lib/loot";
+import { refundRetiredUnlocks } from "@/lib/retiredUnlocks";
 import type { ItemInstance } from "@kensai/game/shared/loot/items";
 
 export const EMPTY_TOTALS: StatsTotals = { runs: 0, kills: 0, victories: 0, bestScore: 0, deepestFloor: 0 };
@@ -78,6 +79,7 @@ export async function loadProfileView(db: Database, userId: string): Promise<Pro
   await ensureProfile(db, userId);
   await settleDueRewards(db, userId);
   await settleHeldMythics(db, userId);
+  await refundRetiredUnlocks(db, userId);
   const profile = await ensureProfile(db, userId);
   const signInMethods = await db.select({ providerId: accounts.providerId }).from(accounts).where(eq(accounts.userId, userId));
   return {

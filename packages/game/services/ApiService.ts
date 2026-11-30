@@ -68,6 +68,8 @@ export type RunMode = "standard" | "daily";
 export interface RunStartOptions {
   readonly tier: number;
   readonly loadout: Readonly<Record<ItemSlot, string | null>>;
+  /** Talent path picked in hero select (content/talentRules.ts); the server falls back to the first path. */
+  readonly spec?: string;
 }
 
 export const DEFAULT_RUN_START: RunStartOptions = {
@@ -235,7 +237,7 @@ export class ApiService {
   static async startRun(heroId: string, mode: RunMode = "standard", options: RunStartOptions = DEFAULT_RUN_START): Promise<StartRunResponse | null> {
     return fetchApi("/api/runs", startRunResponseSchema, {
       method: "POST",
-      body: JSON.stringify({ heroId, mode, tier: options.tier, loadout: options.loadout }),
+      body: JSON.stringify({ heroId, mode, tier: options.tier, loadout: options.loadout, spec: options.spec }),
     });
   }
 

@@ -331,14 +331,25 @@ export const OVERLAY_STYLE = {
  * prerequisite, a rank badge per slot and a detail panel for the hovered talent.
  */
 export const TALENT_TREE_STYLE = {
-  slotSize: 54,
-  columnGap: 30,
-  rowGap: 44,
+  slotSize: 50,
+  columnGap: 34,
+  rowGap: 22,
+  /** Gap between the two halves of a choice node. */
+  choiceGap: 8,
   iconScale: 2,
   detailWidth: 280,
-  /** Space left of the grid for the tier numerals. */
+  /** Space left of the grid for the tier numerals and gates. */
   tierGutter: 40,
-  treePadding: 22,
+  treePadding: 18,
+  /** Gap between the two path panels. */
+  pathGap: 14,
+  /** Height of a path panel's header (name, spec tag, points). */
+  pathHeader: 34,
+  /** The spec's path; the other path, dimmed past its open tiers. */
+  specColor: NEON.pink,
+  offPathAlpha: 0.55,
+  /** Capstone ability slots. */
+  abilityColor: NEON.gold,
   /** Slot frames: lit (learned or learnable), maxed and locked. */
   litColor: NEON.teal,
   maxedColor: NEON.gold,
@@ -353,7 +364,22 @@ export const TALENT_TREE_STYLE = {
   arrowWidth: 3,
   badgeWidth: 30,
   badgeHeight: 15,
-  tierNumerals: ["I", "II", "III"],
+  tierNumerals: ["I", "II", "III", "IV", "V"],
+} as const;
+
+/** The capstone ability slot at the bottom of the run screen (keyboard, mouse and gamepad; touch has its own button). */
+export const ABILITY_SLOT_STYLE = {
+  size: 52,
+  /** Distance from the bottom edge to the slot's centre. */
+  bottom: 76,
+  frameColor: NEON.gold,
+  fill: NEON.ink,
+  /** Dark sweep over the icon while the ability recharges. */
+  coolingColor: NEON.ink,
+  coolingAlpha: 0.72,
+  keyColor: NEON.text.gold,
+  nameColor: NEON.text.body,
+  depth: 100,
 } as const;
 
 /** Main menu (MenuScene): neon grid floor, embers, title, menu list and hero showcase. */

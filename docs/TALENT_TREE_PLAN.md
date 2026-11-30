@@ -1,6 +1,6 @@
 # Talent trees v2: two paths, capstone abilities
 
-Status: design. Nothing built yet. Follows PR #114 (augments paused, two heroes with one attack each). Open questions at the end list the defaults taken.
+Status: built in one PR (#115), on top of PR #114 (two heroes with one attack each). "Built" below lists where the build differs from this design. Open questions at the end list the defaults taken.
 
 ## Why
 
@@ -9,7 +9,7 @@ Augments, talents and items all handed out the same stats, so no choice felt dif
 | System | Job |
 |---|---|
 | **Talent tree** | Changes how your hero plays: effects (bleed, chain lightning, explode on kill) and one active ability. Takes over the augments' job. |
-| **Items** | The numbers: plain stats, plus rare effects on uniques and Mythics. Unchanged by this plan. |
+| **Items** | The numbers: plain stats, plus rare effects on uniques and Mythics. |
 | **Augments** | Removed once the trees ship (paused today with `AUGMENTS_ENABLED`). |
 
 ## Goals
@@ -146,12 +146,17 @@ Delete the augment content, `DraftOverlay`, `builds/draft.ts`, the augment unloc
 - **Tree overlay (in run) and the heroes page:** the same two-column grid, 5 rows, split slots for choice nodes.
 - Update `docs/PARITY.md` in the same PRs.
 
-## PR plan
+## Built
 
-1. **Trees and engine.** Node kinds, paths, gates, cap, choice nodes and `TalentRuntime`. Ninja and Brawler trees with every node except the capstones, which show as locked "coming soon". Tree overlay and heroes page get the two-column layout. Balance model on the new trees.
-2. **Abilities.** `content/abilities.ts`, the four capstones, the new effects and stun, HUD slot and touch button.
-3. **Spec select and validation.** Hero select spec cards, `runs.spec` migration, spend log, server checks.
-4. **Remove augments.** Delete the content, draft UI and admin page, refund souls for augment unlocks, update `AGENT.md`.
+Everything above shipped in one PR instead of four. Where the build differs:
+
+- **Rules live in `content/talentRules.ts`** (`canSpend`, `applySpend`, `tierLock`, `replaySpends`, `resolveSpec`), next to `content/talents.ts`. Paths have no prerequisite arrows any more: tier gates replace them.
+- **Abilities are data** (`content/abilities.ts`, tuning in `ABILITY_TUNING`); `DungeonScene.performAbility` runs them. Shadow Clone stands where it was cast and copies every throw (Triple Shot and Omni Burst included). Ground Slam is a short dash with i-frames, then the slam. Bosses are slowed to a stop by the stun but keep attacking; monsters stop entirely.
+- **Two new effect hooks:** `onMeleeSwing` (Shockwave) and `GameplayEffects.damageTarget` / `targetHasStatus` (Opportunist, Static).
+- **Items changed too.** Every weapon added melee damage only, so the throw-only Shadow Ninja got nothing from them. New ranged weapons: Bow, Longbow and Spirit Wand (`rangedDamage` lines). Without the augment budget a full-defense build died in one or two hits on deep endless floors, so one armor base per slot (Iron Helm, Lamellar, Greaves) now carries a `maxHealth` line that grows with item level.
+- **Endless retune** (`balance-tuning` skill): endless floors keep 35% of the campaign's linear HP growth (`endless.hpPerFloorShare`) and enemy damage grows by 0.3 × √depth (was 0.45). Every hero × spec × tier passes `ENDLESS_TARGETS`; floor 30 kill time is 2.8× to 5× floor 3. The campaign is unchanged.
+- **The balance model leaves abilities and effect talents out** (only stat talents, plus Triple Shot and Omni Burst projectiles). It is still a best case for plain damage; abilities are extra.
+- **Not done yet:** Glass Cannon and Executioner as unique item effects, Greed and Magnet as relic lines, and the suspicion signals for ability use. Follow-ups.
 
 ## Open questions (defaults taken)
 

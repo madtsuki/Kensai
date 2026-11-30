@@ -4,16 +4,15 @@
  * (guardrails, and a curve snapshot in `__snapshots__/balance-curve.md`).
  * How to retune: `.agent/skills/balance-tuning/SKILL.md`.
  *
- * The player side is a best case read from the content data (hero stats,
- * augments, talents, gear bases): each figure takes every pick that helps it,
- * so damage and toughness are separate builds. If the best case falls behind
- * enemy scaling, every real run does too.
+ * The player side is a best case read from the content data (hero stats, the
+ * spec's talents, gear bases): each figure takes every pick that helps it, so
+ * damage and toughness are separate builds. If the best case falls behind enemy
+ * scaling, every real run does too. Every hero is checked in each spec.
  */
 import { BALANCE } from "../content/balance";
-import { AUGMENTS } from "../content/augments";
 import { BOSSES } from "../content/bosses";
 import { getHeroProfile } from "../content/heroes";
-import { getTalentTree } from "../content/talents";
+import { DEFAULT_TALENT_TREE_ID, getTalentTree, OFF_PATH_MAX_TIER } from "../content/talents";
 import type { HeroProfile } from "../content/types";
 import { applyArmor } from "../combat/Damage";
 import { DEFAULT_STAT_CAPS, makeBaseStats, type StatBlock, type StatId } from "../core/stats";
@@ -24,10 +23,8 @@ import { attackTempo, bossHpFloorMultiplier, effectDamageScale, enemyHpFloorMult
 
 /** What the model assumes about a run. Change these only when the game's pacing changes. */
 export const MODEL_ASSUMPTIONS = {
-  /** Floor by which every augment the build wants is at max stacks. */
-  augmentsMaxedByFloor: 6,
-  /** Floor by which the build's talents are at max rank. */
-  talentsMaxedByFloor: 4,
+  /** Floor by which the build's talents are at max rank (the 20-point cap, level 21). */
+  talentsMaxedByFloor: 6,
   /** A typical monster: base HP and base contact damage. */
   referenceEnemy: { baseHp: 2, damage: 1 },
 } as const;
@@ -94,28 +91,17 @@ function totalsOf(kind: "flat" | "percent", value: number): Totals {
 }
 
 /**
- * Every augment's bonus to a stat at max stacks (only bonuses that help). Still counted
- * while augments are paused (AUGMENTS_ENABLED): the guardrails keep that power budget
- * for whatever replaces them (a deeper talent tree, item effects).
+ * The talents a spec can reach for a stat, at max rank: its own path, plus the
+ * other path's open tiers (the dip). Only stat nodes; effects and abilities are left out.
  */
-function augmentTotals(stat: StatId, wantsLower: boolean): Totals {
+function talentTotals(hero: HeroProfile, spec: string, stat: StatId): Totals {
   let totals = NO_TOTALS;
-  for (const augment of AUGMENTS) {
-    for (const bonus of augment.stats ?? []) {
-      const value = bonus.perStack * augment.maxStacks;
-      if (bonus.stat === stat && (wantsLower ? value < 0 : value > 0)) totals = addTotals(totals, totalsOf(bonus.kind, value));
+  for (const path of getTalentTree(hero.talentTreeId ?? DEFAULT_TALENT_TREE_ID).paths) {
+    for (const node of path.nodes) {
+      if (node.kind !== "stat" || node.stat !== stat) continue;
+      if (path.id !== spec && node.tier > OFF_PATH_MAX_TIER) continue;
+      totals = addTotals(totals, totalsOf(node.modifier, node.values[node.values.length - 1] ?? 0));
     }
-  }
-  return totals;
-}
-
-/** The hero's talents for a stat at max rank. */
-function talentTotals(hero: HeroProfile, stat: StatId): Totals {
-  if (hero.talentTreeId === undefined) return NO_TOTALS;
-  let totals = NO_TOTALS;
-  for (const node of getTalentTree(hero.talentTreeId).nodes) {
-    const value = node.values[node.values.length - 1] ?? 0;
-    if (node.stat === stat) totals = addTotals(totals, totalsOf(node.kind, value));
   }
   return totals;
 }
@@ -152,24 +138,27 @@ function heroStats(hero: HeroProfile): StatBlock {
   return makeBaseStats({ maxHealth: hero.stats.maxHealth, moveSpeed: hero.stats.speed, rangedDamage: hero.stats.projectileDamage, ...hero.baseStats });
 }
 
-function statAt(hero: HeroProfile, tier: number, floor: number, stat: StatId, wantsLower = false): number {
-  const augments = scaleTotals(augmentTotals(stat, wantsLower), ramp(floor, MODEL_ASSUMPTIONS.augmentsMaxedByFloor));
-  const talents = scaleTotals(talentTotals(hero, stat), ramp(floor, MODEL_ASSUMPTIONS.talentsMaxedByFloor));
-  const totals = addTotals(addTotals(augments, talents), gearTotals(tier, stat));
+function statAt(hero: HeroProfile, spec: string, tier: number, floor: number, stat: StatId): number {
+  const talents = scaleTotals(talentTotals(hero, spec, stat), ramp(floor, MODEL_ASSUMPTIONS.talentsMaxedByFloor));
+  const totals = addTotals(talents, gearTotals(tier, stat));
   const value = (heroStats(hero)[stat] + totals.flat) * (1 + totals.percent);
   const cap = DEFAULT_STAT_CAPS[stat];
   return cap === undefined ? value : Math.min(cap.max, Math.max(cap.min, value));
 }
 
-/** Best-case damage rate of the hero's one attack: melee (per swing, times attack speed) or ranged (per shot, times shots per second). */
-function playerDamageAt(hero: HeroProfile, tier: number, floor: number): number {
-  const critChance = statAt(hero, tier, floor, "critChance");
-  const critMultiplier = statAt(hero, tier, floor, "critMultiplier");
-  const critFactor = 1 + critChance * (critMultiplier - 1);
-  const melee = statAt(hero, tier, floor, "meleeDamage") * statAt(hero, tier, floor, "attackSpeed");
-  const shotsPerSecond = 1000 / statAt(hero, tier, floor, "rangedCooldown", true);
+/**
+ * Best-case damage rate of the hero's one attack: melee (per swing, times attack
+ * speed) or ranged (per shot, times shots per second, times the extra projectiles
+ * of Triple Shot and Omni Burst; a burst counts as one extra hit on a group).
+ */
+function playerDamageAt(hero: HeroProfile, spec: string, tier: number, floor: number): number {
+  const stat = (id: StatId): number => statAt(hero, spec, tier, floor, id);
+  const critFactor = 1 + stat("critChance") * (stat("critMultiplier") - 1);
+  const melee = stat("meleeDamage") * stat("attackSpeed");
+  const shotsPerSecond = 1000 / stat("rangedCooldown");
   const meleeSwingsPerSecond = 1000 / makeBaseStats().rangedCooldown;
-  const ranged = statAt(hero, tier, floor, "rangedDamage") * (shotsPerSecond / meleeSwingsPerSecond);
+  const projectiles = 1 + 2 * stat("tripleShotChance") + stat("burstShotChance");
+  const ranged = stat("rangedDamage") * projectiles * (shotsPerSecond / meleeSwingsPerSecond);
   return (hero.attackStyle === "melee" ? melee : ranged) * critFactor;
 }
 
@@ -179,20 +168,21 @@ function hitsToDie(health: number, contact: number, armor: number): number {
   return Math.ceil(health / applyArmor(contact, armor));
 }
 
-/** The balance of every floor for a hero and difficulty tier. */
-export function floorBalance(heroId: string, tier = 1): FloorBalance[] {
+/** The balance of every floor for a hero, talent spec (path id; the tree's first path by default) and difficulty tier. */
+export function floorBalance(heroId: string, tier = 1, spec?: string): FloorBalance[] {
   const hero = getHeroProfile(heroId);
   if (hero === undefined) throw new Error(`Unknown hero: ${heroId}`);
+  const path = spec ?? getTalentTree(hero.talentTreeId ?? DEFAULT_TALENT_TREE_ID).paths[0].id;
   const tierRow = getTier(tier);
   const { referenceEnemy } = MODEL_ASSUMPTIONS;
   const killTimeAt = (floor: number): number =>
-    (referenceEnemy.baseHp * enemyHpFloorMultiplier(floor) * tierRow.enemyHpMultiplier) / playerDamageAt(hero, tier, floor);
+    (referenceEnemy.baseHp * enemyHpFloorMultiplier(floor) * tierRow.enemyHpMultiplier) / playerDamageAt(hero, path, tier, floor);
   const campaignKillTime = killTimeAt(CAMPAIGN_FLOORS);
   const campaignHp = enemyHpFloorMultiplier(CAMPAIGN_FLOORS);
 
   const rows: FloorBalance[] = [];
   for (let floor = 1; floor <= MAX_FLOOR; floor += 1) {
-    const playerDamage = playerDamageAt(hero, tier, floor);
+    const playerDamage = playerDamageAt(hero, path, tier, floor);
     const contactDamage = tierDamage(getEnemyDamage(floor, referenceEnemy.damage), tier, floor);
     const effectScale = effectDamageScale(floor);
     rows.push({
@@ -205,7 +195,7 @@ export function floorBalance(heroId: string, tier = 1): FloorBalance[] {
       bossKillTime: (TOUGHEST_BOSS_HP * bossHpFloorMultiplier(floor) * tierRow.bossHpMultiplier) / playerDamage,
       contactDamage,
       hitsToDieBase: hitsToDie(heroStats(hero).maxHealth, contactDamage, 0),
-      hitsToDieTank: hitsToDie(statAt(hero, tier, floor, "maxHealth"), contactDamage, statAt(hero, tier, floor, "armor")),
+      hitsToDieTank: hitsToDie(statAt(hero, path, tier, floor, "maxHealth"), contactDamage, statAt(hero, path, tier, floor, "armor")),
       attackTempo: attackTempo(floor),
       effectScale,
       effectShare: effectScale / (enemyHpFloorMultiplier(floor) / campaignHp),
@@ -221,12 +211,12 @@ function fixed(value: number): string {
   return value.toFixed(1);
 }
 
-/** A markdown table of the curve for a hero and tier. */
-export function balanceTable(heroId: string, tier: number): string {
+/** A markdown table of the curve for a hero, tier and spec. */
+export function balanceTable(heroId: string, tier: number, spec?: string): string {
   const header =
     "| Floor | Enemy HP × | Boss HP × | Player dmg | Kill time | vs campaign | Boss kill time | Contact dmg | Hits to die (base) | Hits to die (tank) | Attack tempo × | Effect × |";
   const divider = "|---|---|---|---|---|---|---|---|---|---|---|---|";
-  const rows = floorBalance(heroId, tier)
+  const rows = floorBalance(heroId, tier, spec)
     .filter((row) => REPORT_FLOORS.some((floor) => floor === row.floor))
     .map((row) =>
       [

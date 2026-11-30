@@ -54,6 +54,12 @@ export class Monster extends Enemy {
     if (!player.active) return;
 
     if (this.isKnockedBack(time)) return;
+    // Stunned (Ground Slam): stand still and do nothing until it wears off.
+    if (this.statuses.has("stun")) {
+      this.setVelocity(0, 0);
+      this.setTelegraph(false);
+      return;
+    }
 
     const distance = Phaser.Math.Distance.Between(this.x, this.y, player.x, player.y);
     const angleToPlayer = Phaser.Math.Angle.Between(this.x, this.y, player.x, player.y);

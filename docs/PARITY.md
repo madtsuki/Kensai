@@ -30,7 +30,7 @@ Offline builds (itch.io) have no server: features that need the API show "online
 | Item codex: named items, Mythic supply, holders, latest finds | `/kensai/items` | Menu → Armory → Codex; latest find on the main menu | Done |
 | Mythic holder badge (◆) on leaderboards | `/kensai/stats`, home high-score board | Menu leaderboard | Hidden (`LEADERBOARDS_ENABLED`) |
 | Salvage | `/kensai/profile` | Menu → Armory | Done |
-| Unlock shop (heroes, skins; drafts and augment pools while augments are on) | `/kensai/profile` | Menu → Armory → Unlocks; heroes also in hero select | Done |
+| Unlock shop (heroes, skins) | `/kensai/profile` | Menu → Armory → Unlocks; heroes also in hero select | Done |
 | Medal totals (with medal art), exclusive progress, pending rewards | `/kensai/profile` | Menu → Records → Medals | Done |
 | Heroes: stats, unlock cost, talent trees | `/kensai/heroes` | Hero select ("View talents"), in a run (T) | Done |
 | Skins | — | Hero select | Done |

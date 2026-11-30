@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Database } from "@kensai/db";
 import { BALANCE } from "@kensai/game/content/balance";
 import { BOSSES, getBoss } from "@kensai/game/content/bosses";
-import { RARITIES, type Rarity } from "@kensai/game/content/augments";
+import { RARITIES, type Rarity } from "@kensai/game/shared/loot/rarity";
 import { MAX_FLOOR } from "@kensai/game/shared/dungeon/floors";
 import { EXTRA_LINES, EXTRA_LINE_IDS, ITEM_BASES, ITEM_SLOTS, type DropSource, type ItemBase, type ItemSlot } from "@kensai/game/shared/loot/catalog";
 import { killDropChance } from "@kensai/game/shared/loot/dropOdds";

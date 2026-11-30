@@ -1,52 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { createRng } from "../core/rng";
 import { GameplayHooks } from "../core/hooks";
-import { AUGMENTS, getAugment, type AugmentDefinition } from "../content/augments";
-import { draftWeight, isMaxed, rollDraft } from "./draft";
-import { AugmentRuntime } from "./AugmentRuntime";
+import { TalentRuntime } from "./TalentRuntime";
+import { BRAWLER_TREE, NINJA_TREE } from "../content/talents";
+import { applySpend, EMPTY_BUILD, type TalentBuild } from "../content/talentRules";
 import { ItemRuntime } from "./ItemRuntime";
 import { EMPTY_LOADOUT } from "../shared/loot/items";
-import type { AugmentEffects } from "./effects";
+import type { GameplayEffects } from "./effects";
 import { STATUS_RULES, StatusEffectSet } from "../combat/StatusEffects";
 import { RunState } from "../state/RunState";
 import { DEFAULT_HERO_PROFILE } from "../content/heroes";
 
-function requireAugment(id: string): AugmentDefinition {
-  const augment = getAugment(id);
-  if (augment === undefined) throw new Error(`missing augment ${id}`);
-  return augment;
+/** A build from spends in order (each checked by the tests that care). */
+function build(...spends: ReadonlyArray<readonly [string, string?]>): TalentBuild {
+  return spends.reduce((current, [nodeId, choiceId]) => applySpend(current, nodeId, choiceId), EMPTY_BUILD);
 }
-
-describe("rollDraft", () => {
-  it("offers distinct augments, deterministic per rng state", () => {
-    const first = rollDraft(createRng("draft"), new Map()).map((augment) => augment.id);
-    const second = rollDraft(createRng("draft"), new Map()).map((augment) => augment.id);
-    expect(first).toEqual(second);
-    expect(new Set(first).size).toBe(3);
-  });
-
-  it("respects the minimum rarity", () => {
-    for (let seed = 0; seed < 30; seed += 1) {
-      for (const augment of rollDraft(createRng(`boss${seed}`), new Map(), { minRarity: "epic" })) {
-        expect(["epic", "legendary"]).toContain(augment.rarity);
-      }
-    }
-  });
-
-  it("never offers maxed augments", () => {
-    const owned = new Map(AUGMENTS.filter((augment) => augment.id !== "vitality").map((augment) => [augment.id, augment.maxStacks]));
-    const offers = rollDraft(createRng("maxed"), owned);
-    expect(offers.map((augment) => augment.id)).toEqual(["vitality"]);
-    expect(isMaxed(requireAugment("reflex"), new Map([["reflex", 1]]))).toBe(true);
-  });
-
-  it("weights augments sharing owned tags higher", () => {
-    const venom = requireAugment("venom");
-    const base = draftWeight(venom, new Map());
-    const synergy = draftWeight(venom, new Map([["ember", 1], ["heavy_kunai", 2]]));
-    expect(synergy).toBeGreaterThan(base);
-  });
-});
 
 describe("StatusEffectSet", () => {
   it("ticks damage on its interval and expires", () => {
@@ -72,14 +40,26 @@ describe("StatusEffectSet", () => {
     expect(statuses.speedMultiplier()).toBeLessThan(1);
     expect(statuses.tick(500)).toEqual([]);
   });
+
+  it("stuns to a standstill, and knows when anything is active", () => {
+    const statuses = new StatusEffectSet();
+    expect(statuses.hasAny()).toBe(false);
+    statuses.apply("stun");
+    expect(statuses.speedMultiplier()).toBe(0);
+    expect(statuses.hasAny()).toBe(true);
+    statuses.tick(STATUS_RULES.stun.durationMs);
+    expect(statuses.has("stun")).toBe(false);
+  });
 });
 
-function recordingEffects(): AugmentEffects & { readonly calls: string[] } {
+function recordingEffects(): GameplayEffects & { readonly calls: string[] } {
   const calls: string[] = [];
   return {
     calls,
     rng: createRng("effects"),
     damageInRadius: (...args) => calls.push(`radius:${args[3]}`),
+    damageTarget: (targetId, amount) => calls.push(`damage:${targetId}:${amount}`),
+    targetHasStatus: (targetId) => targetId.startsWith("hurt"),
     applyStatus: (targetId, kind, stacks) => calls.push(`status:${targetId}:${kind}:${stacks ?? 1}`),
     applyStatusInRadius: (...args) => calls.push(`statusRadius:${args[3]}:${args[4] ?? 1}`),
     chainLightning: (...args) => calls.push(`chain:${args[1]}`),
@@ -91,32 +71,57 @@ function recordingEffects(): AugmentEffects & { readonly calls: string[] } {
   };
 }
 
-describe("AugmentRuntime", () => {
-  it("dispatches augment hooks with the current stacks and resyncs", () => {
+describe("TalentRuntime", () => {
+  it("dispatches learned effect talents with their rank and resyncs", () => {
     const hooks = new GameplayHooks();
     const effects = recordingEffects();
-    const runtime = new AugmentRuntime(hooks, effects);
-    runtime.sync(new Map([["greed", 2], ["bleeding_edge", 1]]));
+    const runtime = new TalentRuntime(hooks, effects);
+    runtime.sync(NINJA_TREE, build(["keen_edge"], ["keen_edge"], ["keen_edge"], ["serrated_stars"], ["serrated_stars"]));
 
-    hooks.emit("onKill", { targetId: "a", enemyId: "slime", x: 0, y: 0 });
+    hooks.emit("onHit", { targetId: "a", damage: 1, isCrit: false, source: "ranged", x: 0, y: 0 });
     hooks.emit("onHit", { targetId: "b", damage: 1, isCrit: false, source: "melee", x: 0, y: 0 });
-    hooks.emit("onHit", { targetId: "c", damage: 1, isCrit: false, source: "ranged", x: 0, y: 0 });
-    expect(effects.calls).toEqual(["gold:2", "status:b:bleed:1"]);
+    expect(effects.calls).toEqual(["status:a:bleed:2"]);
 
-    runtime.sync(new Map([["greed", 3]]));
-    hooks.emit("onKill", { targetId: "a", enemyId: "slime", x: 0, y: 0 });
-    expect(effects.calls.at(-1)).toBe("gold:3");
+    runtime.sync(NINJA_TREE, EMPTY_BUILD);
     expect(hooks.count("onHit")).toBe(0);
   });
 
-  it("runs augment handlers after base handlers", () => {
+  it("subscribes only the picked side of a choice", () => {
+    const hooks = new GameplayHooks();
+    const effects = recordingEffects();
+    new TalentRuntime(hooks, effects).sync(BRAWLER_TREE, build(["iron_will", "second_wind"]));
+    hooks.emit("onRoomEnter", { roomId: "r", roomType: "combat" });
+    hooks.emit("onRoomClear", { roomId: "r", roomType: "combat" });
+    expect(effects.calls).toEqual(["heal:1"]);
+  });
+
+  it("hits harder on enemies with a status (Opportunist)", () => {
+    const hooks = new GameplayHooks();
+    const effects = recordingEffects();
+    new TalentRuntime(hooks, effects).sync(NINJA_TREE, build(["opportunist"], ["opportunist"]));
+    hooks.emit("onHit", { targetId: "hurt-1", damage: 4, isCrit: false, source: "ranged", x: 0, y: 0 });
+    hooks.emit("onHit", { targetId: "fresh-1", damage: 4, isCrit: false, source: "ranged", x: 0, y: 0 });
+    hooks.emit("onHit", { targetId: "hurt-2", damage: 4, isCrit: false, source: "effect", x: 0, y: 0 });
+    expect(effects.calls).toEqual(["damage:hurt-1:2"]);
+  });
+
+  it("shockwaves on the third swing of the combo", () => {
+    const hooks = new GameplayHooks();
+    const effects = recordingEffects();
+    new TalentRuntime(hooks, effects).sync(BRAWLER_TREE, build(["shockwave"]));
+    hooks.emit("onMeleeSwing", { comboIndex: 0, x: 0, y: 0, damage: 2 });
+    hooks.emit("onMeleeSwing", { comboIndex: 2, x: 0, y: 0, damage: 2 });
+    expect(effects.calls).toEqual(["radius:1"]);
+  });
+
+  it("runs talent handlers after base handlers", () => {
     const hooks = new GameplayHooks();
     const order: string[] = [];
     hooks.on("onRoomClear", () => order.push("base"));
     const effects = recordingEffects();
-    new AugmentRuntime(hooks, { ...effects, healPlayer: () => order.push("augment") }).sync(new Map([["second_wind", 1]]));
+    new TalentRuntime(hooks, { ...effects, healPlayer: () => order.push("talent") }).sync(BRAWLER_TREE, build(["iron_will", "second_wind"]));
     hooks.emit("onRoomClear", { roomId: "r", roomType: "combat" });
-    expect(order).toEqual(["base", "augment"]);
+    expect(order).toEqual(["base", "talent"]);
   });
 });
 
@@ -144,13 +149,14 @@ describe("ItemRuntime", () => {
 });
 
 describe("RunState builds", () => {
-  it("applies augment stats and caps stacks", () => {
-    const run = RunState.start({ hero: DEFAULT_HERO_PROFILE, runId: null, seed: "BUILD" });
-    expect(run.addAugment("glass_cannon")).toBe(true);
-    expect(run.addAugment("glass_cannon")).toBe(false);
-    expect(run.getStat("meleeDamage")).toBeCloseTo(1.6);
-    expect(run.getMaxHealth()).toBe(DEFAULT_HERO_PROFILE.stats.maxHealth - 1);
-    expect(run.addAugment("not-a-thing")).toBe(false);
+  it("applies stat talents through the stat pipeline", () => {
+    const run = RunState.start({ hero: DEFAULT_HERO_PROFILE, runId: null, seed: "BUILD", spec: "storm" });
+    run.addTalentPoint();
+    run.addTalentPoint();
+    expect(run.spendTalentPoint("hardy")).toBe(true);
+    expect(run.spendTalentPoint("hardy")).toBe(true);
+    expect(run.getMaxHealth()).toBe(DEFAULT_HERO_PROFILE.stats.maxHealth + 2);
+    expect(run.spendTalentPoint("not-a-thing")).toBe(false);
   });
 
   it("levels up from XP and grants talent points", () => {
@@ -162,14 +168,13 @@ describe("RunState builds", () => {
     expect(run.getTalentPoints()).toBe(1);
   });
 
-  it("only spends talent points on unlocked nodes", () => {
+  it("only spends talent points on open tiers", () => {
     const run = RunState.start({ hero: DEFAULT_HERO_PROFILE, runId: null, seed: "TALENT" });
-    run.addTalentPoint();
-    run.addTalentPoint();
-    expect(run.spendTalentPoint("blade_dance")).toBe(false);
-    expect(run.spendTalentPoint("swift")).toBe(true);
-    expect(run.spendTalentPoint("blade_dance")).toBe(true);
-    expect(run.getStat("attackSpeed")).toBeCloseTo(1.1);
+    for (let point = 0; point < 4; point += 1) run.addTalentPoint();
+    expect(run.spendTalentPoint("evasion")).toBe(false);
+    for (const nodeId of ["fleet", "fleet", "fleet"]) expect(run.spendTalentPoint(nodeId)).toBe(true);
+    expect(run.spendTalentPoint("evasion")).toBe(true);
+    expect(run.getStat("dodgeCooldown")).toBeCloseTo((DEFAULT_HERO_PROFILE.baseStats?.dodgeCooldown ?? 900) * 0.85);
   });
 
   it("a shield absorbs one hit", () => {

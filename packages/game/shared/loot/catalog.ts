@@ -1,6 +1,6 @@
 import type { HookHandlers } from "../../core/hooks";
 import type { ModifierKind, StatId } from "../../core/stats";
-import type { AugmentEffects } from "../../builds/effects";
+import type { GameplayEffects } from "../../builds/effects";
 
 /**
  * Item bases: what can drop. A dropped item is a base plus a rarity, an item
@@ -49,7 +49,7 @@ export interface ItemEffect {
   /** One-line effect for a given power (items.ts `relicPower`). */
   describe(power: number): string;
   /** Behavior while equipped; power is about 1 at item level 100, common. */
-  hooks(effects: AugmentEffects, power: number): HookHandlers;
+  hooks(effects: GameplayEffects, power: number): HookHandlers;
 }
 
 /**
@@ -99,6 +99,10 @@ export interface ArmorBase extends ItemBaseFields {
 export type ItemBase = WeaponBase | ArmorBase | RelicBase;
 
 const melee = (base: number): ItemStatLine => ({ stat: "meleeDamage", kind: "flat", base, scaling: "level" });
+/** Throwing and shooting weapons: their damage goes to the hero's throw (ranged heroes). */
+const ranged = (base: number): ItemStatLine => ({ stat: "rangedDamage", kind: "flat", base, scaling: "level" });
+/** Max health that grows with item level: one base per slot carries it (helmet, chest, boots). */
+const vitality = (base: number): ItemStatLine => ({ stat: "maxHealth", kind: "flat", base, scaling: "level" });
 /** Damage reduction: every armor piece has some, chests the most. */
 const guard = (base: number): ItemStatLine => ({ stat: "armor", kind: "flat", base, scaling: "fixed" });
 const fixed = (stat: ItemStatLine["stat"], kind: ItemStatLine["kind"], base: number): ItemStatLine => ({ stat, kind, base, scaling: "fixed" });
@@ -108,17 +112,17 @@ const fixed = (stat: ItemStatLine["stat"], kind: ItemStatLine["kind"], base: num
  * second stat. Icons are drawn by scripts/generate-gear-icons.mjs.
  */
 export const ARMOR_BASES: readonly ArmorBase[] = [
-  { id: "iron_helm", slot: "helmet", name: "Iron Helm", icon: "Items/Armor/IronHelm.png", lines: [guard(0.04)] },
+  { id: "iron_helm", slot: "helmet", name: "Iron Helm", icon: "Items/Armor/IronHelm.png", lines: [guard(0.04), vitality(0.3)] },
   { id: "hood", slot: "helmet", name: "Shinobi Hood", icon: "Items/Armor/Hood.png", lines: [guard(0.02), fixed("critChance", "flat", 0.02)] },
   { id: "kabuto", slot: "helmet", name: "Kabuto", icon: "Items/Armor/Kabuto.png", lines: [guard(0.05), fixed("moveSpeed", "percent", -0.03)] },
-  { id: "lamellar", slot: "chest", name: "Lamellar", icon: "Items/Armor/Lamellar.png", lines: [guard(0.06)] },
+  { id: "lamellar", slot: "chest", name: "Lamellar", icon: "Items/Armor/Lamellar.png", lines: [guard(0.06), vitality(0.5)] },
   { id: "gi", slot: "chest", name: "Training Gi", icon: "Items/Armor/Gi.png", lines: [guard(0.03), fixed("dodgeCooldown", "percent", -0.05)] },
   { id: "plate", slot: "chest", name: "O-yoroi Plate", icon: "Items/Armor/Plate.png", lines: [guard(0.08), fixed("moveSpeed", "percent", -0.05)] },
   { id: "tekko", slot: "gloves", name: "Tekko", icon: "Items/Armor/Tekko.png", lines: [guard(0.02), fixed("attackSpeed", "percent", 0.06)] },
   { id: "wraps", slot: "gloves", name: "Hand Wraps", icon: "Items/Armor/Wraps.png", lines: [guard(0.01), fixed("critChance", "flat", 0.03)] },
   { id: "gauntlets", slot: "gloves", name: "Gauntlets", icon: "Items/Armor/Gauntlets.png", lines: [guard(0.02), melee(0.15)] },
   { id: "tabi", slot: "boots", name: "Tabi", icon: "Items/Armor/Tabi.png", lines: [guard(0.01), fixed("moveSpeed", "percent", 0.06)] },
-  { id: "greaves", slot: "boots", name: "Greaves", icon: "Items/Armor/Greaves.png", lines: [guard(0.04)] },
+  { id: "greaves", slot: "boots", name: "Greaves", icon: "Items/Armor/Greaves.png", lines: [guard(0.04), vitality(0.25)] },
   { id: "sandals", slot: "boots", name: "Jade Sandals", icon: "Items/Armor/Sandals.png", lines: [guard(0.01), fixed("dodgeCooldown", "percent", -0.08)] },
 ];
 
@@ -129,6 +133,9 @@ export const WEAPON_BASES: readonly WeaponBase[] = [
   { id: "rapier", slot: "weapon", name: "Rapier", icon: "Items/Weapons/Rapier/Sprite.png", lines: [melee(0.45), { stat: "attackSpeed", kind: "percent", base: 0.12, scaling: "fixed" }] },
   { id: "sai", slot: "weapon", name: "Sai", icon: "Items/Weapons/Sai/Sprite.png", lines: [melee(0.5), { stat: "dodgeCooldown", kind: "percent", base: -0.08, scaling: "fixed" }] },
   { id: "axe", slot: "weapon", name: "Axe", icon: "Items/Weapons/Axe/Sprite.png", lines: [melee(0.75), { stat: "critMultiplier", kind: "flat", base: 0.3, scaling: "fixed" }] },
+  { id: "bow", slot: "weapon", name: "Bow", icon: "Items/Weapons/Bow/Sprite.png", lines: [ranged(0.6), fixed("critChance", "flat", 0.04)] },
+  { id: "longbow", slot: "weapon", name: "Longbow", icon: "Items/Weapons/Bow2/Sprite.png", lines: [ranged(0.9), fixed("rangedCooldown", "percent", 0.08)] },
+  { id: "spirit_wand", slot: "weapon", name: "Spirit Wand", icon: "Items/Weapons/MagicWand/Sprite.png", lines: [ranged(0.45), fixed("rangedCooldown", "percent", -0.1)] },
 ];
 
 const percentText = (value: number): string => `${Math.round(value * 100)}%`;

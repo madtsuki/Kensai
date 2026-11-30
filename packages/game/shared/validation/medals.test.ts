@@ -36,7 +36,7 @@ function honestRooms(): RoomLog[] {
 function logOf(rooms: RoomLog[]): RunLog {
   return {
     rooms,
-    augments: [],
+    talents: [],
     bossesKilled: 0,
     floorReached: 1,
     floorsCleared: 0,

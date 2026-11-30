@@ -52,7 +52,7 @@ Use `window.__TEST__` instead of clicking pixels where you can (full list in `.a
 
 - `startRunWithSeed("qa-seed")` for a reproducible offline run (never submitted).
 - `getActiveSceneKeys()`, `getFloorPlan()`, `teleportToRoom(id)`, `killAllEnemies()`, `continueFloor()`.
-- `debug.setGodMode(true)`, `debug.spawn(id)`, `debug.grantAugment(id)`, `debug.jumpToFloor(n)`.
+- `debug.setGodMode(true)`, `debug.spawn(id)`, `debug.grantTalentPoints(n)`, `debug.spendTalent(nodeId, choiceId?)`, `debug.jumpToFloor(n)`.
 - `getSceneTexts(sceneKey)` and `debugState()` to read UI and stuck-state flags.
 
 Read state with `read_page` / `get_page_text` / JS first; take screenshots for visual changes.

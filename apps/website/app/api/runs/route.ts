@@ -12,6 +12,14 @@ import { floorSeedFor, rngSeedFor } from "@/lib/runSeeds";
 import { loadLoadout } from "@/lib/loot";
 import { EMPTY_LOADOUT } from "@kensai/game/shared/loot/items";
 import { MIN_TIER } from "@kensai/game/shared/loot/tiers";
+import { getHeroProfile } from "@kensai/game/content/heroes";
+import { DEFAULT_TALENT_TREE_ID, getTalentTree } from "@kensai/game/content/talents";
+import { resolveSpec } from "@kensai/game/content/talentRules";
+
+/** The hero's talent path the run is played in: the requested one, or the tree's first path. */
+function specFor(heroId: string, requested: string | undefined): string {
+  return resolveSpec(getTalentTree(getHeroProfile(heroId)?.talentTreeId ?? DEFAULT_TALENT_TREE_ID), requested);
+}
 
 /**
  * Start a run. The server picks the seed (random for standard, the day's seed
@@ -49,7 +57,7 @@ export async function POST(request: Request) {
     const seed = mode === "daily" && secret ? dailySeed(boardDate, secret) : generateSeed();
     const [run] = await db
       .insert(runs)
-      .values({ userId: user.id, seed, mode, heroId, boardDate, tier, loadout: daily ? null : loadout.loadout })
+      .values({ userId: user.id, seed, mode, heroId, spec: specFor(heroId, parsed.data.spec), boardDate, tier, loadout: daily ? null : loadout.loadout })
       .returning({ id: runs.id, seed: runs.seed, mode: runs.mode, boardDate: runs.boardDate, tier: runs.tier });
     if (!run) return jsonError(500, "Failed to create run");
 

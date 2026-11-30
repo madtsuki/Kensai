@@ -134,6 +134,8 @@ export const runs = pgTable(
     mode: text("mode").$type<RunMode>().notNull().default("standard"),
     boardDate: date("board_date"),
     heroId: text("hero_id").notNull(),
+    /** Talent path picked in hero select (content/talentRules.ts); null for runs before talent trees v2. */
+    spec: text("spec"),
     /** Difficulty tier (shared/loot/tiers.ts); always 1 for daily runs. */
     tier: integer("tier").notNull().default(1),
     /** Equipped items, copied from player_items at run start; null for daily runs and older rows. */

@@ -29,6 +29,9 @@ const countSchema = z.object({ value: z.coerce.number() });
 
 interface StoredRun {
   readonly seed: string;
+  readonly heroId: string;
+  /** Talent spec the run started with; null for runs from before specs. */
+  readonly spec: string | null;
   readonly tier: number;
   readonly loadout: Loadout | null;
   /** Set once the gear changed mid-run (equip route). */
@@ -48,7 +51,7 @@ type Submission =
     };
 
 /** Real-time, checkpoint and seed checks, in that order; then behavior signals for a valid run. */
-function validateSubmission(run: StoredRun, log: RunLog, serverElapsedMs: number, unlocks: readonly string[]): Submission {
+function validateSubmission(run: StoredRun, log: RunLog, serverElapsedMs: number): Submission {
   if (serverElapsedMs < MIN_SESSION_DURATION_MS) return { ok: false, reason: "run too short" };
   if (log.durationMs > serverElapsedMs + 5000) return { ok: false, reason: "run log longer than the real run" };
   const planFor = floorPlanner(run.seed);
@@ -56,7 +59,7 @@ function validateSubmission(run: StoredRun, log: RunLog, serverElapsedMs: number
   if (!replayed.ok) return { ok: false, reason: replayed.reason };
   const mismatch = checkLogAgainstCheckpoints(log, replayed.tracker, planFor);
   if (mismatch !== null) return { ok: false, reason: mismatch };
-  const validation = validateRun((floor) => floorSeedFor(run.seed, floor), log, unlocks);
+  const validation = validateRun((floor) => floorSeedFor(run.seed, floor), log, { heroId: run.heroId, spec: run.spec });
   if (!validation.ok) return validation;
   // Medals that don't add up flag the run instead of rejecting it, so the reply tells a forger nothing.
   const tracker = replayed.tracker;
@@ -101,6 +104,8 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const [run] = await db
       .select({
         seed: runs.seed,
+        heroId: runs.heroId,
+        spec: runs.spec,
         mode: runs.mode,
         tier: runs.tier,
         loadout: runs.loadout,
@@ -114,9 +119,9 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       .limit(1);
     if (!run || run.status !== "active") return jsonError(403, "Run not found, already finished, or not yours");
 
-    const profile = await ensureProfile(db, user.id);
+    await ensureProfile(db, user.id);
     const serverElapsedMs = Date.now() - run.startedAt.getTime();
-    const validation = validateSubmission(run, log, serverElapsedMs, profile.unlocks);
+    const validation = validateSubmission(run, log, serverElapsedMs);
 
     if (!validation.ok) {
       await db

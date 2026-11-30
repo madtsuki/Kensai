@@ -112,7 +112,11 @@ export default async function AdminHeroesPage({ searchParams }: { searchParams: 
                 <tr>
                   <th className="py-1">Stat</th>
                   <th className="text-right">Base</th>
-                  <th className="text-right">Tree maxed</th>
+                  {selected.tree.paths.map((path) => (
+                    <th key={path.id} className="text-right">
+                      {path.name} maxed
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
@@ -120,12 +124,16 @@ export default async function AdminHeroesPage({ searchParams }: { searchParams: 
                   <tr key={row.stat} className="border-t border-border">
                     <td className={`py-1 ${row.overridden ? "font-bold" : ""}`}>{row.stat}</td>
                     <td className="text-right">{formatStat(row.stat, row.base)}</td>
-                    <td className={`text-right ${row.maxTalents === row.base ? "text-muted-foreground" : ""}`}>{formatStat(row.stat, row.maxTalents)}</td>
+                    {row.specMaxed.map((value, index) => (
+                      <td key={selected.tree.paths[index]?.id ?? index} className={`text-right ${value === row.base ? "text-muted-foreground" : ""}`}>
+                        {formatStat(row.stat, value)}
+                      </td>
+                    ))}
                   </tr>
                 ))}
               </tbody>
             </table>
-            <p className="mt-2 text-xs text-muted-foreground">Tree maxed: every talent at max rank ({selected.treePoints} points), stat caps applied, no augments or gear.</p>
+            <p className="mt-2 text-xs text-muted-foreground">Path maxed: every stat talent of that path at max rank ({selected.pathPoints.join(" / ")} points), stat caps applied, no effects, abilities or gear.</p>
           </CardContent>
         </Card>
 
@@ -133,44 +141,43 @@ export default async function AdminHeroesPage({ searchParams }: { searchParams: 
           <CardHeader>
             <CardTitle>{selected.tree.name}</CardTitle>
             <CardDescription>
-              Talent tree &ldquo;{selected.tree.id}&rdquo; (content/talents.ts): {selected.tree.nodes.length} talents, {selected.treePoints} points to max.
+              Talent tree &ldquo;{selected.tree.id}&rdquo; (content/talents.ts): paths {selected.tree.paths.map((path) => path.name).join(" and ")}, {selected.pathPoints.join(" / ")} points each to max, at most 20 points a run.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6 overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="text-left text-muted-foreground">
                 <tr>
-                  <th className="py-2 pr-2">Tier</th>
+                  <th className="py-2 pr-2">Path</th>
+                  <th className="pr-2">Tier</th>
                   <th className="pr-4">Talent</th>
-                  <th className="pr-4">Stat</th>
+                  <th className="pr-4">Kind</th>
                   <th className="pr-4">Per rank</th>
-                  <th>Requires</th>
+                  <th>Opens at</th>
                 </tr>
               </thead>
               <tbody>
                 {selected.talents.map((row) => (
                   <tr key={row.node.id} className="border-t border-border align-top">
-                    <td className="py-1 pr-2">{row.node.tier}</td>
+                    <td className="py-1 pr-2 text-xs">{row.path.name}</td>
+                    <td className="pr-2">{row.node.tier}</td>
                     <td className="pr-4">
                       <div className="flex items-center gap-2">
                         {/* eslint-disable-next-line @next/next/no-img-element -- tiny pixel-art icon from /assets */}
                         <img src={`/assets/${row.node.icon}`} alt="" width={24} height={24} className="pixelated size-6 object-contain" />
                         <div>
                           <p className="font-medium">{row.node.name}</p>
-                          <p className="text-xs text-muted-foreground">{row.node.description}</p>
                         </div>
                       </div>
                     </td>
-                    <td className="pr-4 text-xs whitespace-nowrap">
-                      {row.node.stat} ({row.node.kind})
-                    </td>
-                    <td className="pr-4 text-xs whitespace-nowrap">{row.ranks}</td>
-                    <td className="text-xs">{row.requires.length === 0 ? "–" : row.requires.join(", ")}</td>
+                    <td className="pr-4 text-xs whitespace-nowrap">{row.kind}</td>
+                    <td className="pr-4 text-xs">{row.ranks}</td>
+                    <td className="text-xs whitespace-nowrap">{row.gate}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            <TalentTreeView tree={selected.tree} />
+            <TalentTreeView treeId={selected.tree.id} />
           </CardContent>
         </Card>
       </div>

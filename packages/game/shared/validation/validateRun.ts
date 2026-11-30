@@ -1,8 +1,9 @@
 import { generateFloor, CAMPAIGN_FLOORS, MAX_FLOOR, findRoom } from "../dungeon/generateFloor";
 import { DIRECTION_OFFSETS, type FloorPlan, type RoomPlan } from "../dungeon/types";
 import { computeScore } from "../scoring";
-import { getAugment } from "../../content/augments";
-import { isAugmentAvailable } from "../meta";
+import { getHeroProfile } from "../../content/heroes";
+import { DEFAULT_TALENT_TREE_ID, getTalentTree } from "../../content/talents";
+import { replaySpends, resolveSpec } from "../../content/talentRules";
 import type { RunLog } from "../runLog";
 import { MONSTER_PROFILES } from "../../content/enemies/monsters";
 import { getBoss } from "../../content/bosses";
@@ -11,8 +12,12 @@ import { getBoss } from "../../content/bosses";
 export const MIN_ROOM_CLEAR_MS = 1200;
 /** Summoners and bosses add enemies beyond the plan; allow this many extra kills per summoning enemy. */
 export const SUMMON_KILL_ALLOWANCE = 12;
-/** Augments also come from shops; allow this many beyond the rooms that could offer one. */
-export const SHOP_AUGMENT_ALLOWANCE = 4;
+/** The hero and talent spec the run was started with (stored on the run row). */
+export interface RunBuildContext {
+  readonly heroId: string;
+  /** Null for runs started before specs existed: the tree's first path. */
+  readonly spec: string | null;
+}
 
 export type ValidationResult =
   | { readonly ok: true; readonly score: number }
@@ -51,7 +56,7 @@ export function maxKillsForRoom(room: RoomPlan): number {
  * Check a run log against the floors regenerated from their seeds, and recompute
  * the score. Pure: used by the server; unit tested with synthetic logs.
  */
-export function validateRun(floorSeed: (floor: number) => string, log: RunLog, unlocks: readonly string[] = []): ValidationResult {
+export function validateRun(floorSeed: (floor: number) => string, log: RunLog, build: RunBuildContext): ValidationResult {
   if (log.floorReached > MAX_FLOOR) return reject("floor out of range");
   // A floor counts as cleared when the player takes its portal. Logs from clients
   // before endless floors also counted the last floor on victory.
@@ -117,12 +122,9 @@ export function validateRun(floorSeed: (floor: number) => string, log: RunLog, u
 
   if (log.durationMs < minimumDuration) return reject("run shorter than its room clears");
 
-  const draftRooms = [...clearedRoomKeys].length;
-  if (log.augments.length > draftRooms + SHOP_AUGMENT_ALLOWANCE + log.floorsCleared) return reject("too many augments");
-  for (const pick of log.augments) {
-    if (getAugment(pick.augmentId) === undefined) return reject(`unknown augment ${pick.augmentId}`);
-    if (!isAugmentAvailable(pick.augmentId, unlocks)) return reject(`augment ${pick.augmentId} is locked`);
-  }
+  const tree = getTalentTree(getHeroProfile(build.heroId)?.talentTreeId ?? DEFAULT_TALENT_TREE_ID);
+  const talents = replaySpends(tree, resolveSpec(tree, build.spec), log.talents, log.level);
+  if (!talents.ok) return reject(`talents: ${talents.reason}`);
 
   const score = computeScore({
     kills,

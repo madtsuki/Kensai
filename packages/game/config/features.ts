@@ -7,9 +7,3 @@
  */
 export const LEADERBOARDS_ENABLED = false;
 
-/**
- * Augments are paused while their place in the game is decided (talent tree or item
- * effects). No drafts after rooms, chests or bosses, no augments in the shop, and the
- * augment unlocks leave the souls shop. The augment content and runtime stay in place.
- */
-export const AUGMENTS_ENABLED = false;
