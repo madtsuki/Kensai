@@ -184,7 +184,7 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `packages/game/content/talents.ts` | Per-hero talent trees (ninja, hunter, brawler, monk; 3 tiers, prerequisites, a grid column and skill icon per talent), value formatting shared with the heroes page, and the XP curve |
 | `packages/game/combat/Volley.ts` | Angle offsets for enemy and boss projectile volleys (fans and evenly spaced rings) |
 | `packages/game/content/bosses.ts` | Giant Slime, Red Samurai, Demon Cyclop: sheets, HP, phases and attack patterns (slam, dash with an end slash, fan, spiral, blade wall `wave`, summon); boss per floor theme. `loaders/assets.test.ts` checks each sheet slices into whole frames |
-| `packages/game/content/balance.ts` | Balance table: enemy/boss scaling, encounter budgets, rewards, shop prices |
+| `packages/game/content/balance.ts` | Balance table: enemy/boss scaling, encounter budgets, rewards, shop prices. Change difficulty numbers with the `balance-tuning` skill |
 | `packages/game/combat/BossBrain.ts` | Phaser-free boss AI: HP-threshold phases cycling slam/dash/fan/spiral/summon patterns |
 | `packages/game/entities/Boss.ts` | Boss entity executing BossBrain patterns; elites get affixes (fast, shielded, explosive) via `Enemy.affix` |
 | `packages/game/ui/BossHealthBar.ts` | Boss name, faceset and HP bar |
@@ -192,7 +192,8 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `packages/game/entities/Pickup.ts` | Gold, XP gems, hearts, potions with magnet pull |
 | `packages/game/shared/dungeon/` | Phaser-free floor generator (`generateFloor`), room templates, encounter budgets, `FloorPlan` types. `floors.ts`: endless floors (`CAMPAIGN_FLOORS` = 3 is the victory, the run goes on to `MAX_FLOOR` = 30; themes and bosses cycle; `endlessDepth` drives the extra scaling in `BALANCE.endless`) |
 | `packages/game/dungeon/` | Runtime: `FloorBuilder` paints a FloorPlan into one tilemap (walls, doors, obstacles); `tiles.ts` theme tile ids |
-| `packages/game/config/scaling.ts` | Enemy HP per floor, rank and tier, `tierDamage` (all damage to the player), room/floor clear points |
+| `packages/game/config/scaling.ts` | Enemy HP per floor, rank and tier, `tierDamage` (all damage to the player), `effectDamageScale` (procs and damage over time follow enemy HP on endless floors), room/floor clear points |
+| `packages/game/config/balanceModel.ts`, `packages/game/config/balanceModel.test.ts`, `.agent/skills/balance-tuning/` | Balance model: best-case player damage and health per floor (read from heroes, augments, talents, gear) against enemy scaling; `ENDLESS_TARGETS` guardrails for every hero and tier; curve snapshot in `config/__snapshots__/balance-curve.md` (`pnpm --filter @kensai/game balance`, `balance:update`). Retune with the `balance-tuning` skill |
 | `packages/game/loaders/DungeonLoader.ts` | Dungeon tilesets, chest, portal, shop heart |
 | `packages/game/loaders/assets.test.ts` | Fails CI if a referenced asset is missing from `apps/website/public/assets` |
 | `packages/db/index.ts` | Lazy Drizzle client: `getDb()` throws `DatabaseNotConfiguredError` when `DATABASE_URL` is missing |
