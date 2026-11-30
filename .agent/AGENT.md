@@ -151,6 +151,7 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `apps/website/lib/legal.ts`, `apps/website/lib/retention.ts` | Minimum age; data retention (analytics events pruned after 13 months) |
 | `docs/LAUNCH.md` | Manual launch checklist (itch.io, CrazyGames, domain, balance pass) |
 | `docs/MONETIZATION.md` | Monetization plan: platforms (web, itch, CrazyGames, portals, YouTube Playables, Discord, Steam, mobile), revenue streams, cosmetic store and entitlements design, rollout |
+| `apps/website/lib/devAdmin.ts`, `apps/website/lib/devSeed.ts`, `apps/website/components/DevAdminOverlay.tsx` | Dev admin (`next dev` only): `instrumentation.ts` seeds a verified email + password account on start (`admin@kensai.test` / `kensai-dev-admin`; `DEV_ADMIN_EMAIL`, `DEV_ADMIN_PASSWORD`, `DEV_ADMIN=0` turns it off), `isAdminEmail` counts it as an admin, and a panel in the bottom-right corner of every page signs in with it. Dev also trusts any localhost port as an auth origin (`lib/auth.ts`) |
 | `apps/website/app/admin/layout.tsx`, `apps/website/app/admin/page.tsx`, `apps/website/lib/adminOverview.ts`, `apps/website/app/admin/AdminToggle.tsx` | Admin menu (Overview, Analytics, Players, Flags & bans, Item drops) and the admin home: player, run and flag counts, deepest floor, latest runs; one-button forms for the admin server actions. Admin pages are website only (no game parity) |
 | `apps/website/app/admin/users`, `apps/website/lib/adminUsers.ts` | Players: search by name, email or id, filters (accounts, guests, shadowbanned, with flagged runs), paging, shadowban; a player page (`users/[id]`) with account, sign-in methods, sessions, profile, latest runs (flag or unflag) and owned items |
 | `apps/website/app/admin/items`, `apps/website/lib/adminItems.ts` | Item drops: every base that can drop per slot (weapons first): stats at item level 100, where it drops, share of regular drops or unique weight, how many players own one, each Mythic copy and its holder; rarity odds and item levels per tier, the `BALANCE.loot` knobs |
@@ -437,7 +438,7 @@ Run everything from the repo root. Root scripts call `turbo run <task>` (cached 
 
 ```bash
 pnpm install
-pnpm dev          # Applies pending migrations (warns if the DB is down), then web app at http://localhost:3000
+pnpm dev          # Applies pending migrations (warns if the DB is down), then web app at http://localhost:3000; seeds the dev admin (admin@kensai.test / kensai-dev-admin, "Sign in as admin" panel)
 pnpm build        # Web app; uses webpack (Turbopack build has known issues with /game)
 pnpm start        # Production server
 pnpm lint         # ESLint in every package (no default exports outside Next.js files)

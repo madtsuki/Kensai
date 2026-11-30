@@ -65,7 +65,11 @@ function createAuth(db: Database) {
   return betterAuth({
     secret: process.env.AUTH_SECRET,
     ...(baseURL ? { baseURL } : {}),
-    trustedOrigins: [...allowedOriginsFromEnv()],
+    // `next dev` may land on another port (worktrees, a second server), so trust any localhost port there.
+    trustedOrigins: [
+      ...allowedOriginsFromEnv(),
+      ...(process.env.NODE_ENV === "development" ? ["http://localhost:*", "http://127.0.0.1:*"] : []),
+    ],
     database: drizzleAdapter(db, {
       provider: "pg",
       schema: { users, sessions, accounts, verifications, authRateLimits },
