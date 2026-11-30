@@ -1,5 +1,5 @@
 import { createRng, type Rng } from "../../core/rng";
-import { maxEnemiesPerWave, planWaves, roomBudget } from "./encounters";
+import { planWaves, roomBudget } from "./encounters";
 import { THEME_BOSSES } from "../../content/bosses";
 import { doorLane, rectsOverlap, ROOM_TEMPLATES } from "./templates";
 import {
@@ -157,7 +157,7 @@ export function generateFloor(seed: string, floor: number): FloorPlan {
       const type = types.get(cellKey) ?? "combat";
       const doors = DIRECTIONS.filter((direction) => cell.doors.has(direction));
       const budget = roomBudget(floor, type);
-      let waves = planWaves(budget, theme, encounterRng, maxEnemiesPerWave(floor));
+      let waves = planWaves(budget, theme, encounterRng);
       if (type === "boss") {
         // The floor's boss is the first wave; adds come after.
         waves = [[THEME_BOSSES[theme]], ...waves];

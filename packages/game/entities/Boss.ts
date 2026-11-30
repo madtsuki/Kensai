@@ -7,6 +7,8 @@ import { ENEMY_PROJECTILE_TEXTURE } from "../content/enemies/monsters";
 import type { EnemyProfile } from "../content/types";
 import { TelegraphMarker } from "./TelegraphMarker";
 import { volleyOffsets, wallOffsets } from "../combat/Volley";
+import { bossPhasesAtFloor } from "../config/scaling";
+import { RunState } from "../state/RunState";
 
 /** Adapts a boss definition to the EnemyProfile shape the shared combat code expects. */
 function bossProfile(boss: BossDefinition): EnemyProfile {
@@ -45,7 +47,7 @@ export class Boss extends Enemy {
     super(scene, x, y, bossProfile(boss), hp);
     this.definition = boss;
     this.rank = "boss";
-    this.brain = new BossBrain(boss.phases);
+    this.brain = new BossBrain(bossPhasesAtFloor(boss.phases, RunState.get().getFloor()));
     this.setDisplaySize(boss.idle.frameWidth * boss.displayScale, boss.idle.frameHeight * boss.displayScale);
     if (this.body instanceof Phaser.Physics.Arcade.Body) {
       this.body.setSize(boss.idle.frameWidth * 0.6, boss.idle.frameHeight * 0.6);
