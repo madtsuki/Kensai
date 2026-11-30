@@ -7,7 +7,7 @@ export const BALANCE = {
   enemies: {
     /** Extra HP per floor beyond the first, as a fraction of base HP. */
     hpPerFloor: 0.75,
-    /** Extra contact damage per campaign floor beyond the first (rounded down); endless floors use `endless.damagePerFloor`. */
+    /** Extra contact damage per campaign floor beyond the first (rounded down); endless floors scale every hit by `endless.damageGrowth` instead. */
     damagePerFloor: 0.5,
     eliteHpMultiplier: 2.5,
     eliteScale: 1.3,
@@ -32,13 +32,25 @@ export const BALANCE = {
    */
   endless: {
     /** Enemy and boss HP compound by this much per endless floor, on top of the linear per-floor growth. */
-    hpGrowth: 0.01,
-    /** Extra contact damage per endless floor (rounded down), in place of the campaign rate. */
-    damagePerFloor: 0.2,
-    /** Room budget compounds by this much per endless floor. */
-    budgetGrowth: 0.08,
-    /** Each endless floor allows one more enemy per wave, up to this many. */
-    maxEnemiesPerWave: 10,
+    hpGrowth: 0.02,
+    /**
+     * Every hit an enemy or boss lands (contact, projectiles, patterns) is
+     * multiplied by 1 + damageGrowth × √(endless depth): a fast ramp right
+     * after the campaign, when builds are near full power, then flatter so the
+     * deepest floors never one-shot a defensive build.
+     */
+    damageGrowth: 0.45,
+    /** Enemies and bosses attack this much more often per endless floor: shorter cooldowns and rests (wind-ups stay readable). */
+    attackTempoGrowth: 0.04,
+    /** Fastest attack tempo endless floors reach, as a multiple of the campaign's. */
+    maxAttackTempo: 1.6,
+    /**
+     * Room budget grows by this much per endless floor, up to `maxBudget`.
+     * Endless floors get harder through tougher enemies, not more of them:
+     * crowded rooms made deep floors lag.
+     */
+    budgetPerFloor: 0.5,
+    maxBudget: 24,
   },
   rewards: {
     roomClearPoints: 25,

@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { effectDamageScale, enemyHpFloorMultiplier, getBossHp, getEnemyDamage, getEnemyHp, tierDamage } from "./scaling";
+import {
+  attackAtFloor,
+  attackTempo,
+  effectDamageScale,
+  endlessDamageMultiplier,
+  enemyHpFloorMultiplier,
+  getBossHp,
+  getEnemyDamage,
+  getEnemyHp,
+  tierDamage,
+} from "./scaling";
 import { BALANCE } from "../content/balance";
 import { CAMPAIGN_FLOORS, MAX_FLOOR } from "../shared/dungeon/floors";
 import { computeScore, SCORE_RULES } from "../shared/scoring";
@@ -31,10 +41,10 @@ describe("enemy scaling", () => {
     expect(getEnemyHp(1, profile, "normal", 1)).toBe(getEnemyHp(1, profile));
     expect(getEnemyHp(1, profile, "normal", 5)).toBeGreaterThan(getEnemyHp(1, profile, "normal", 2));
     expect(getBossHp(1, 100, 3)).toBeGreaterThan(getBossHp(1, 100));
-    expect(tierDamage(2, 5)).toBe(4);
-    expect(tierDamage(1, 1)).toBe(1);
-    expect(tierDamage(1, 99)).toBe(tierDamage(1, 5));
-    expect(tierDamage(0, 5)).toBe(0);
+    expect(tierDamage(2, 5, 1)).toBe(4);
+    expect(tierDamage(1, 1, 1)).toBe(1);
+    expect(tierDamage(1, 99, 1)).toBe(tierDamage(1, 5, 1));
+    expect(tierDamage(0, 5, 1)).toBe(0);
   });
 
   it("compounds HP and grows damage on endless floors past the campaign", () => {
@@ -42,14 +52,30 @@ describe("enemy scaling", () => {
     const linearStep = getEnemyHp(3, tough) - getEnemyHp(2, tough);
     expect(getEnemyHp(5, tough) - getEnemyHp(4, tough)).toBeGreaterThan(linearStep);
     expect(getBossHp(6, 100)).toBeGreaterThan(getBossHp(3, 100) * 1.5);
-    expect(getEnemyDamage(11, 1)).toBeGreaterThan(getEnemyDamage(3, 1));
+    expect(tierDamage(getEnemyDamage(11, 1), 1, 11)).toBeGreaterThan(tierDamage(getEnemyDamage(3, 1), 1, 3));
   });
 
-  it("keeps campaign contact damage and grows it more slowly on endless floors", () => {
+  it("keeps campaign damage and scales every hit on endless floors", () => {
     expect(getEnemyDamage(2, 1)).toBe(1);
     expect(getEnemyDamage(3, 1)).toBe(2);
-    const endlessStep = (getEnemyDamage(MAX_FLOOR, 1) - getEnemyDamage(CAMPAIGN_FLOORS, 1)) / (MAX_FLOOR - CAMPAIGN_FLOORS);
-    expect(endlessStep).toBeCloseTo(BALANCE.endless.damagePerFloor, 1);
+    expect(getEnemyDamage(MAX_FLOOR, 1)).toBe(getEnemyDamage(CAMPAIGN_FLOORS, 1));
+    expect(endlessDamageMultiplier(CAMPAIGN_FLOORS)).toBe(1);
+    expect(endlessDamageMultiplier(CAMPAIGN_FLOORS + 10)).toBeCloseTo(1 + Math.sqrt(10) * BALANCE.endless.damageGrowth);
+    expect(tierDamage(2, 1, CAMPAIGN_FLOORS)).toBe(2);
+    expect(tierDamage(2, 1, CAMPAIGN_FLOORS + 10)).toBe(Math.round(2 * endlessDamageMultiplier(CAMPAIGN_FLOORS + 10)));
+  });
+
+  it("speeds up attacks on endless floors, up to a cap, and keeps wind-ups", () => {
+    expect(attackTempo(1)).toBe(1);
+    expect(attackTempo(CAMPAIGN_FLOORS)).toBe(1);
+    expect(attackTempo(CAMPAIGN_FLOORS + 5)).toBeGreaterThan(1);
+    expect(attackTempo(MAX_FLOOR)).toBeLessThanOrEqual(BALANCE.endless.maxAttackTempo);
+    const attack = { range: 20, windupMs: 400, activeMs: 200, recoverMs: 300, cooldownMs: 1200 };
+    expect(attackAtFloor(attack, CAMPAIGN_FLOORS)).toEqual(attack);
+    const deep = attackAtFloor(attack, MAX_FLOOR);
+    expect(deep.windupMs).toBe(attack.windupMs);
+    expect(deep.cooldownMs).toBeLessThan(attack.cooldownMs);
+    expect(deep.recoverMs).toBeLessThan(attack.recoverMs);
   });
 
   it("scales effect damage only on endless floors, with enemy HP", () => {

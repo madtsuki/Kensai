@@ -6,6 +6,7 @@ import { isCombatScene, type CombatScene } from "../combat/CombatScene";
 import { TelegraphMarker } from "./TelegraphMarker";
 import type { EnemyProfile } from "../content/types";
 import { volleyOffsets } from "../combat/Volley";
+import { attackAtFloor } from "../config/scaling";
 
 type Direction = "up" | "down" | "left" | "right";
 
@@ -29,7 +30,7 @@ export class Monster extends Enemy {
     super(scene, x, y, profile, hp);
     const aiRng = RunState.get().rng.stream("ai");
     this.brain = new EnemyBrain(
-      { archetype: profile.archetype, attack: profile.attack, noticeRange: profile.noticeRange },
+      { archetype: profile.archetype, attack: attackAtFloor(profile.attack, RunState.get().getFloor()), noticeRange: profile.noticeRange },
       aiRng.chance(0.5) ? 1 : -1
     );
   }

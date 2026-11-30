@@ -20,7 +20,7 @@ import { DEFAULT_STAT_CAPS, makeBaseStats, type StatBlock, type StatId } from ".
 import { ITEM_BASES, ITEM_SLOTS, MYTHIC_BASES } from "../shared/loot/catalog";
 import { getTier } from "../shared/loot/tiers";
 import { CAMPAIGN_FLOORS, MAX_FLOOR } from "../shared/dungeon/floors";
-import { bossHpFloorMultiplier, effectDamageScale, enemyHpFloorMultiplier, getEnemyDamage, tierDamage } from "./scaling";
+import { attackTempo, bossHpFloorMultiplier, effectDamageScale, enemyHpFloorMultiplier, getEnemyDamage, tierDamage } from "./scaling";
 
 /** What the model assumes about a run. Change these only when the game's pacing changes. */
 export const MODEL_ASSUMPTIONS = {
@@ -66,6 +66,8 @@ export interface FloorBalance {
   readonly hitsToDieBase: number;
   /** Contact hits a full health and armor build survives. */
   readonly hitsToDieTank: number;
+  /** How much more often enemies and bosses attack than in the campaign. */
+  readonly attackTempo: number;
   /** Multiplier on fixed effect damage (procs, damage over time). */
   readonly effectScale: number;
   /** Effect damage against enemy HP, relative to the campaign's last floor (1 = keeps up). */
@@ -187,7 +189,7 @@ export function floorBalance(heroId: string, tier = 1): FloorBalance[] {
   const rows: FloorBalance[] = [];
   for (let floor = 1; floor <= MAX_FLOOR; floor += 1) {
     const playerDamage = playerDamageAt(hero, tier, floor);
-    const contactDamage = tierDamage(getEnemyDamage(floor, referenceEnemy.damage), tier);
+    const contactDamage = tierDamage(getEnemyDamage(floor, referenceEnemy.damage), tier, floor);
     const effectScale = effectDamageScale(floor);
     rows.push({
       floor,
@@ -200,6 +202,7 @@ export function floorBalance(heroId: string, tier = 1): FloorBalance[] {
       contactDamage,
       hitsToDieBase: hitsToDie(heroStats(hero).maxHealth, contactDamage, 0),
       hitsToDieTank: hitsToDie(statAt(hero, tier, floor, "maxHealth"), contactDamage, statAt(hero, tier, floor, "armor")),
+      attackTempo: attackTempo(floor),
       effectScale,
       effectShare: effectScale / (enemyHpFloorMultiplier(floor) / campaignHp),
     });
@@ -217,8 +220,8 @@ function fixed(value: number): string {
 /** A markdown table of the curve for a hero and tier. */
 export function balanceTable(heroId: string, tier: number): string {
   const header =
-    "| Floor | Enemy HP × | Boss HP × | Player dmg | Kill time | vs campaign | Boss kill time | Contact dmg | Hits to die (base) | Hits to die (tank) | Effect × |";
-  const divider = "|---|---|---|---|---|---|---|---|---|---|---|";
+    "| Floor | Enemy HP × | Boss HP × | Player dmg | Kill time | vs campaign | Boss kill time | Contact dmg | Hits to die (base) | Hits to die (tank) | Attack tempo × | Effect × |";
+  const divider = "|---|---|---|---|---|---|---|---|---|---|---|---|";
   const rows = floorBalance(heroId, tier)
     .filter((row) => REPORT_FLOORS.some((floor) => floor === row.floor))
     .map((row) =>
@@ -233,6 +236,7 @@ export function balanceTable(heroId: string, tier: number): string {
         row.contactDamage,
         row.hitsToDieBase,
         row.hitsToDieTank,
+        fixed(row.attackTempo),
         fixed(row.effectScale),
       ].join(" | "),
     )

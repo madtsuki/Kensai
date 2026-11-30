@@ -1,4 +1,5 @@
-import type { EnemyProfile } from "../content/types";
+import type { EnemyAttackConfig, EnemyProfile } from "../content/types";
+import type { BossPhase } from "../combat/BossBrain";
 import { BALANCE } from "../content/balance";
 import { getTier } from "../shared/loot/tiers";
 import { CAMPAIGN_FLOORS, endlessDepth } from "../shared/dungeon/floors";
@@ -38,16 +39,52 @@ export function getEnemyHp(floor: number, profile: EnemyProfile, rank: Encounter
   return Math.max(1, Math.round(profile.stats.baseHp * enemyHpFloorMultiplier(floor) * rankMultiplier * tierMultiplier));
 }
 
-/** Contact damage for an enemy on a floor: one rate through the campaign, a slower one on endless floors. */
+/** Contact damage for an enemy on a floor: grows through the campaign; endless floors scale it in `tierDamage`. */
 export function getEnemyDamage(floor: number, baseDamage: number): number {
   const campaignSteps = Math.max(0, Math.min(floor, CAMPAIGN_FLOORS) - 1);
-  return baseDamage + Math.floor(campaignSteps * BALANCE.enemies.damagePerFloor + endlessDepth(floor) * BALANCE.endless.damagePerFloor);
+  return baseDamage + Math.floor(campaignSteps * BALANCE.enemies.damagePerFloor);
 }
 
-/** Any damage an enemy or boss deals the player, scaled by difficulty tier. Never turns a hit into 0. */
-export function tierDamage(amount: number, tier: number): number {
+/** How much endless depth multiplies every hit an enemy or boss lands: 1 through the campaign. */
+export function endlessDamageMultiplier(floor: number): number {
+  return 1 + Math.sqrt(endlessDepth(floor)) * BALANCE.endless.damageGrowth;
+}
+
+/**
+ * Any damage an enemy or boss deals the player (contact, projectiles, boss
+ * patterns, explosions), scaled by difficulty tier and endless depth. Never
+ * turns a hit into 0.
+ */
+export function tierDamage(amount: number, tier: number, floor: number): number {
   if (amount <= 0) return amount;
-  return Math.max(1, Math.round(amount * getTier(tier).enemyDamageMultiplier));
+  return Math.max(1, Math.round(amount * getTier(tier).enemyDamageMultiplier * endlessDamageMultiplier(floor)));
+}
+
+/**
+ * How much more often enemies and bosses attack on a floor: 1 through the
+ * campaign, then faster per endless floor up to `endless.maxAttackTempo`.
+ */
+export function attackTempo(floor: number): number {
+  return Math.min(BALANCE.endless.maxAttackTempo, 1 + endlessDepth(floor) * BALANCE.endless.attackTempoGrowth);
+}
+
+/** Shorten the downtime between attacks (cooldown, recovery, rest) by the floor's tempo. Wind-ups are left alone so telegraphs stay readable. */
+export function scaleDowntime(milliseconds: number, floor: number): number {
+  return Math.round(milliseconds / attackTempo(floor));
+}
+
+/** A monster's attack timings on a floor: shorter cooldown and recovery on endless floors. */
+export function attackAtFloor(attack: EnemyAttackConfig, floor: number): EnemyAttackConfig {
+  return { ...attack, cooldownMs: scaleDowntime(attack.cooldownMs, floor), recoverMs: scaleDowntime(attack.recoverMs, floor) };
+}
+
+/** A boss's phases on a floor: shorter rests between patterns and recoveries after them on endless floors. */
+export function bossPhasesAtFloor(phases: readonly BossPhase[], floor: number): BossPhase[] {
+  return phases.map((phase) => ({
+    ...phase,
+    restMs: scaleDowntime(phase.restMs, floor),
+    patterns: phase.patterns.map((pattern) => ({ ...pattern, recoverMs: scaleDowntime(pattern.recoverMs, floor) })),
+  }));
 }
 
 /** Boss HP on a floor and difficulty tier (bosses appear on their own floor, but runs could reorder later). */
