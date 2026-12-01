@@ -213,6 +213,26 @@ describe("rollRoomDrops", () => {
     expect(drops / enemies).toBeLessThan(BALANCE.loot.eliteDropChance * 1.5);
   });
 
+  it("puts a treasure or shop room's chest item one wave past its enemies, about as often as chestDropChance", () => {
+    const chestRoom = PLAN.rooms.find((room) => room.type === "treasure" || room.type === "shop");
+    if (chestRoom === undefined) throw new Error("no chest room");
+    expect(chestRoom.waves.length).toBeGreaterThan(0);
+    let chestDrops = 0;
+    const seeds = 400;
+    for (let seed = 0; seed < seeds; seed += 1) {
+      for (const drop of rollRoomDrops({ lootSeed: `c${seed}`, tier: 1, floor: 1, room: chestRoom })) {
+        if (drop.wave === chestRoom.waves.length) {
+          expect(drop.slot).toBe(0);
+          chestDrops += 1;
+        } else {
+          expect(chestRoom.waves[drop.wave]?.[drop.slot]).toBeDefined();
+        }
+      }
+    }
+    expect(chestDrops / seeds).toBeGreaterThan(BALANCE.loot.chestDropChance * 0.7);
+    expect(chestDrops / seeds).toBeLessThan(BALANCE.loot.chestDropChance * 1.3);
+  });
+
   it("is independent of the order rooms are rolled in", () => {
     const room = combatRooms[0];
     if (room === undefined) throw new Error("no combat room");

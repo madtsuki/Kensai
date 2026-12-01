@@ -3,7 +3,7 @@ import { createRng, type Rng } from "../../core/rng";
 import { RARITIES, type Rarity } from "./rarity";
 import { BALANCE } from "../../content/balance";
 import { isBossId } from "../../content/bosses";
-import type { FloorPlan, RoomPlan } from "../dungeon/types";
+import { chestCarrierWave, hasChest, type FloorPlan, type RoomPlan } from "../dungeon/types";
 import { EXTRA_LINES, EXTRA_LINE_IDS, ITEM_SLOTS, regularBasesFor, type DropSource, type ItemBase } from "./catalog";
 import { itemLevelRange, mythicChanceAt, mythicsAt, signatureUniques, uniquesAt, type DropContext } from "./dropTable";
 import { itemRollSchema, type ItemRarity, type ItemRoll, type MythicCopy } from "./items";
@@ -122,12 +122,13 @@ export function dropKey(roomId: string, wave: number, slot: number): string {
 
 /**
  * Items a room's enemies carry. Every planned enemy has a small chance
- * (higher in elite rooms); the floor boss always drops, never common.
+ * (higher in elite rooms); the floor boss always drops, never common. The
+ * chest of a treasure or shop room holds an item at `chestDropChance`.
  * Each room has its own stream, so rooms can be rolled in any order.
  */
 export function rollRoomDrops(input: RoomDropInput): RolledRoomDrop[] {
   const rng = createRng(`${input.lootSeed}:${input.room.id}`);
-  const { enemyDropChance, eliteDropChance, bossDrops } = BALANCE.loot;
+  const { enemyDropChance, eliteDropChance, chestDropChance, bossDrops } = BALANCE.loot;
   const at = (source: DropSource): DropContext => ({ tier: input.tier, floor: input.floor, source });
   const drops: RolledRoomDrop[] = [];
   input.room.waves.forEach((wave, waveIndex) => {
@@ -144,6 +145,10 @@ export function rollRoomDrops(input: RoomDropInput): RolledRoomDrop[] {
       }
     });
   });
+  // The room's chest carries its item as one more carrier after the planned waves.
+  if (hasChest(input.room.type) && rng.chance(chestDropChance)) {
+    drops.push({ wave: chestCarrierWave(input.room), slot: 0, ...rollItem(rng, at("elite"), RARITIES) });
+  }
   return drops;
 }
 

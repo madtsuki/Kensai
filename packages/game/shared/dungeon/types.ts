@@ -6,6 +6,19 @@
 export const ROOM_TYPES = ["start", "combat", "elite", "treasure", "shop", "boss"] as const;
 export type RoomType = (typeof ROOM_TYPES)[number];
 
+/** Rooms with a chest: their enemies must all die before it opens; the doors stay open. */
+export function hasChest(type: RoomType): boolean {
+  return type === "treasure" || type === "shop";
+}
+
+/**
+ * The chest's loot carrier: a wave index one past the room's planned waves,
+ * slot 0, so its item rides the same room drops as the enemies' (rollDrops.ts).
+ */
+export function chestCarrierWave(room: { readonly waves: readonly (readonly string[])[] }): number {
+  return room.waves.length;
+}
+
 export const DIRECTIONS = ["north", "east", "south", "west"] as const;
 export type Direction = (typeof DIRECTIONS)[number];
 

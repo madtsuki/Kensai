@@ -38,7 +38,7 @@ import { buildFloor, type BuiltFloor } from "../dungeon/FloorBuilder";
 import { THEME_TILES } from "../dungeon/tiles";
 import { floorRng, themeForFloor } from "../shared/dungeon/generateFloor";
 import { getRoomTemplate } from "../shared/dungeon/templates";
-import type { RoomPlan } from "../shared/dungeon/types";
+import { chestCarrierWave, hasChest, type RoomPlan } from "../shared/dungeon/types";
 import { DUNGEON_TEXTURES, PORTAL_ANIMATION } from "../loaders/DungeonLoader";
 import { getSettings, type GameSettings } from "@kensai/settings/settings";
 import { MetaState } from "../state/MetaState";
@@ -111,6 +111,13 @@ const STATUS_TINTS: Readonly<Record<StatusKind, number>> = {
 type Positioned = Phaser.GameObjects.GameObject & { readonly x: number; readonly y: number };
 
 const SHOP_HEALS_PER_ROOM = BALANCE.shop.healsPerShop;
+/** Tint of a chest that can't open yet (its room still has enemies). */
+const LOCKED_CHEST_TINT = 0x5a5a6a;
+
+interface RoomChest {
+  readonly sprite: Phaser.GameObjects.Sprite;
+  locked: boolean;
+}
 const ENCOUNTER_SPAWN_DELAY_MS = 250;
 /** Gap between reserve enemies stepping in, so a burst of kills doesn't pop several at once. */
 const REINFORCEMENT_GAP_MS = 300;
@@ -146,6 +153,8 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
   private damageNumbers!: DamageNumbers;
   private encounter: Encounter | null = null;
   private interactables: Array<{ readonly sprite: Positioned; readonly onInteract: () => void }> = [];
+  /** Treasure and shop room chests by room id: locked until the room's enemies are all dead. */
+  private chests = new Map<string, RoomChest>();
   private pickups!: PickupPool;
   /** Gear lying on this floor, waiting to be picked up. */
   private worldItems: WorldItem[] = [];
@@ -245,6 +254,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     this.paused = false;
     this.encounter = null;
     this.interactables = [];
+    this.chests = new Map();
     this.pickups = new PickupPool(this);
     this.worldItems = [];
     this.hoveredItem = null;
@@ -467,8 +477,11 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
       runState.enterRoom(room.id);
       runState.hooks.emit("onRoomEnter", { roomId: room.id, roomType: room.type });
       this.frameRoom(room);
-      if (!runState.isRoomCleared(room.id) && room.waves.length === 0) {
-        this.openPeacefulRoom(room);
+      if (!runState.isRoomCleared(room.id)) {
+        // Rooms without enemies (the start) clear on entry.
+        if (room.waves.length === 0) runState.clearRoom(room.id);
+        // A treasure room's chest waits, locked, for its enemies to die.
+        if (room.type === "treasure") this.placeChest(room);
       }
     }
 
@@ -494,8 +507,11 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
   private startEncounter(room: RoomPlan): void {
     const encounter: Encounter = { room, spawning: true, reserve: [], nextMarker: 0, nextReinforcementAt: 0 };
     this.encounter = encounter;
-    this.floor.lockDoors(room);
-    getAudioManager(this)?.playSfx("doorLock");
+    // Chest rooms keep their doors open: the chest is what waits for the room to be cleared.
+    if (!hasChest(room.type)) {
+      this.floor.lockDoors(room);
+      getAudioManager(this)?.playSfx("doorLock");
+    }
     this.time.delayedCall(ENCOUNTER_SPAWN_DELAY_MS, () => {
       if (this.encounter !== encounter) return;
       this.spawnRoomEnemies(encounter);
@@ -624,32 +640,49 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     } else if (room.type === "boss") {
       this.onBossCleared(room);
     }
+    if (hasChest(room.type)) {
+      this.unlockChest(this.placeChest(room));
+      if (room.type === "shop") this.openShop(room);
+    }
   }
 
-  /** Treasure and shop rooms have no fight: they clear on entry and offer an interaction. */
-  private openPeacefulRoom(room: RoomPlan): void {
-    const runState = RunState.get();
-    runState.clearRoom(room.id);
+  /** The room's chest (one per room): locked while its enemies live. */
+  private placeChest(room: RoomPlan): RoomChest {
+    const existing = this.chests.get(room.id);
+    if (existing !== undefined) return existing;
     const center = this.floor.roomCenter(room);
+    const sprite = this.add.sprite(center.x, center.y, DUNGEON_TEXTURES.chest, 0).setScale(2).setDepth(5);
+    sprite.setTint(LOCKED_CHEST_TINT);
+    const chest: RoomChest = { sprite, locked: true };
+    this.chests.set(room.id, chest);
+    let opened = false;
+    this.addInteractable(sprite, () => {
+      if (opened || chest.locked) return;
+      opened = true;
+      this.openChest(room, sprite);
+    });
+    return chest;
+  }
 
-    if (room.type === "treasure") {
-      const chest = this.add.sprite(center.x, center.y, DUNGEON_TEXTURES.chest, 0).setScale(2).setDepth(5);
-      let opened = false;
-      this.addInteractable(chest, () => {
-        if (opened) return;
-        opened = true;
-        chest.setFrame(1);
-        getAudioManager(this)?.playSfx("chestOpen");
-        const lootRng = runState.rng.stream("loot");
-        const gold = lootRng.int(10, 20);
-        runState.addGold(gold);
-        runState.heal(1);
-        runState.hooks.emit("onPickup", { kind: "gold", amount: gold });
-        this.damageNumbers.show(chest.x, chest.y - 12, gold, "crit");
-      });
-    } else if (room.type === "shop") {
-      this.openShop(room);
-    }
+  private unlockChest(chest: RoomChest): void {
+    if (!chest.locked) return;
+    chest.locked = false;
+    chest.sprite.clearTint();
+    this.tweens.add({ targets: chest.sprite, scale: chest.sprite.scale * 1.2, duration: 140, yoyo: true });
+  }
+
+  /** Gold, XP gems, hearts, and the item the server put in it (if any) burst out. */
+  private openChest(room: RoomPlan, sprite: Phaser.GameObjects.Sprite): void {
+    const runState = RunState.get();
+    const { gold, xpPerFloor, hearts } = BALANCE.rewards.chest;
+    sprite.setFrame(1);
+    getAudioManager(this)?.playSfx("chestOpen");
+    const lootRng = runState.rng.stream("loot");
+    this.dropPickups(sprite.x, sprite.y, "gold", lootRng.int(gold.min, gold.max));
+    this.dropPickups(sprite.x, sprite.y, "xp", lootRng.int(xpPerFloor.min, xpPerFloor.max) * runState.getFloor());
+    const heartCount = lootRng.int(hearts.min, hearts.max);
+    for (let index = 0; index < heartCount; index += 1) this.dropPickups(sprite.x, sprite.y, "heart", 1);
+    this.dropItems(runState.dropCarriedLoot({ roomId: room.id, wave: chestCarrierWave(room), slot: 0 }, sprite.x, sprite.y));
   }
 
   /** Shop: heals for gold (a few per room). */
