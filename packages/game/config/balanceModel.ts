@@ -24,7 +24,7 @@ import { attackTempo, bossHpFloorMultiplier, effectDamageScale, enemyHpFloorMult
 /** What the model assumes about a run. Change these only when the game's pacing changes. */
 export const MODEL_ASSUMPTIONS = {
   /** Floor by which the build's talents are at max rank (the 20-point cap, level 21). */
-  talentsMaxedByFloor: 6,
+  talentsMaxedByFloor: 12,
   /** A typical monster: base HP and base contact damage. */
   referenceEnemy: { baseHp: 2, damage: 1 },
 } as const;

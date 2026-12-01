@@ -27,4 +27,18 @@ export const COMBAT_TUNING = {
   playerDeathDelayMs: 650,
   playerProjectilePoolSize: 60,
   enemyProjectilePoolSize: 80,
+  /** A room's enemies appear: the player can't be hurt for this long, so nothing lands on spawn. */
+  roomEntryGraceMs: 1000,
+  /** A planned enemy never appears closer than this to the player (px); it takes the farthest marker instead. */
+  minSpawnDistance: 110,
+  /**
+   * Melee rewards (why get close): a slash staggers what it hits (no contact
+   * damage, its windup is cancelled), cuts enemy shots out of the air, and the
+   * combo's finisher gives a short window of i-frames.
+   */
+  melee: {
+    staggerMs: 450,
+    finisherInvulnerabilityMs: 300,
+    parriesProjectiles: true,
+  },
 } as const;

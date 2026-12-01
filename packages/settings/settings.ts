@@ -45,7 +45,7 @@ export const KEYBINDING_LABELS: Readonly<Record<KeybindingAction, string>> = {
   moveLeft: "Move Left",
   moveRight: "Move Right",
   attack: "Attack (slash or throw, by hero)",
-  secondary: "Secondary (unused for now)",
+  secondary: "Ability (capstone talent)",
   dodge: "Dodge",
   interact: "Interact",
   talents: "Talent tree",
@@ -94,7 +94,7 @@ const DEFAULT_KEYBINDINGS: Keybindings = {
   moveLeft: 65, // A
   moveRight: 68, // D
   attack: 32, // Space (melee); left click also attacks in aim mode
-  secondary: 69, // E (ranged throw); right click also throws in aim mode
+  secondary: 69, // E (capstone ability); right click also uses it in aim mode
   dodge: 16, // Shift
   interact: 70, // F
   talents: 84, // T
