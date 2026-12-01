@@ -40,6 +40,8 @@ export class SfxLimiter {
 export class AudioManager {
   private scene: Phaser.Scene;
   private currentMusicKey: string | null = null;
+  /** The playing track, so volume changes reach it (several sounds can share a key). */
+  private music: ReturnType<Phaser.Scene["sound"]["add"]> | null = null;
   private musicSlider = 0.7;
   private sfxSlider = 0.7;
   private readonly limiter = new SfxLimiter();
@@ -60,13 +62,8 @@ export class AudioManager {
   /** Call when settings may have changed (e.g. from pause overlay). */
   refreshVolumes(): void {
     this.applySettings();
-    const music = this.scene.sound.get(this.currentMusicKey ?? "");
-    const setVolume = music && typeof music === "object" && "setVolume" in music
-      ? Object.getOwnPropertyDescriptor(music, "setVolume")?.value
-      : undefined;
-    if (typeof setVolume === "function") {
-      Reflect.apply(setVolume, music, [musicVolume(this.musicSlider)]);
-    }
+    const music = this.music;
+    if (music !== null) this.safely(() => music.setVolume(musicVolume(this.musicSlider)));
   }
 
   /**
@@ -127,6 +124,7 @@ export class AudioManager {
         volume: musicVolume(this.musicSlider),
         loop: true,
       });
+      this.music = music;
       music.play();
     });
   }
@@ -146,6 +144,11 @@ export class AudioManager {
       this.safely(() => this.scene.sound.stopByKey(key));
       this.currentMusicKey = null;
     }
+    const music = this.music;
+    if (music !== null) {
+      this.music = null;
+      this.safely(() => music.destroy());
+    }
   }
 
   playSfx(key: SfxKey): void {
@@ -157,6 +160,7 @@ export class AudioManager {
     this.safely(() => {
       this.scene.sound.get(fullKey)?.stop();
       const sfx = this.scene.sound.add(fullKey, { volume });
+      sfx.once("complete", () => sfx.destroy());
       sfx.play();
     });
   }
