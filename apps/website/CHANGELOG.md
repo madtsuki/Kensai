@@ -1,5 +1,11 @@
 # @kensai/website
 
+## 0.8.1
+
+### Patch Changes
+
+- [#122](https://github.com/angelrdavila/Kensai/pull/122) [`6e78a26`](https://github.com/angelrdavila/Kensai/commit/6e78a262e96c0ee1f97e87afed5adac8c8ea0711) Thanks [@angelrdavila](https://github.com/angelrdavila)! - Armory: items take clicks over their whole cell, hovering an item shows how its stats compare with the equipped one, and the bag's filter and sort are dropdowns. The profile page's inventory shows the same comparison and a filter dropdown.
+
 ## 0.8.0
 
 ### Minor Changes

@@ -1,5 +1,15 @@
 # @kensai/kensai
 
+## 0.8.1
+
+### Patch Changes
+
+- [#122](https://github.com/angelrdavila/Kensai/pull/122) [`6e78a26`](https://github.com/angelrdavila/Kensai/commit/6e78a262e96c0ee1f97e87afed5adac8c8ea0711) Thanks [@angelrdavila](https://github.com/angelrdavila)! - Armory: items take clicks over their whole cell, hovering an item shows how its stats compare with the equipped one, and the bag's filter and sort are dropdowns. The profile page's inventory shows the same comparison and a filter dropdown.
+
+- [#120](https://github.com/angelrdavila/Kensai/pull/120) [`4daebc2`](https://github.com/angelrdavila/Kensai/commit/4daebc298196def7c16d6c7296427f5f9cacf385) Thanks [@angelrdavila](https://github.com/angelrdavila)! - Boss fights now play the more intense "Final Area" track instead of "Tension".
+
+- [#119](https://github.com/angelrdavila/Kensai/pull/119) [`4d81ae2`](https://github.com/angelrdavila/Kensai/commit/4d81ae2b595cef754221203390b9f89f4a7c3abe) Thanks [@angelrdavila](https://github.com/angelrdavila)! - Floor 3 (temple) rooms now draw their wall border; the walls were showing as random dungeon props.
+
 ## 0.8.0
 
 ### Minor Changes
