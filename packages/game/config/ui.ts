@@ -286,6 +286,8 @@ export const MENU_SCREEN_STYLE = {
   tabSpacing: 200,
   contentTop: 176,
   rowHeight: 52,
+  /** One option of an open dropdown list (MenuScreenKit.dropdown). */
+  dropdownRowHeight: 28,
   rowWidth: 1040,
   rowFill: NEON.panelTop,
   rowStroke: NEON.divider,
@@ -303,7 +305,7 @@ export const MENU_SCREEN_STYLE = {
  * left, the bag grid with filters on the right, item details under the grid.
  */
 export const ARMORY_STYLE = {
-  /** Header line: "Equipped" heading, item count and the sort button. */
+  /** Header line: "Equipped" heading and the item count. */
   headerY: 190,
   doll: { left: 120, width: 400, top: 214, height: 440 },
   /** Slot boxes: left column helmet, chest, gloves; right column weapon, boots, relic. */
@@ -316,8 +318,8 @@ export const ARMORY_STYLE = {
   totalsTop: 500,
   totalsWrap: 360,
   filtersY: 236,
-  filterWidth: 80,
-  filterSpacing: 81,
+  /** Filter and sort dropdowns, at the bag's left and right edges. */
+  dropdownWidth: 250,
   grid: { left: 560, top: 266, columns: 9, rows: 4, cell: 56, gap: 8 },
   cellIconSize: 36,
   detail: { centerY: 588, height: 116 },
@@ -328,6 +330,8 @@ export const ARMORY_STYLE = {
   dragDepth: 1000,
   validSlotColor: NEON.teal,
   emptySlotAlpha: 0.35,
+  /** Card beside a hovered item: its stats and what it changes against the equipped one. */
+  compare: { width: 270, padding: 12, lineGap: 3, offset: 10, depth: 50, divider: NEON.divider, betterColor: NEON.text.green, worseColor: NEON.text.red },
 } as const;
 
 /** Modal cards (OverlayKit): pause, draft, talents, controls, leaderboard, revive. */

@@ -229,6 +229,54 @@ export function describeLoadout(items: readonly ItemRoll[]): string[] {
   return [...lines, ...effects];
 }
 
+/** The item's effect line (relics, uniques), or null when it has none. */
+export function itemEffectLine(item: ItemRoll): string | null {
+  const base = itemBaseFor(item);
+  const effect = base === undefined ? undefined : itemEffectOf(base);
+  return effect === undefined ? null : effect.describe(relicPower(item));
+}
+
+/** Stats where a lower value is the better one. */
+const LOWER_IS_BETTER: ReadonlySet<StatModifier["stat"]> = new Set(["dodgeCooldown", "rangedCooldown"]);
+
+export interface StatChange {
+  /** "+1.2 melee damage": what swapping in the item changes. */
+  readonly line: string;
+  readonly better: boolean;
+}
+
+/** Stats summed per stat and kind. */
+function statTotals(item: ItemRoll | null): Map<string, StatModifier> {
+  const totals = new Map<string, StatModifier>();
+  if (item === null) return totals;
+  for (const modifier of itemModifiers(item)) {
+    const key = `${modifier.stat}:${modifier.kind}`;
+    totals.set(key, { ...modifier, value: (totals.get(key)?.value ?? 0) + modifier.value });
+  }
+  return totals;
+}
+
+/**
+ * What wearing `candidate` instead of `equipped` (null: an empty slot) does to
+ * each stat, gains first. Stats that don't change are left out.
+ */
+export function compareItems(candidate: ItemRoll, equipped: ItemRoll | null): StatChange[] {
+  const gained = statTotals(candidate);
+  const lost = statTotals(equipped);
+  const changes: StatChange[] = [];
+  for (const key of new Set([...gained.keys(), ...lost.keys()])) {
+    const modifier = gained.get(key) ?? lost.get(key);
+    if (modifier === undefined) continue;
+    const delta = (gained.get(key)?.value ?? 0) - (lost.get(key)?.value ?? 0);
+    if (Math.abs(delta) < 1e-9) continue;
+    const change = formatModifier({ ...modifier, value: delta });
+    // Rounded to nothing ("+0% crit chance"): not worth a line.
+    if (/^[+-]0(%|x)? /.test(change)) continue;
+    changes.push({ line: change, better: LOWER_IS_BETTER.has(modifier.stat) ? delta < 0 : delta > 0 });
+  }
+  return changes.sort((first, second) => Number(second.better) - Number(first.better));
+}
+
 export function salvageValue(item: ItemRoll): number {
   return BALANCE.loot.salvageSouls[item.rarity];
 }

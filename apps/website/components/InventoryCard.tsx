@@ -5,12 +5,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { ApiService, type Profile } from "@kensai/game/services/ApiService";
 import { MetaState } from "@kensai/game/state/MetaState";
-import { LOOT_STYLE } from "@kensai/game/config/ui";
+import { LOOT_STYLE, NEON } from "@kensai/game/config/ui";
 import { BALANCE } from "@kensai/game/content/balance";
 import { HERO_PROFILES, PLAYER_CHARACTER_ID } from "@kensai/game/content/heroes";
 import { getItemBase, ITEM_SLOT_LABELS, type ItemSlot } from "@kensai/game/shared/loot/catalog";
 import { itemLore } from "@kensai/game/shared/loot/dropTable";
-import { describeItem, describeLoadout, isItemSlot, itemName, salvageValue, type ItemInstance } from "@kensai/game/shared/loot/items";
+import { compareItems, describeItem, describeLoadout, isItemSlot, itemEffectLine, itemName, salvageValue, type ItemInstance } from "@kensai/game/shared/loot/items";
 import {
   equippedItems,
   filterCounts,
@@ -215,11 +215,20 @@ export function InventoryCard({ profile, onProfile }: InventoryCardProps) {
 
         <section aria-label="Bag" className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
-            {INVENTORY_FILTERS.map((option) => (
-              <Button key={option} size="sm" variant={option === filter ? "default" : "outline"} onClick={() => setFilter(option)}>
-                {INVENTORY_FILTER_LABELS[option]} {counts[option]}
-              </Button>
-            ))}
+            <label className="flex items-center gap-2 text-xs text-muted-foreground">
+              Show
+              <select
+                className="rounded-md border border-border bg-background px-2 py-1 text-sm text-foreground"
+                value={filter}
+                onChange={(event) => setFilter(INVENTORY_FILTERS.find((option) => option === event.target.value) ?? "all")}
+              >
+                {INVENTORY_FILTERS.map((option) => (
+                  <option key={option} value={option}>
+                    {INVENTORY_FILTER_LABELS[option]} ({counts[option]})
+                  </option>
+                ))}
+              </select>
+            </label>
             <label className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
               Sort
               <select
@@ -306,6 +315,7 @@ export function InventoryCard({ profile, onProfile }: InventoryCardProps) {
                         </li>
                       ))}
                     </ul>
+                    <ItemComparison item={selected} equipped={doll.find((entry) => entry.slot === selected.slot)?.item ?? null} />
                   </div>
                 </div>
                 <div className="flex shrink-0 gap-2">
@@ -331,5 +341,27 @@ function ItemIcon({ item, size }: { readonly item: ItemInstance; readonly size: 
   return (
     // eslint-disable-next-line @next/next/no-img-element -- tiny pixel-art sprite from /assets
     <img src={`/assets/${base.icon}`} alt="" width={size} height={size} draggable={false} className="pixelated shrink-0 object-contain" style={{ width: size, height: size }} />
+  );
+}
+
+/** What wearing `item` changes against the item in its slot now (the Armory's hover card). */
+function ItemComparison({ item, equipped }: { readonly item: ItemInstance; readonly equipped: ItemInstance | null }) {
+  if (equipped?.id === item.id) return <p className="mt-1 text-xs text-primary">Equipped</p>;
+  const changes = compareItems(item, equipped);
+  const lostEffect = equipped === null ? null : itemEffectLine(equipped);
+  const losesEffect = lostEffect !== null && lostEffect !== itemEffectLine(item);
+  return (
+    <div className="mt-2 border-t border-border pt-1 text-xs">
+      <p className="text-muted-foreground">{equipped === null ? `Vs empty ${ITEM_SLOT_LABELS[item.slot].toLowerCase()} slot` : `Vs equipped: ${itemName(equipped)} · ilvl ${equipped.itemLevel}`}</p>
+      <ul>
+        {changes.map((change) => (
+          <li key={change.line} style={{ color: change.better ? NEON.text.green : NEON.text.red }}>
+            {change.line}
+          </li>
+        ))}
+        {losesEffect && <li style={{ color: NEON.text.red }}>Loses: {lostEffect}</li>}
+        {changes.length === 0 && !losesEffect && <li className="text-muted-foreground">No stat change</li>}
+      </ul>
+    </div>
   );
 }
