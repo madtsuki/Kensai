@@ -1,5 +1,21 @@
 # @kensai/website
 
+## 0.8.0
+
+### Minor Changes
+
+- [#112](https://github.com/angelrdavila/Kensai/pull/112) [`9d0ecac`](https://github.com/angelrdavila/Kensai/commit/9d0ecac17e12e428bfc5c9d830799c94b296e298) Thanks [@angelrdavila](https://github.com/angelrdavila)! - Admin: an Admin link in the site menus for admins; Item drops lists every version of every item (each rarity of a regular base, uniques, Mythics) with its drop rate per kill on every tier; new Augments and Heroes pages with every augment's odds and every hero's base stats and talents.
+
+- [#118](https://github.com/angelrdavila/Kensai/pull/118) [`d495e50`](https://github.com/angelrdavila/Kensai/commit/d495e5009a882511edfba9358841a9d512d74f45) Thanks [@angelrdavila](https://github.com/angelrdavila)! - Play-test feedback: the game keeps its run (paused) while you browse Heroes or Items; every key is shown, with "[F]" prompts over the portal, shop and locked chests; shop prices show clearly; brighter text; a moment of invulnerability when a room's enemies appear, and they never spawn on top of you; quicker, clearer item pickup; melee hits stagger enemies and cut their shots, and the combo finisher grants i-frames; slower talent progression; no one-tile pockets to get cornered in; enemies path around walls and chase in roles (direct, ambush, flank); dashes can no longer leave the room.
+
+- [#115](https://github.com/angelrdavila/Kensai/pull/115) [`409faca`](https://github.com/angelrdavila/Kensai/commit/409faca1093517ae22bf23aa2fdc92aa78c1ca36) Thanks [@angelrdavila](https://github.com/angelrdavila)! - Talent trees v2. Pick a spec for your hero in hero select: the Shadow Ninja plays Shadow (crits, bleeds, Shadow Clone) or Storm (extra throws, chains, Fan of Blades), the Hero plays Fury (bleeds, sustain, Whirlwind) or Iron (armor, thorns, Ground Slam). Level-ups give talent points, up to 20 a run, spent whenever you like with T: your spec opens tier by tier, the other path only its first two tiers. Tier III is an either/or choice, tier V is your ability on the secondary button. Augments are gone (their effects live in the trees now), and souls spent on augment unlocks are refunded. New ranged weapons (Bow, Longbow, Spirit Wand) for throwers, some armor adds max health, and deep endless floors are a little less spongy. The heroes page and the admin heroes page show both paths.
+
+- [#114](https://github.com/angelrdavila/Kensai/pull/114) [`99e634d`](https://github.com/angelrdavila/Kensai/commit/99e634d83e7089d5da9fbf9a22fc267380e3ccc9) Thanks [@angelrdavila](https://github.com/angelrdavila)! - Two heroes, one attack each, and augments paused. The Shadow Ninja now throws shurikens with the attack button and the Hero (brawler) only fights in melee; neither has a secondary ability. Cavegirl and Monk are hidden for now. Augment drafts no longer interrupt a run after rooms, chests and bosses, the shop sells only healing, and augment unlocks leave the souls shop while the game's build systems are reworked.
+
+### Patch Changes
+
+- [#117](https://github.com/angelrdavila/Kensai/pull/117) [`73031b2`](https://github.com/angelrdavila/Kensai/commit/73031b2340600007d331e73739e6d0e1cb407a64) Thanks [@angelrdavila](https://github.com/angelrdavila)! - Hero (the brawler) is sturdier and reaches further: 5 health (was 4), 25% armor (was 10%), and melee slashes reach about 25% further (finisher too).
+
 ## 0.7.0
 
 ### Minor Changes
