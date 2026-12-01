@@ -243,7 +243,7 @@ export const AUDIO_BINDINGS = {
     dungeon: MUSIC_CATALOG.dungeon,
     cavern: MUSIC_CATALOG.theCave,
     temple: MUSIC_CATALOG.temple,
-    boss: MUSIC_CATALOG.tension,
+    boss: MUSIC_CATALOG.finalArea,
   },
   sfx: {
     shoot: SOUND_CATALOG.whooshSlash.whoosh,
