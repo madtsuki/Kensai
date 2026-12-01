@@ -1,5 +1,5 @@
 import type { GameplayHooks } from "../core/hooks";
-import type { AugmentEffects } from "./effects";
+import type { GameplayEffects } from "./effects";
 import { itemEffectOf } from "../shared/loot/catalog";
 import { itemBaseFor, loadoutItems, relicPower, type Loadout } from "../shared/loot/items";
 
@@ -13,7 +13,7 @@ export class ItemRuntime {
 
   constructor(
     private readonly hooks: GameplayHooks,
-    private readonly effects: AugmentEffects
+    private readonly effects: GameplayEffects
   ) {}
 
   equip(loadout: Loadout): void {
@@ -22,7 +22,7 @@ export class ItemRuntime {
       const base = itemBaseFor(item);
       const effect = base === undefined ? undefined : itemEffectOf(base);
       if (effect === undefined) continue;
-      // Same priority as augments: after the base game handlers.
+      // Same priority as talents: after the base game handlers.
       this.removeAll.push(this.hooks.register(effect.hooks(this.effects, relicPower(item)), 10));
     }
   }

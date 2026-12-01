@@ -2,35 +2,43 @@ import { HERO_PROFILES, V1_HERO_IDS } from "@kensai/game/content/heroes";
 import {
   DEFAULT_TALENT_TREE_ID,
   formatTalentRanks,
-  getTalentNode,
   getTalentTree,
+  OFF_PATH_MAX_TIER,
+  talentKindLabel,
   talentModifiers,
+  TIER_GATES,
   type TalentNode,
+  type TalentPath,
   type TalentTree,
 } from "@kensai/game/content/talents";
+import { ABILITIES } from "@kensai/game/content/abilities";
 import type { HeroProfile } from "@kensai/game/content/types";
 import { computeStats, DEFAULT_BASE_STATS, makeBaseStats, STAT_IDS, type StatBlock, type StatId } from "@kensai/game/core/stats";
 import { getUnlock, STARTER_HERO_IDS } from "@kensai/game/shared/meta";
 
 /**
  * Admin view of every playable hero: the full base stat block (as RunState
- * builds it), the stats with every talent at max rank, unlock cost and the
+ * builds it), the stats with each spec's path maxed, unlock cost and the
  * talent tree node by node. Website only (admin pages need no game parity).
  */
 
 export interface AdminStatRow {
   readonly stat: StatId;
   readonly base: number;
-  /** With every talent of the hero's tree at max rank. */
-  readonly maxTalents: number;
+  /** Per path (tree.paths order): with every stat talent of that path at max rank. */
+  readonly specMaxed: readonly number[];
   /** Whether the hero's base differs from the default every hero starts from. */
   readonly overridden: boolean;
 }
 
 export interface AdminTalentRow {
   readonly node: TalentNode;
+  readonly path: TalentPath;
+  readonly kind: string;
+  /** What each rank does, or the choice sides, or the ability. */
   readonly ranks: string;
-  readonly requires: readonly string[];
+  /** Points needed in the path, and whether only the spec opens it. */
+  readonly gate: string;
 }
 
 export interface AdminHeroEntry {
@@ -39,8 +47,8 @@ export interface AdminHeroEntry {
   readonly tree: TalentTree;
   readonly stats: readonly AdminStatRow[];
   readonly talents: readonly AdminTalentRow[];
-  /** Talent points (levels) to max the whole tree. */
-  readonly treePoints: number;
+  /** Talent points to max each path (tree.paths order). */
+  readonly pathPoints: readonly number[];
 }
 
 /** Same block RunState starts a run with (state/RunState.ts `heroBaseStats`), without importing Phaser-side code. */
@@ -59,26 +67,52 @@ function unlockText(hero: HeroProfile): string {
   return cost === undefined ? "Unlockable" : `${cost} souls`;
 }
 
+/** One line on what a node does at every rank. */
+function rankText(node: TalentNode): string {
+  switch (node.kind) {
+    case "stat":
+      return `${node.description} (${node.stat}, ${node.modifier}): ${formatTalentRanks(node)}`;
+    case "effect":
+      return node.rankDescriptions.join(" / ");
+    case "choice":
+      return node.options.map((option) => `${option.name}: ${option.description}`).join(" OR ");
+    case "ability": {
+      const ability = ABILITIES[node.ability];
+      return `${ability.description} Cooldown ${ability.cooldownMs / 1000}s.`;
+    }
+    default: {
+      const exhaustiveCheck: never = node;
+      throw new Error(`Unhandled talent node: ${JSON.stringify(exhaustiveCheck)}`);
+    }
+  }
+}
+
 function entryFor(hero: HeroProfile): AdminHeroEntry {
   const tree = getTalentTree(hero.talentTreeId ?? DEFAULT_TALENT_TREE_ID);
   const base = heroStatBlock(hero);
-  const maxed = computeStats(
-    base,
-    tree.nodes.flatMap((node) => talentModifiers(node, node.maxRanks))
-  );
+  const maxedBySpec = tree.paths.map((path) => computeStats(base, path.nodes.flatMap((node) => talentModifiers(node, node.maxRanks))));
   return {
     hero,
     unlock: unlockText(hero),
     tree,
-    stats: STAT_IDS.map((stat) => ({ stat, base: base[stat], maxTalents: maxed[stat], overridden: base[stat] !== DEFAULT_BASE_STATS[stat] })),
-    talents: [...tree.nodes]
-      .sort((left, right) => left.tier - right.tier || left.column - right.column)
-      .map((node) => ({
-        node,
-        ranks: formatTalentRanks(node),
-        requires: node.requires.map((id) => getTalentNode(tree, id)?.name ?? id),
-      })),
-    treePoints: tree.nodes.reduce((sum, node) => sum + node.maxRanks, 0),
+    stats: STAT_IDS.map((stat) => ({
+      stat,
+      base: base[stat],
+      specMaxed: maxedBySpec.map((maxed) => maxed[stat]),
+      overridden: base[stat] !== DEFAULT_BASE_STATS[stat],
+    })),
+    talents: tree.paths.flatMap((path) =>
+      [...path.nodes]
+        .sort((left, right) => left.tier - right.tier || left.column - right.column)
+        .map((node) => ({
+          node,
+          path,
+          kind: talentKindLabel(node),
+          ranks: rankText(node),
+          gate: `${TIER_GATES[node.tier]} pts${node.tier > OFF_PATH_MAX_TIER ? ", spec only" : ""}`,
+        }))
+    ),
+    pathPoints: tree.paths.map((path) => path.nodes.reduce((sum, node) => sum + node.maxRanks, 0)),
   };
 }
 

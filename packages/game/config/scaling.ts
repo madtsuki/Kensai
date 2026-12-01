@@ -9,18 +9,24 @@ function endlessHpMultiplier(floor: number): number {
   return (1 + BALANCE.endless.hpGrowth) ** endlessDepth(floor);
 }
 
+/** Linear HP growth: the full rate per campaign floor, `endless.hpPerFloorShare` of it per endless floor. */
+function linearHpGrowth(floor: number, perFloor: number): number {
+  const campaignSteps = Math.max(0, Math.min(floor, CAMPAIGN_FLOORS) - 1);
+  return 1 + campaignSteps * perFloor + endlessDepth(floor) * perFloor * BALANCE.endless.hpPerFloorShare;
+}
+
 /** How much a floor multiplies enemy HP (rank and tier aside): 1 on floor 1. */
 export function enemyHpFloorMultiplier(floor: number): number {
-  return (1 + Math.max(0, floor - 1) * BALANCE.enemies.hpPerFloor) * endlessHpMultiplier(floor);
+  return linearHpGrowth(floor, BALANCE.enemies.hpPerFloor) * endlessHpMultiplier(floor);
 }
 
 /** How much a floor multiplies boss HP (tier aside): 1 on floor 1. */
 export function bossHpFloorMultiplier(floor: number): number {
-  return (1 + Math.max(0, floor - 1) * BALANCE.bosses.hpPerFloor) * endlessHpMultiplier(floor);
+  return linearHpGrowth(floor, BALANCE.bosses.hpPerFloor) * endlessHpMultiplier(floor);
 }
 
 /**
- * Multiplier for fixed-amount effect damage: augment and item procs (Thorns,
+ * Multiplier for fixed-amount effect damage: talent and item procs (Thorns,
  * Volatile) and burn, poison and bleed ticks. 1 through the campaign; on
  * endless floors it follows enemy HP so those builds stay useful.
  */

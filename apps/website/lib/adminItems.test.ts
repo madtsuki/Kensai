@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { RARITIES } from "@kensai/game/content/augments";
+import { RARITIES } from "@kensai/game/shared/loot/rarity";
 import { ITEM_BASES, WEAPON_BASES } from "@kensai/game/shared/loot/catalog";
 import { TIER_COUNT } from "@kensai/game/shared/loot/tiers";
 import { adminItemEntries, formatChance, oneInText, tierDropTable } from "./adminItems";

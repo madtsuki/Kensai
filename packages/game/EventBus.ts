@@ -6,10 +6,10 @@ export interface EventMap {
   "game-over": [score: number, rank: number | null];
   "floor-complete": [];
   "floor-continue": [];
-  "augments-changed": [];
-  /** Offer a draft of augment ids (from DungeonScene to UIScene). */
-  "draft-offered": [augmentIds: readonly string[], title: string, canReroll: boolean];
-  "draft-reroll-requested": [];
+  /** A talent point was spent (RunState → DungeonScene resubscribes talent effects). */
+  "talents-changed": [];
+  /** The capstone ability on the secondary button, or null (DungeonScene → HUD and touch controls). */
+  "ability-changed": [ability: import("./content/abilities").AbilityId | null];
   "revive-offered": [];
   "revive-chosen": [accepted: boolean];
   "revive-ad-playing": [];
@@ -18,7 +18,6 @@ export interface EventMap {
   "tutorial-started": [attackStyle: import("./content/types").AttackStyle];
   "tutorial-progress": [step: import("./content/tutorial").TutorialStep];
   "tutorial-finished": [];
-  "draft-picked": [augmentId: string | null];
   "talents-opened": [];
   "talents-closed": [];
   "boss-health": [bossId: string, hp: number, maxHp: number];

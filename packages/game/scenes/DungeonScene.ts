@@ -5,7 +5,6 @@ import { RunState } from "../state/RunState";
 import type { DungeonSceneData } from "./startRun";
 import type { GameOverData } from "./GameOverScene";
 import { COMBAT_TUNING, PLAYER_INVINCIBILITY_MS, PROJECTILE_SPEED } from "../config/gameplay";
-import { AUGMENTS_ENABLED } from "../config/features";
 import {
   effectDamageScale,
   ELITE_SCALE,
@@ -46,14 +45,13 @@ import { MetaState } from "../state/MetaState";
 import { PickupPool, XP_BASE_MAGNET, type Pickup, type PickupKind } from "../entities/Pickup";
 import { WorldItem } from "../entities/WorldItem";
 import type { FallenItem } from "../state/RoomLoot";
-import { AugmentRuntime } from "../builds/AugmentRuntime";
+import { TalentRuntime } from "../builds/TalentRuntime";
 import { ItemRuntime } from "../builds/ItemRuntime";
 import { EMPTY_LOADOUT, type ItemRoll, type Loadout } from "../shared/loot/items";
 import { getItemBase } from "../shared/loot/catalog";
-import type { AugmentEffects } from "../builds/effects";
-import { rollDraft, ROOM_CLEAR_DRAFT_CHANCE, SOURCE_MIN_RARITY, type DraftSource } from "../builds/draft";
-import { AUGMENTS, augmentIconKey, augmentPrice, rerollPrice, RARITY_COLORS, type AugmentDefinition, type Rarity } from "../content/augments";
-import { draftChoiceCount, isAugmentAvailable } from "../shared/meta";
+import type { GameplayEffects } from "../builds/effects";
+import type { Rarity } from "../shared/loot/rarity";
+import { ABILITIES, ABILITY_TUNING, type AbilityId } from "../content/abilities";
 import type { StatusKind } from "../combat/StatusEffects";
 import { getAudioManager } from "../services/AudioManager";
 import { getPlatform } from "../platform";
@@ -99,24 +97,20 @@ interface Encounter {
   nextReinforcementAt: number;
 }
 
-const SHOP_HEAL_PRICE = 20;
+const SHOP_HEAL_PRICE = BALANCE.shop.healPrice;
 const HEART_DROP_CHANCE = 0.05;
-const STATUS_KINDS_BY_PRIORITY: readonly StatusKind[] = ["burn", "poison", "bleed", "slow"];
+const STATUS_KINDS_BY_PRIORITY: readonly StatusKind[] = ["stun", "burn", "poison", "bleed", "slow"];
 const STATUS_TINTS: Readonly<Record<StatusKind, number>> = {
   burn: 0xff7a3d,
   poison: 0x7dff6b,
   bleed: 0xff3d5a,
   slow: 0x8ad4ff,
+  stun: 0xffe14d,
 };
 
 type Positioned = Phaser.GameObjects.GameObject & { readonly x: number; readonly y: number };
 
-
-/** Augments the player can be offered with their current unlocks. */
-function availableAugments(unlocks: readonly string[]): AugmentDefinition[] {
-  return AUGMENTS.filter((augment) => isAugmentAvailable(augment.id, unlocks));
-}
-const SHOP_HEALS_PER_ROOM = 2;
+const SHOP_HEALS_PER_ROOM = BALANCE.shop.healsPerShop;
 const ENCOUNTER_SPAWN_DELAY_MS = 250;
 /** Gap between reserve enemies stepping in, so a burst of kills doesn't pop several at once. */
 const REINFORCEMENT_GAP_MS = 300;
@@ -156,12 +150,14 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
   /** Gear lying on this floor, waiting to be picked up. */
   private worldItems: WorldItem[] = [];
   private hoveredItem: WorldItem | null = null;
-  private augmentRuntime: AugmentRuntime | null = null;
+  private talentRuntime: TalentRuntime | null = null;
   private itemRuntime: ItemRuntime | null = null;
-  /** A modal (draft, talents) is open: the world is frozen. */
+  /** A modal (talents, revive) is open: the world is frozen. */
   private modalOpen = false;
-  private pendingDrafts: Array<{ readonly ids: readonly string[]; readonly title: string; readonly source: DraftSource }> = [];
-  private currentDraft: { readonly ids: readonly string[]; readonly title: string; readonly source: DraftSource; rerolled: boolean } | null = null;
+  /** Shadow Clone: copies the player's throws while it lasts. */
+  private shadowClone: Phaser.GameObjects.Sprite | null = null;
+  /** Whirlwind: the spin's repeating hits. */
+  private whirlwind: Phaser.Time.TimerEvent | null = null;
   private pointerAttackQueued = false;
   private pointerSecondaryQueued = false;
   /** A mouse button pressed on the world is still down. */
@@ -183,6 +179,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
   private mode: "standard" | "daily" = "standard";
   private tier = 1;
   private loadout: Loadout = EMPTY_LOADOUT;
+  private spec: string | undefined;
   private continueRun = false;
 
   constructor() {
@@ -200,6 +197,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     if (!this.continueRun) {
       this.tier = data.tier ?? 1;
       this.loadout = data.loadout ?? EMPTY_LOADOUT;
+      this.spec = data.spec;
     }
   }
 
@@ -208,18 +206,19 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     // When the whole game is destroyed the scene manager is already gone; UIScene cleans itself up then.
     if (reason === "shutdown") this.scene.stop("UIScene");
     EventBus.removeListener("floor-continue", this.onFloorContinue);
-    EventBus.removeListener("augments-changed", this.onAugmentsChanged);
-    EventBus.removeListener("draft-picked", this.onDraftPicked);
+    EventBus.removeListener("talents-changed", this.onTalentsChanged);
     EventBus.removeListener("talents-closed", this.onModalClosed);
-    EventBus.removeListener("draft-reroll-requested", this.onDraftReroll);
     EventBus.removeListener("tutorial-finished", this.onTutorialFinished);
     EventBus.removeListener("revive-chosen", this.onReviveChosen);
     EventBus.removeListener("loot-dropped", this.onLootDropped);
     this.setHoveredItem(null);
     this.worldItems = [];
     getPlatform().gameplayStop();
-    this.augmentRuntime?.dispose();
-    this.augmentRuntime = null;
+    this.talentRuntime?.dispose();
+    this.talentRuntime = null;
+    this.whirlwind?.remove();
+    this.whirlwind = null;
+    this.shadowClone = null;
     this.itemRuntime?.dispose();
     this.itemRuntime = null;
     EventBus.removeListener("loadout-changed", this.onLoadoutChanged);
@@ -250,7 +249,8 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     this.worldItems = [];
     this.hoveredItem = null;
     this.modalOpen = false;
-    this.pendingDrafts = [];
+    this.shadowClone = null;
+    this.whirlwind = null;
     this.pointerAttackQueued = false;
     this.pointerSecondaryQueued = false;
     this.pointerAttackHeld = false;
@@ -271,6 +271,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
         tier: this.tier,
         loadout: this.loadout,
         mode: this.mode,
+        spec: this.spec ?? MetaState.get().getSpec(this.heroProfile.id),
       });
     }
     const runState = RunState.get();
@@ -316,21 +317,20 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
 
     this.scene.launch("UIScene");
     EventBus.on("floor-continue", this.onFloorContinue);
-    EventBus.on("augments-changed", this.onAugmentsChanged);
-    EventBus.on("draft-picked", this.onDraftPicked);
+    EventBus.on("talents-changed", this.onTalentsChanged);
     EventBus.on("talents-closed", this.onModalClosed);
-    EventBus.on("draft-reroll-requested", this.onDraftReroll);
     EventBus.on("revive-chosen", this.onReviveChosen);
     EventBus.on("loot-dropped", this.onLootDropped);
     getPlatform().gameplayStart();
     if (this.continueRun) {
       Analytics.track("floor_reached", { floor: runState.getFloor(), hero: runState.hero.id });
     } else {
-      Analytics.track("run_start", { hero: runState.hero.id, mode: this.mode, seed: runState.seed, tier: runState.tier });
+      Analytics.track("run_start", { hero: runState.hero.id, mode: this.mode, seed: runState.seed, tier: runState.tier, spec: runState.spec });
     }
-    this.augmentRuntime = new AugmentRuntime(runState.hooks, this.createAugmentEffects());
-    this.augmentRuntime.sync(runState.getAugments());
-    this.itemRuntime = new ItemRuntime(runState.hooks, this.createAugmentEffects());
+    this.talentRuntime = new TalentRuntime(runState.hooks, this.createGameplayEffects());
+    this.talentRuntime.sync(runState.getTalentTree(), runState.getTalentBuild());
+    this.syncAbility();
+    this.itemRuntime = new ItemRuntime(runState.hooks, this.createGameplayEffects());
     this.itemRuntime.equip(runState.loadout);
     EventBus.on("loadout-changed", this.onLoadoutChanged);
     EventBus.on("pause-resume", this.onPauseResume);
@@ -619,12 +619,9 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     const center = this.floor.roomCenter(room);
     if (room.type === "elite") {
       this.dropPickups(center.x, center.y, "gold", lootRng.int(8, 15));
-      this.offerDraft("elite", "Elite defeated");
     } else if (room.type === "combat") {
       this.dropPickups(center.x, center.y, "gold", lootRng.int(2, 6));
-      if (lootRng.chance(ROOM_CLEAR_DRAFT_CHANCE)) this.offerDraft("roomClear", "Room cleared");
     } else if (room.type === "boss") {
-      this.offerDraft("boss", "Boss defeated");
       this.onBossCleared(room);
     }
   }
@@ -649,58 +646,18 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
         runState.heal(1);
         runState.hooks.emit("onPickup", { kind: "gold", amount: gold });
         this.damageNumbers.show(chest.x, chest.y - 12, gold, "crit");
-        this.offerDraft("treasure", "Treasure");
       });
     } else if (room.type === "shop") {
       this.openShop(room);
     }
   }
 
-  /** Shop: three augments for gold, a heal, and a paid reroll of the augments (heal only while augments are paused). */
+  /** Shop: heals for gold (a few per room). */
   private openShop(room: RoomPlan): void {
     const runState = RunState.get();
     const center = this.floor.roomCenter(room);
-    const slots = [-1, 0, 1].map((offset) => ({ x: center.x + offset * 90, y: center.y - 50 }));
-    let wares: Phaser.GameObjects.GameObject[] = [];
-
-    const stock = () => {
-      for (const ware of wares) ware.destroy();
-      wares = [];
-      this.interactables = this.interactables.filter((interactable) => interactable.sprite.active);
-      const offers = rollDraft(runState.rng.stream("draft"), runState.getAugments(), {
-        count: 3,
-        pool: availableAugments(MetaState.get().getUnlocks()),
-      });
-      offers.forEach((augment, index) => {
-        const slot = slots[index];
-        if (slot === undefined) return;
-        const price = augmentPrice(augment.rarity, runState.getFloor());
-        const icon = this.add.image(slot.x, slot.y, augmentIconKey(augment.icon)).setScale(2).setDepth(5);
-        const label = this.add
-          .text(slot.x, slot.y + 18, `${augment.name}\n${price}g [interact]`, {
-            fontFamily: "monospace",
-            fontSize: "9px",
-            align: "center",
-            color: `#${RARITY_COLORS[augment.rarity].toString(16).padStart(6, "0")}`,
-          })
-          .setOrigin(0.5, 0)
-          .setDepth(5);
-        wares.push(icon, label);
-        let sold = false;
-        this.addInteractable(icon, () => {
-          if (sold || !runState.spendGold(price)) return;
-          sold = true;
-          runState.addAugment(augment.id);
-          getAudioManager(this)?.playSfx("menuAccept");
-          icon.setAlpha(0.25);
-          label.setText(`${augment.name}\nSold`);
-        });
-      });
-    };
-    if (AUGMENTS_ENABLED) stock();
-
     let healsLeft = SHOP_HEALS_PER_ROOM;
-    const heart = this.add.sprite(center.x - 60, center.y + 60, DUNGEON_TEXTURES.heart).setScale(2).setDepth(5);
+    const heart = this.add.sprite(center.x, center.y + 30, DUNGEON_TEXTURES.heart).setScale(2).setDepth(5);
     const healLabel = this.add
       .text(heart.x, heart.y + 18, `Heal ${SHOP_HEAL_PRICE}g`, { fontFamily: "monospace", fontSize: "9px", color: "#ff4466" })
       .setOrigin(0.5, 0)
@@ -715,20 +672,6 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
         heart.setAlpha(0.3);
         healLabel.setText("Sold out");
       }
-    });
-
-    if (!AUGMENTS_ENABLED) return;
-    const reroll = this.add.sprite(center.x + 60, center.y + 60, augmentIconKey("scroll")).setScale(2).setDepth(5);
-    const rerollLabel = this.add
-      .text(reroll.x, reroll.y + 18, `Reroll ${rerollPrice(runState.getShopRerolls())}g`, { fontFamily: "monospace", fontSize: "9px", color: "#4aa3ff" })
-      .setOrigin(0.5, 0)
-      .setDepth(5);
-    this.addInteractable(reroll, () => {
-      if (!runState.spendGold(rerollPrice(runState.getShopRerolls()))) return;
-      runState.recordShopReroll();
-      rerollLabel.setText(`Reroll ${rerollPrice(runState.getShopRerolls())}g`);
-      getAudioManager(this)?.playSfx("menuAccept");
-      stock();
     });
   }
 
@@ -816,11 +759,125 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
         RunState.get().recordDodge();
         RunState.get().hooks.emit("onDodge", { x: this.player.x, y: this.player.y });
         return;
+      case "ability": {
+        const ability = RunState.get().getAbility();
+        if (ability !== null) this.performAbility(ability, action.angle);
+        return;
+      }
       default: {
         const exhaustiveCheck: never = action;
         throw new Error(`Unhandled player action: ${JSON.stringify(exhaustiveCheck)}`);
       }
     }
+  }
+
+  // ---- Abilities (talent capstones, content/abilities.ts) -----------------------
+
+  /** 0 ready, 1 just used; null without an ability (UIScene's ability slot). */
+  abilityCooldownFraction(): number | null {
+    if (this.player === undefined || !this.player.active) return null;
+    return this.player.cooldowns(this.time.now).ability;
+  }
+
+  /** Put the learned capstone (if any) on the secondary button. */
+  private syncAbility(): void {
+    const ability = RunState.get().getAbility();
+    this.player.setAbilityCooldown(ability === null ? null : ABILITIES[ability].cooldownMs);
+    EventBus.emit("ability-changed", ability);
+  }
+
+  private performAbility(ability: AbilityId, angle: number): void {
+    Analytics.track("ability_used", { ability, floor: RunState.get().getFloor() });
+    switch (ability) {
+      case "shadow_clone":
+        this.castShadowClone();
+        return;
+      case "fan_of_blades":
+        this.castFanOfBlades();
+        return;
+      case "whirlwind":
+        this.castWhirlwind();
+        return;
+      case "ground_slam":
+        this.castGroundSlam(angle);
+        return;
+      default: {
+        const exhaustiveCheck: never = ability;
+        throw new Error(`Unhandled ability: ${String(exhaustiveCheck)}`);
+      }
+    }
+  }
+
+  /** A dark copy of the player that stays put and copies every throw (performRanged). */
+  private castShadowClone(): void {
+    this.shadowClone?.destroy();
+    getAudioManager(this)?.playSfx("dodge");
+    const clone = this.add
+      .sprite(this.player.x, this.player.y, this.player.texture.key, this.player.frame.name)
+      .setDisplaySize(this.player.displayWidth, this.player.displayHeight)
+      .setTint(0x6a4cff)
+      .setAlpha(0.65)
+      .setDepth(this.player.depth - 1);
+    this.shadowClone = clone;
+    this.flashRing(clone.x, clone.y, 24, 0x6a4cff);
+    this.time.delayedCall(ABILITY_TUNING.shadowClone.durationMs, () => {
+      if (this.shadowClone !== clone) return;
+      this.shadowClone = null;
+      this.tweens.add({ targets: clone, alpha: 0, duration: 200, onComplete: () => clone.destroy() });
+    });
+  }
+
+  /** A ring of shurikens around the player: every one is a ranged hit. */
+  private castFanOfBlades(): void {
+    getAudioManager(this)?.playSfx("shoot");
+    const count = ABILITY_TUNING.fanOfBlades.projectiles;
+    for (let index = 0; index < count; index += 1) this.fireProjectile((index / count) * Math.PI * 2, this.player);
+  }
+
+  /** Spin in place: hits all around the player several times a second, at reduced move speed. */
+  private castWhirlwind(): void {
+    const tuning = ABILITY_TUNING.whirlwind;
+    this.whirlwind?.remove();
+    RunState.get().setModifiersFrom("ability:whirlwind", [{ stat: "moveSpeed", kind: "percent", value: tuning.moveSpeedPenalty, source: "ability:whirlwind" }]);
+    const ticks = Math.round(tuning.durationMs / tuning.tickMs);
+    let ticksLeft = ticks;
+    this.whirlwind = this.time.addEvent({
+      delay: tuning.tickMs,
+      repeat: ticks - 1,
+      callback: () => {
+        ticksLeft -= 1;
+        if (this.player.active) {
+          getAudioManager(this)?.playSfx("slash");
+          this.flashRing(this.player.x, this.player.y, tuning.radius, 0xb8f5ff);
+          const damage = RunState.get().getStat("meleeDamage") * tuning.damageMultiplier;
+          for (const enemy of this.enemiesNear(this.player.x, this.player.y, tuning.radius)) this.damageEnemy(enemy, damage, "melee", 60, this.player);
+        }
+        if (ticksLeft <= 0) this.endWhirlwind();
+      },
+    });
+  }
+
+  private endWhirlwind(): void {
+    this.whirlwind = null;
+    RunState.get().setModifiersFrom("ability:whirlwind", []);
+  }
+
+  /** Leap toward the aim, then slam: damage around the landing spot and a stun. */
+  private castGroundSlam(angle: number): void {
+    const tuning = ABILITY_TUNING.groundSlam;
+    this.player.dash(this.time.now, angle, tuning.leapMs, tuning.leapSpeed);
+    this.time.delayedCall(tuning.leapMs, () => {
+      if (!this.player.active) return;
+      const { x, y } = this.player;
+      getAudioManager(this)?.playSfx("slashHeavy");
+      this.feedback.shake(COMBAT_TUNING.shakeOnCrit.durationMs, COMBAT_TUNING.shakeOnCrit.intensity);
+      this.flashRing(x, y, tuning.radius, 0xffe14d);
+      const damage = RunState.get().getStat("meleeDamage") * tuning.damageMultiplier;
+      for (const enemy of this.enemiesNear(x, y, tuning.radius)) {
+        enemy.statuses.apply("stun");
+        this.damageEnemy(enemy, damage, "melee", 160, { x, y });
+      }
+    });
   }
 
   private performMelee(step: ComboStep, angle: number): void {
@@ -839,6 +896,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
 
     const hitbox = { origin: { x: this.player.x, y: this.player.y }, facing: angle, arc: step.arc, radius: step.radius };
     const base = RunState.get().getStat("meleeDamage") * step.damageMultiplier;
+    RunState.get().hooks.emit("onMeleeSwing", { comboIndex: step.index, x: this.player.x, y: this.player.y, damage: base });
     for (const child of [...this.enemies.getChildren()]) {
       if (!(child instanceof Enemy) || !child.active) continue;
       if (isInArc(hitbox, child, child.displayWidth / 3)) {
@@ -847,21 +905,30 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     }
   }
 
+  /** One player projectile from a point (the player, or the Shadow Clone). */
+  private fireProjectile(shotAngle: number, from: { readonly x: number; readonly y: number }): void {
+    const runState = RunState.get();
+    this.playerProjectiles.fire({
+      x: from.x + Math.cos(shotAngle) * 14,
+      y: from.y + Math.sin(shotAngle) * 14,
+      angle: shotAngle,
+      speed: PROJECTILE_SPEED,
+      damage: runState.getStat("rangedDamage"),
+      textureKey: runState.getProjectileTextureKey(),
+      lifetimeMs: COMBAT_TUNING.rangedProjectileLifetimeMs,
+      now: this.time.now,
+    });
+  }
+
   private performRanged(angle: number): void {
     getAudioManager(this)?.playSfx("shoot");
     const runState = RunState.get();
     const combatRng = runState.rng.stream("combat");
+    const clone = this.shadowClone;
+    // The Shadow Clone throws every shot the player throws, aimed the same way.
     const fire = (shotAngle: number) => {
-      this.playerProjectiles.fire({
-        x: this.player.x + Math.cos(shotAngle) * 14,
-        y: this.player.y + Math.sin(shotAngle) * 14,
-        angle: shotAngle,
-        speed: PROJECTILE_SPEED,
-        damage: runState.getStat("rangedDamage"),
-        textureKey: runState.getProjectileTextureKey(),
-        lifetimeMs: COMBAT_TUNING.rangedProjectileLifetimeMs,
-        now: this.time.now,
-      });
+      this.fireProjectile(shotAngle, this.player);
+      if (clone !== null && clone.active) this.fireProjectile(shotAngle, clone);
     };
 
     // Triple Shot: chance to fire 3 projectiles (aimed, -15°, +15°)
@@ -904,7 +971,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
       getAudioManager(this)?.playSfx("hit");
       return;
     }
-    // Effects (DoTs, explosions) never crit, so they cannot chain into crit-triggered augments.
+    // Effects (DoTs, explosions) never crit, so they cannot chain into crit-triggered talents.
     const critStats = source === "effect" ? { critChance: 0, critMultiplier: 1 } : runState.getStats();
     const roll = rollDamage(baseDamage, critStats, runState.rng.stream("combat"));
     const now = this.time.now;
@@ -1111,7 +1178,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     return alive;
   }
 
-  // ---- Builds: drafts, pickups, statuses, augment effects -------------------
+  // ---- Builds: talents, pickups, statuses, effects -------------------------
 
   private openModal(): void {
     this.modalOpen = true;
@@ -1122,67 +1189,14 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
   private onModalClosed = (): void => {
     this.modalOpen = false;
     this.physics.resume();
-    this.showNextDraft();
   };
 
-  /** Queue a draft; several sources can fire at once (e.g. boss clear and treasure). */
-  private offerDraft(source: DraftSource, title: string): void {
-    if (!AUGMENTS_ENABLED) return;
+  /** A talent point was spent: resubscribe effect talents, and put a newly learned ability on its button. */
+  private onTalentsChanged = (): void => {
     const runState = RunState.get();
-    const unlocks = MetaState.get().getUnlocks();
-    const offers = rollDraft(runState.rng.stream("draft"), runState.getAugments(), {
-      count: draftChoiceCount(unlocks),
-      minRarity: SOURCE_MIN_RARITY[source],
-      pool: availableAugments(unlocks),
-    });
-    if (offers.length === 0) return;
-    this.pendingDrafts.push({ ids: offers.map((augment) => augment.id), title, source });
-    if (!this.modalOpen) this.showNextDraft();
-  }
-
-  private showNextDraft(): void {
-    const next = this.pendingDrafts.shift();
-    if (next === undefined || this.gameOverTriggered) return;
-    this.openModal();
-    this.currentDraft = { ...next, rerolled: false };
-    EventBus.emit("draft-offered", next.ids, next.title, getPlatform().canShowRewarded("rerollDraft"));
-  }
-
-  /** Rewarded ad: replace the current offers with a fresh roll (once per draft). */
-  private onDraftReroll = (): void => {
-    const draft = this.currentDraft;
-    if (draft === null || draft.rerolled) return;
-    draft.rerolled = true;
-    Analytics.track("ad_shown", { placement: "rerollDraft" });
-    void getPlatform()
-      .showRewardedAd("rerollDraft")
-      .then((result) => {
-        if (this.currentDraft !== draft) return;
-        if (result === "completed") Analytics.track("ad_completed", { placement: "rerollDraft" });
-        const runState = RunState.get();
-        const unlocks = MetaState.get().getUnlocks();
-        const offers =
-          result === "completed"
-            ? rollDraft(runState.rng.stream("draft"), runState.getAugments(), {
-                count: draftChoiceCount(unlocks),
-                minRarity: SOURCE_MIN_RARITY[draft.source],
-                pool: availableAugments(unlocks),
-              }).map((augment) => augment.id)
-            : draft.ids;
-        EventBus.emit("draft-offered", offers, draft.title, false);
-      });
-  };
-
-  private onDraftPicked = (augmentId: string | null): void => {
-    this.currentDraft = null;
-    if (augmentId !== null && RunState.get().addAugment(augmentId)) {
-      Analytics.track("augment_pick", { augment: augmentId, floor: RunState.get().getFloor() });
-    }
-    this.onModalClosed();
-  };
-
-  private onAugmentsChanged = (): void => {
-    this.augmentRuntime?.sync(RunState.get().getAugments());
+    this.talentRuntime?.sync(runState.getTalentTree(), runState.getTalentBuild());
+    const hasAbilityButton = this.player.cooldowns(this.time.now).ability !== null;
+    if (hasAbilityButton !== (runState.getAbility() !== null)) this.syncAbility();
   };
 
   /** Split an amount into a few pickups scattered around a point. */
@@ -1379,13 +1393,22 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     return this.enemies.getChildren().find((child): child is Enemy => child instanceof Enemy && child.enemyId === enemyId);
   }
 
-  private createAugmentEffects(): AugmentEffects {
+  private createGameplayEffects(): GameplayEffects {
     return {
       rng: RunState.get().rng.stream("combat"),
-      damageInRadius: (x, y, radius, amount) => {
+      damageInRadius: (x, y, radius, amount, scaleWithFloor = true) => {
         this.flashRing(x, y, radius, 0xff8a3d);
-        const scaled = amount * effectDamageScale(RunState.get().getFloor());
+        const scaled = scaleWithFloor ? amount * effectDamageScale(RunState.get().getFloor()) : amount;
         for (const enemy of this.enemiesNear(x, y, radius)) this.damageEnemy(enemy, scaled, "effect", 0, { x, y });
+      },
+      damageTarget: (targetId, amount) => {
+        const enemy = this.findEnemy(targetId);
+        if (enemy !== undefined && enemy.active && amount > 0) this.damageEnemy(enemy, amount, "effect", 0, enemy);
+      },
+      targetHasStatus: (targetId, kind) => {
+        const statuses = this.findEnemy(targetId)?.statuses;
+        if (statuses === undefined) return false;
+        return kind === undefined ? statuses.hasAny() : statuses.has(kind);
       },
       applyStatus: (targetId, kind, stacks) => this.findEnemy(targetId)?.statuses.apply(kind, stacks),
       applyStatusInRadius: (x, y, radius, kind, stacks) => {
@@ -1588,20 +1611,15 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     if (this.debugTouch().addXp(amount) > 0) this.announceLevelUp();
   }
 
+  debugSpendTalent(nodeId: string, choiceId?: string): boolean {
+    return this.debugTouch().spendTalentPoint(nodeId, choiceId);
+  }
+
   debugGrantTalentPoints(count: number): void {
     const runState = this.debugTouch();
     for (let point = 0; point < count; point += 1) runState.addTalentPoint();
   }
 
-  /** Opens a treasure draft (pick 1 of 3) as if a chest was opened. */
-  debugOfferDraft(): void {
-    this.debugTouch();
-    this.offerDraft("treasure", "Treasure");
-  }
-
-  debugGrantAugment(augmentId: string): boolean {
-    return this.debugTouch().addAugment(augmentId);
-  }
 
   /** Equip a made-up item for the rest of this run only (never saved to the profile). */
   debugEquipItem(baseId: string, rarity: Rarity = "legendary", itemLevel = 100): boolean {
@@ -1641,7 +1659,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
 
   /** Start a fresh offline run on a chosen seed with the same hero (no submission). */
   debugRestartWithSeed(seed: string): void {
-    const data: DungeonSceneData = { runId: null, seed, heroId: RunState.get().hero.id, mode: "standard", tier: RunState.get().tier };
+    const data: DungeonSceneData = { runId: null, seed, heroId: RunState.get().hero.id, mode: "standard", tier: RunState.get().tier, spec: RunState.get().spec };
     this.scene.restart(data);
   }
 
@@ -1666,7 +1684,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
         this.encounter === null
           ? null
           : { room: this.encounter.room.id, spawning: this.encounter.spawning, reserve: this.encounter.reserve.length },
-      pendingDrafts: this.pendingDrafts.length,
+      ability: RunState.get().getAbility(),
       pickups: this.pickups.liveCount,
       debugRun: RunState.get().isDebugRun(),
       ...this.debugFlags,

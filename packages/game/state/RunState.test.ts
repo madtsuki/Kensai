@@ -3,6 +3,7 @@ import { RunState } from "./RunState";
 import { EMPTY_LOADOUT } from "../shared/loot/items";
 import { EventBus } from "../EventBus";
 import { DEFAULT_HERO_PROFILE } from "../content/heroes";
+import { TALENT_POINT_CAP } from "../content/talents";
 import { generateFloor } from "../shared/dungeon/generateFloor";
 import type { CheckpointRequest } from "../shared/validation/checkpoints";
 
@@ -107,17 +108,18 @@ describe("RunState", () => {
 
   it("talents feed the stat pipeline", () => {
     const run = startRun();
-    expect(run.spendTalentPoint("swift")).toBe(false);
+    expect(run.spendTalentPoint("fleet")).toBe(false);
     run.addTalentPoint();
-    expect(run.spendTalentPoint("swift")).toBe(true);
-    expect(run.getStat("moveSpeed")).toBeCloseTo(DEFAULT_HERO_PROFILE.stats.speed * 1.1);
+    expect(run.spendTalentPoint("fleet")).toBe(true);
+    expect(run.getStat("moveSpeed")).toBeCloseTo(DEFAULT_HERO_PROFILE.stats.speed * 1.08);
   });
 
   it("extra health raises max health and heals by the same amount", () => {
     const run = startRun();
     run.takeDamage(1);
     run.addTalentPoint();
-    run.spendTalentPoint("extra_health");
+    // Hardy sits in the Storm path's first tier: open to every spec.
+    expect(run.spendTalentPoint("hardy")).toBe(true);
     expect(run.getMaxHealth()).toBe(DEFAULT_HERO_PROFILE.stats.maxHealth + 1);
     expect(run.getHealth()).toBe(DEFAULT_HERO_PROFILE.stats.maxHealth);
   });
@@ -140,15 +142,37 @@ describe("RunState", () => {
     expect(log.clientScore).toBe(20);
   });
 
-  it("logs augment picks with their room for the server", () => {
+  it("logs talent spends with the level they were taken at", () => {
     const run = startRun();
     run.recordBossKill();
-    run.addAugment("vitality");
+    run.addTalentPoint();
+    run.addTalentPoint();
+    expect(run.spendTalentPoint("keen_edge")).toBe(true);
+    expect(run.spendTalentPoint("lethal")).toBe(false);
     const log = run.toRunLog();
     expect(log.floorReached).toBe(1);
     expect(log.bossesKilled).toBe(1);
-    expect(log.augments).toEqual([{ augmentId: "vitality", floor: 1, roomId: run.getFloorPlan().startRoomId }]);
+    expect(log.talents).toEqual([{ nodeId: "keen_edge", level: 1 }]);
     expect(log.victory).toBe(false);
+  });
+
+  it("stops earning talent points at the cap", () => {
+    const run = startRun();
+    for (let point = 0; point < TALENT_POINT_CAP + 5; point += 1) run.addTalentPoint();
+    expect(run.getTalentPoints()).toBe(TALENT_POINT_CAP);
+    expect(run.getTalentPointsToEarn()).toBe(0);
+  });
+
+  it("puts the capstone ability on the run once learned", () => {
+    const run = startRun();
+    for (let point = 0; point < TALENT_POINT_CAP; point += 1) run.addTalentPoint();
+    for (const nodeId of ["keen_edge", "keen_edge", "keen_edge", "fleet", "fleet", "fleet", "serrated_stars", "serrated_stars"]) expect(run.spendTalentPoint(nodeId)).toBe(true);
+    expect(run.spendTalentPoint("shadow_footwork", "reflex")).toBe(true);
+    expect(run.getTalentChoice("shadow_footwork")).toBe("reflex");
+    for (const nodeId of ["evasion", "evasion", "lethal"]) expect(run.spendTalentPoint(nodeId)).toBe(true);
+    expect(run.getAbility()).toBeNull();
+    expect(run.spendTalentPoint("shadow_clone")).toBe(true);
+    expect(run.getAbility()).toBe("shadow_clone");
   });
 });
 

@@ -1,4 +1,4 @@
-import { RARITIES, type Rarity } from "../../content/augments";
+import { RARITIES, type Rarity } from "./rarity";
 import { BALANCE } from "../../content/balance";
 import { ITEM_SLOTS, regularBasesFor, type ItemBase } from "./catalog";
 import { mythicChanceAt, mythicsAt, signatureUniques, uniquesAt, type DropContext } from "./dropTable";

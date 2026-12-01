@@ -13,7 +13,6 @@ import { createFxAnimations, preloadFx } from "../loaders/FxLoader";
 import { createDungeonAnimations, preloadDungeon } from "../loaders/DungeonLoader";
 import { UNLOCKS } from "../shared/meta";
 import { PICKUP_TEXTURES } from "../entities/Pickup";
-import { AUGMENT_ICON_IDS, AUGMENT_ICONS, augmentIconKey } from "../content/augments";
 import { MEDAL_ICONS, medalIconKey } from "../content/medalIcons";
 import { MEDAL_IDS } from "../shared/medals";
 import { talentIconKey, talentIconPaths } from "../content/talents";
@@ -65,9 +64,6 @@ export class BootScene extends Phaser.Scene {
     preloadDungeon(this);
     for (const texture of Object.values(PICKUP_TEXTURES)) {
       this.load.image(texture.key, assetPath(texture.path));
-    }
-    for (const icon of AUGMENT_ICON_IDS) {
-      this.load.image(augmentIconKey(icon), assetPath(AUGMENT_ICONS[icon]));
     }
     for (const medal of MEDAL_IDS) {
       this.load.image(medalIconKey(medal), assetPath(MEDAL_ICONS[medal]));

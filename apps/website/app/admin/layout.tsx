@@ -11,7 +11,6 @@ const ADMIN_SECTIONS = [
   { href: "/admin/users", label: "Players" },
   { href: "/admin/flags", label: "Flags & bans" },
   { href: "/admin/items", label: "Item drops" },
-  { href: "/admin/augments", label: "Augments" },
   { href: "/admin/heroes", label: "Heroes" },
 ] as const;
 

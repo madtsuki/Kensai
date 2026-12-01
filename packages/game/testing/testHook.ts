@@ -11,7 +11,7 @@ import { UIScene } from "../scenes/UIScene";
 import { touchInput, type TouchButton } from "../input/touch";
 import type { FloorPlan } from "../shared/dungeon/types";
 import type { MedalCounts } from "../shared/medals";
-import type { Rarity } from "../content/augments";
+import type { Rarity } from "../shared/loot/rarity";
 
 /** Hooks and debug commands for Playwright and developers. Only installed in development or when NEXT_PUBLIC_E2E=1. */
 export interface KensaiTestHook {
@@ -71,8 +71,8 @@ export interface KensaiTestHook {
     grantGold: (amount: number) => void;
     grantXp: (amount: number) => void;
     grantTalentPoints: (count: number) => void;
-    grantAugment: (augmentId: string) => boolean;
-    offerDraft: () => void;
+    /** Spend a talent point (a side for choice nodes); false when the rules refuse it. */
+    spendTalent: (nodeId: string, choiceId?: string) => boolean;
     /** Equip a made-up item for this run only (base id from shared/loot/catalog.ts). */
     equipItem: (baseId: string, rarity?: Rarity, itemLevel?: number) => boolean;
     dropItem: (baseId: string, rarity?: Rarity, itemLevel?: number) => boolean;
@@ -167,8 +167,7 @@ export function installTestHook(game: Phaser.Game): void {
       grantGold: (amount) => dungeonScene(game)?.debugGrantGold(amount),
       grantXp: (amount) => dungeonScene(game)?.debugGrantXp(amount),
       grantTalentPoints: (count) => dungeonScene(game)?.debugGrantTalentPoints(count),
-      grantAugment: (augmentId) => dungeonScene(game)?.debugGrantAugment(augmentId) ?? false,
-      offerDraft: () => dungeonScene(game)?.debugOfferDraft(),
+      spendTalent: (nodeId, choiceId) => dungeonScene(game)?.debugSpendTalent(nodeId, choiceId) ?? false,
       equipItem: (baseId, rarity, itemLevel) => dungeonScene(game)?.debugEquipItem(baseId, rarity, itemLevel) ?? false,
       dropItem: (baseId, rarity, itemLevel) => dungeonScene(game)?.debugDropItem(baseId, rarity, itemLevel) ?? false,
       jumpToFloor: (floor) => dungeonScene(game)?.debugJumpToFloor(floor) ?? false,

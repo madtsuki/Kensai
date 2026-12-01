@@ -21,13 +21,15 @@ export interface DungeonSceneData {
   tier?: number;
   /** Equipped items as the server copied them onto the run; offline runs have none. */
   loadout?: Loadout;
+  /** Talent path picked in hero select; defaults to the hero's spec in MetaState. */
+  spec?: string;
 }
 
-/** Tier and equipped items for a standard run, from MetaState; daily runs never take gear. */
-export function runStartOptions(mode: RunMode): RunStartOptions {
-  if (mode === "daily") return DEFAULT_RUN_START;
+/** Tier, equipped items and talent spec for a run, from MetaState; daily runs never take gear. */
+export function runStartOptions(mode: RunMode, spec: string): RunStartOptions {
+  if (mode === "daily") return { ...DEFAULT_RUN_START, spec };
   const meta = MetaState.get();
-  return { tier: meta.getSelectedTier(), loadout: meta.getEquippedLoadoutIds() };
+  return { tier: meta.getSelectedTier(), loadout: meta.getEquippedLoadoutIds(), spec };
 }
 
 /**
@@ -40,9 +42,10 @@ export async function startRun(scene: Phaser.Scene, heroId?: string, mode: RunMo
   const requested = heroId ?? meta.getSelectedHeroId() ?? STARTER_HERO_IDS[0] ?? "NinjaDark";
   // A stored choice can be stale (e.g. a new guest on a device that picked a locked hero).
   const chosenHero = isHeroUnlocked(requested, meta.getUnlocks()) ? requested : STARTER_HERO_IDS[0] ?? "NinjaDark";
-  let data: DungeonSceneData = { runId: null, heroId: chosenHero, mode };
+  const spec = meta.getSpec(chosenHero);
+  let data: DungeonSceneData = { runId: null, heroId: chosenHero, mode, spec };
   try {
-    const run = await getPlatform().startRun(chosenHero, mode, runStartOptions(mode));
+    const run = await getPlatform().startRun(chosenHero, mode, runStartOptions(mode, spec));
     if (run !== null) {
       data = {
         runId: run.runId,
@@ -52,6 +55,7 @@ export async function startRun(scene: Phaser.Scene, heroId?: string, mode: RunMo
         mode,
         tier: run.tier,
         loadout: run.loadout,
+        spec,
       };
     }
   } catch (error) {

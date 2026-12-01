@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getDb, isDatabaseConfigured } from "@kensai/db";
-import { RARITIES } from "@kensai/game/content/augments";
+import { RARITIES } from "@kensai/game/shared/loot/rarity";
 import { LOOT_STYLE } from "@kensai/game/config/ui";
 import { ITEM_SLOT_LABELS, ITEM_SLOTS, type ItemSlot } from "@kensai/game/shared/loot/catalog";
 import { rarityLabel } from "@kensai/game/shared/loot/items";

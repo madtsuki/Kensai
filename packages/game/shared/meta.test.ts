@@ -1,19 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
-  draftChoiceCount,
   earnedExclusives,
-  isPurchasable,
-  requirementLabel,
   getUnlock,
-  isAugmentAvailable,
   isHeroUnlocked,
+  isPurchasable,
   isUnlockOffered,
-  LOCKED_AUGMENT_IDS,
+  requirementLabel,
+  RETIRED_UNLOCKS,
+  retiredUnlockRefund,
   soulsForRun,
   UNLOCKS,
 } from "./meta";
-import { AUGMENTS_ENABLED } from "../config/features";
-import { getAugment } from "../content/augments";
 import { HERO_PROFILES } from "../content/heroes";
 
 describe("soulsForRun", () => {
@@ -34,7 +31,6 @@ describe("unlock catalog", () => {
       else expect(unlock.requirement?.count).toBeGreaterThan(0);
       if (unlock.heroId !== undefined) expect(HERO_PROFILES[unlock.heroId]).toBeDefined();
       if (unlock.characterId !== undefined) expect(HERO_PROFILES[unlock.characterId]).toBeDefined();
-      for (const augmentId of unlock.augments ?? []) expect(getAugment(augmentId)).toBeDefined();
     }
   });
 
@@ -47,26 +43,17 @@ describe("unlock catalog", () => {
     expect(masked !== undefined && requirementLabel(masked)).toBe("Flawless Boss ×1");
   });
 
-  it("gates locked augments behind their pool", () => {
-    expect(LOCKED_AUGMENT_IDS.has("chain_lightning")).toBe(true);
-    expect(isAugmentAvailable("chain_lightning", [])).toBe(false);
-    expect(isAugmentAvailable("chain_lightning", ["pool:arcane"])).toBe(true);
-    expect(isAugmentAvailable("vitality", [])).toBe(true);
-  });
-
-  it("gates heroes and draft size", () => {
+  it("gates heroes", () => {
     expect(isHeroUnlocked("NinjaDark", [])).toBe(true);
     expect(isHeroUnlocked("Cavegirl", [])).toBe(false);
     // Owned but outside the v1 heroes: not playable for now.
     expect(isHeroUnlocked("Cavegirl", ["hero:Cavegirl"])).toBe(false);
     expect(isHeroUnlocked("Hero", [])).toBe(false);
     expect(isHeroUnlocked("Hero", ["hero:Hero"])).toBe(true);
-    expect(draftChoiceCount([])).toBe(3);
-    expect(draftChoiceCount(["draft:extra_choice"])).toBe(4);
     expect(getUnlock("nope")).toBeUndefined();
   });
 
-  it("offers only unlocks for v1 heroes, and no augment unlocks while augments are paused", () => {
+  it("offers only unlocks for v1 heroes", () => {
     const offered = (id: string): boolean => {
       const unlock = getUnlock(id);
       if (unlock === undefined) throw new Error(`Unknown unlock ${id}`);
@@ -77,7 +64,16 @@ describe("unlock catalog", () => {
     expect(offered("hero:Cavegirl")).toBe(false);
     expect(offered("hero:Monk")).toBe(false);
     expect(offered("skin:EggBoy")).toBe(false);
-    expect(offered("pool:arcane")).toBe(AUGMENTS_ENABLED);
-    expect(offered("draft:extra_choice")).toBe(AUGMENTS_ENABLED);
+  });
+});
+
+describe("retired unlocks", () => {
+  it("are gone from the catalog", () => {
+    for (const retired of RETIRED_UNLOCKS) expect(getUnlock(retired.id)).toBeUndefined();
+  });
+
+  it("refund what they cost and leave the rest", () => {
+    expect(retiredUnlockRefund(["hero:Hero", "pool:arcane", "draft:extra_choice"])).toEqual({ souls: 140, unlocks: ["hero:Hero"] });
+    expect(retiredUnlockRefund(["hero:Hero"])).toEqual({ souls: 0, unlocks: ["hero:Hero"] });
   });
 });

@@ -16,7 +16,7 @@ const MARQUEE_ITEMS = [
   "Daily run is live",
   "3 floors",
   "3 bosses",
-  "27 augments",
+  "2 heroes, 4 specs",
   "Talent trees",
   "Server-verified scores",
   "Free play",
@@ -31,7 +31,7 @@ const FEATURES = [
   },
   {
     title: "Build your hero",
-    text: "Talent trees, 27 augments with synergies, and unlocks earned with souls.",
+    text: "Pick a spec, then build it level by level: two talent paths per hero, either/or choices and a capstone ability.",
     color: "text-neon-cyan",
     frame: "border-neon-cyan",
   },

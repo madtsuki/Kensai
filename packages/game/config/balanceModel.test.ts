@@ -1,13 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { V1_HERO_IDS } from "../content/heroes";
+import { getHeroProfile, V1_HERO_IDS } from "../content/heroes";
+import { DEFAULT_TALENT_TREE_ID, getTalentTree } from "../content/talents";
 import { TIER_COUNT } from "../shared/loot/tiers";
 import { CAMPAIGN_FLOORS, MAX_FLOOR } from "../shared/dungeon/floors";
 import { balanceTable, ENDLESS_TARGETS, floorBalance } from "./balanceModel";
 
 const TIERS = [...Array(TIER_COUNT).keys()].map((index) => index + 1);
 
-describe.each(V1_HERO_IDS.flatMap((heroId) => TIERS.map((tier) => ({ heroId, tier }))))("endless balance for $heroId on tier $tier", ({ heroId, tier }) => {
-  const rows = floorBalance(heroId, tier);
+/** Every v1 hero in each of its specs. */
+const BUILDS = V1_HERO_IDS.flatMap((heroId) =>
+  getTalentTree(getHeroProfile(heroId)?.talentTreeId ?? DEFAULT_TALENT_TREE_ID).paths.map((path) => ({ heroId, spec: path.id }))
+);
+
+describe.each(BUILDS.flatMap((build) => TIERS.map((tier) => ({ ...build, tier }))))("endless balance for $heroId ($spec) on tier $tier", ({ heroId, spec, tier }) => {
+  const rows = floorBalance(heroId, tier, spec);
   const last = rows[rows.length - 1];
   const endless = rows.filter((row) => row.floor > CAMPAIGN_FLOORS);
 
@@ -32,7 +38,7 @@ describe.each(V1_HERO_IDS.flatMap((heroId) => TIERS.map((tier) => ({ heroId, tie
 
 describe("balance curve", () => {
   it("matches the snapshot (update with `pnpm --filter @kensai/game balance:update`)", async () => {
-    const sections = V1_HERO_IDS.flatMap((heroId) => [1, TIER_COUNT].map((tier) => `## ${heroId}, tier ${tier}\n\n${balanceTable(heroId, tier)}`));
+    const sections = BUILDS.flatMap(({ heroId, spec }) => [1, TIER_COUNT].map((tier) => `## ${heroId} (${spec}), tier ${tier}\n\n${balanceTable(heroId, tier, spec)}`));
     const document = [
       "# Balance curve",
       "",

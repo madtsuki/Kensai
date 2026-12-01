@@ -12,7 +12,7 @@ Kensai has **one** visual style. The main menu (`MenuScene`), HUD (`ui/HUD.ts`) 
 | Building | Use | Reference |
 |---|---|---|
 | A full-screen menu off the main menu | `MenuScreenKit` (`ui/MenuScreenKit.ts`) | `scenes/SettingsScene.ts`, `scenes/ArmoryScene.ts`, `scenes/HeroSelectScene.ts` |
-| A modal card over the game or menu | `OverlayKit` (`ui/OverlayKit.ts`) | `ui/PauseOverlay.ts`, `ui/DraftOverlay.ts`, `ui/LeaderboardPanel.ts` |
+| A modal card over the game or menu | `OverlayKit` (`ui/OverlayKit.ts`) | `ui/PauseOverlay.ts`, `ui/TalentTreeOverlay.ts`, `ui/LeaderboardPanel.ts` |
 | A one-off element (toast, badge, HUD piece) | primitives in `ui/neon.ts` | `ui/TutorialGuide.ts`, `scenes/GameOverScene.ts` cards |
 | A big moment screen (title, victory) | `NeonBackdrop` with a style from `config/ui.ts` | `MenuScene`, `GameOverScene` |
 
@@ -70,7 +70,7 @@ kit.button(centerX, top + height - 34, 160, "CLOSE", true, close, NEON.text.ambe
 - **Accents:**
   - teal: default, selected, your stuff
   - pink: labels, kickers, underlines, the slash
-  - purple/violet: souls, augments, drafts
+  - purple/violet: souls
   - gold: loot, leaderboard, victory, warnings
   - red: damage, errors, quit
   - green: go on
@@ -89,7 +89,7 @@ kit.button(centerX, top + height - 34, 160, "CLOSE", true, close, NEON.text.ambe
 ## 3. Shapes and type
 
 - **Panels:** `kit.panel(...)` or `drawPanel(graphics, width, height, { accent, corners, topEdge })`. Idle panels have no accent (divider frame). Selected, hover and important panels get an accent frame plus `corners: true`.
-- **Hover:** redraw the panel with corners (see the hero cards in `HeroSelectScene`, the draft cards in `DraftOverlay`). Use an invisible `rectangle(..., 0x000000, 0)` or a `zone` as the hit area over a graphics frame.
+- **Hover:** redraw the panel with corners (see the hero cards in `HeroSelectScene`, the talent slots in `TalentTreeOverlay`). Use an invisible `rectangle(..., 0x000000, 0)` or a `zone` as the hit area over a graphics frame.
 - **Text:** the font is always `HUD_FONT_FAMILY`. Headings are UPPERCASE, bold, `letterSpacing` 3–6, glowing (`glowText` / `kit.heading`). Small labels are pink and letter-spaced. Body text is plain.
 - **Titles:** full-screen titles get a kicker line: kanji, then `  ·  `, then an English subtitle in caps.
 - **Motion:** no entrance tweens on screens that re-render on every click (menus, overlays), or they flicker. Moment screens (main menu, game over) can animate.

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { BALANCE } from "../../content/balance";
-import type { Rarity } from "../../content/augments";
+import type { Rarity } from "./rarity";
 import { loadoutDamageFactor, type Loadout } from "./items";
 
 /**

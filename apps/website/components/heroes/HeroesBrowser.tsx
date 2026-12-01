@@ -126,7 +126,7 @@ export function HeroesBrowser({ initialHeroId }: { readonly initialHeroId: V1Her
 
         <div className="space-y-3">
           <h3 className="font-display text-[10px] text-neon-cyan">— TALENT TREE —</h3>
-          <TalentTreeView key={tree.id} tree={tree} />
+          <TalentTreeView key={tree.id} treeId={tree.id} />
         </div>
 
         <p className="font-arcade text-lg text-muted-foreground">

@@ -5,7 +5,7 @@ import { MetaState } from "../state/MetaState";
 import { heroFacesetKey } from "../content/heroes";
 import { HUD_FONT_FAMILY, HUD_STYLE } from "../config/ui";
 
-/** Max health pips to render (talents and augments can add up to ~10). */
+/** Max health pips to render (talents and gear can add up to ~10). */
 const MAX_HEALTH_PIPS = 12;
 
 const STYLE = HUD_STYLE;

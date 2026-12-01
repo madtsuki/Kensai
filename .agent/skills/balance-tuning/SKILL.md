@@ -13,7 +13,7 @@ Difficulty is a curve: enemy toughness per floor against what a player can reach
 |------|---------------|
 | `packages/game/content/balance.ts` | `BALANCE`: every knob. `enemies` and `bosses` (campaign growth), `endless` (floors past `CAMPAIGN_FLOORS`), `encounters` (room budget, wave size), `tiers` |
 | `packages/game/config/scaling.ts` | Formulas reading those knobs: `enemyHpFloorMultiplier`, `bossHpFloorMultiplier`, `getEnemyHp`, `getBossHp`, `getEnemyDamage`, `tierDamage`, `effectDamageScale` |
-| `packages/game/config/balanceModel.ts` | The model: best-case player damage, health and armor per floor, read from hero stats, augments, talents and gear bases; `MODEL_ASSUMPTIONS`, `ENDLESS_TARGETS`, `floorBalance()`, `balanceTable()` |
+| `packages/game/config/balanceModel.ts` | The model: best-case player damage, health and armor per floor, read from hero stats, the spec's talents and gear bases; `MODEL_ASSUMPTIONS`, `ENDLESS_TARGETS`, `floorBalance()`, `balanceTable()` |
 | `packages/game/config/balanceModel.test.ts` | Guardrails for every v1 hero and tier, plus the curve snapshot |
 | `packages/game/config/__snapshots__/balance-curve.md` | The curve as markdown tables (generated; review its diff) |
 
@@ -25,7 +25,7 @@ Difficulty is a curve: enemy toughness per floor against what a player can reach
 - **Attack tempo** = `1 + endlessDepth × endless.attackTempoGrowth`, capped at `endless.maxAttackTempo`. Monster cooldown and recovery, and boss rests and pattern recoveries, are divided by it (`attackAtFloor`, `bossPhasesAtFloor`); wind-ups stay the same so telegraphs stay readable.
 - **Room size** stops growing after the campaign: the budget grows `endless.budgetPerFloor` per endless floor up to `endless.maxBudget`, and waves stay at `encounters.maxEnemiesPerWave`. Endless difficulty comes from enemy stats, not crowds (crowded rooms made deep floors lag).
 - **Effect damage** (Thorns, Volatile and other `damageInRadius` procs; burn, poison and bleed ticks) is × `effectDamageScale(floor)`: 1 through the campaign, then it follows enemy HP. Chain lightning already scales with the hit that triggers it.
-- **Player power** has a ceiling: augment stacks cap, talent trees are ~10 ranks, gear stays inside its tier's item levels. The model puts that ceiling at floor 6 (`MODEL_ASSUMPTIONS.augmentsMaxedByFloor`). After that, every bit of enemy growth is pure kill-time growth.
+- **Player power** has a ceiling: a run spends at most 20 talent points (a full spec path plus a dip), gear stays inside its tier's item levels. The model puts that ceiling at floor 6 (`MODEL_ASSUMPTIONS.talentsMaxedByFloor`). Endless HP grows slower than campaign HP (`endless.hpPerFloorShare`) to match. After that, every bit of enemy growth is pure kill-time growth.
 
 ## Targets (`ENDLESS_TARGETS`)
 
@@ -55,7 +55,7 @@ Change a target only on purpose (a design decision), never to make a failing tes
 
 ## When content changes
 
-New augments, talents, gear bases or heroes change the ceiling automatically (the model reads them). Run `balance` after any such change: a strong new augment can push early endless floors below the 0.35 floor, and a new hero is checked on every tier.
+New talents, gear bases or heroes change the ceiling automatically (the model reads them). Run `balance` after any such change: a strong new talent can push early endless floors below the 0.35 floor, and a new hero is checked on every tier.
 
 If you add a new kind of player power the model doesn't read (a new stat, a hook that adds damage), add it to `playerDamageAt` or `statAt` in `balanceModel.ts` in the same PR.
 

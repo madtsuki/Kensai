@@ -13,19 +13,21 @@ import { generateFloor, CAMPAIGN_FLOORS, MAX_FLOOR } from "../shared/dungeon/gen
 import type { FloorPlan } from "../shared/dungeon/types";
 import { findRoom } from "../shared/dungeon/generateFloor";
 import { computeScore } from "../shared/scoring";
-import type { AugmentPick, RoomLog, RunLog } from "../shared/runLog";
+import type { RoomLog, RunLog } from "../shared/runLog";
 import { DEFAULT_HERO_PROFILE } from "../content/heroes";
 import type { HeroProfile } from "../content/types";
 import {
   DEFAULT_TALENT_TREE_ID,
   getTalentNode,
   getTalentTree,
-  isTalentUnlocked,
+  TALENT_POINT_CAP,
   talentModifiers,
+  treeNodes,
   xpForNextLevel,
   type TalentTree,
 } from "../content/talents";
-import { augmentModifiers, getAugment, type AugmentDefinition } from "../content/augments";
+import { applySpend, canSpend, EMPTY_BUILD, resolveSpec, type SpendCheck, type TalentBuild, type TalentSpend } from "../content/talentRules";
+import type { AbilityId } from "../content/abilities";
 import {
   createInitialCounters,
   type RunCounterKey,
@@ -54,6 +56,8 @@ export interface StartRunOptions {
   readonly loadout?: Loadout;
   /** Standard or daily; daily runs wear no gear. Defaults to standard. */
   readonly mode?: RunMode;
+  /** The talent path picked in hero select; unknown or missing falls back to the tree's first path. */
+  readonly spec?: string;
 }
 
 export interface BankedFloor {
@@ -99,13 +103,15 @@ export class RunState {
   private gold = 0;
   private counters = createInitialCounters();
   private readonly talentTree: TalentTree;
-  private talents = new Map<string, number>();
+  readonly spec: string;
+  private talentBuild: TalentBuild = EMPTY_BUILD;
+  private readonly talentSpends: TalentSpend[] = [];
   private talentPoints = 0;
+  /** Points earned so far (level-ups and debug grants), capped at TALENT_POINT_CAP. */
+  private talentPointsEarned = 0;
   private level = 1;
   private xp = 0;
-  private augments = new Map<string, number>();
   private shield = 0;
-  private shopRerolls = 0;
   private floor = 1;
   private floorPlan: FloorPlan;
   private floorKills = 0;
@@ -120,7 +126,6 @@ export class RunState {
   private fightingRoomsCleared = 0;
   private damageTaken = 0;
   private readonly roomLog: MutableRoomLog[] = [];
-  private readonly augmentPicks: AugmentPick[] = [];
   private bossesKilled = 0;
   private victory = false;
   /** Debug tools touched this run: it is never submitted for a score. */
@@ -140,6 +145,7 @@ export class RunState {
     this.runId = options.runId;
     this.rng = createRunRng(options.seed ?? generateSeed());
     this.talentTree = getTalentTree(options.hero.talentTreeId ?? DEFAULT_TALENT_TREE_ID);
+    this.spec = resolveSpec(this.talentTree, options.spec);
     this.startedAt = now;
     this.floorStartedAt = now;
     this.tier = clampTier(options.tier ?? 1);
@@ -416,33 +422,67 @@ export class RunState {
   }
 
   getTalentRank(id: string): number {
-    return this.talents.get(id) ?? 0;
+    return this.talentBuild.ranks.get(id) ?? 0;
   }
 
   getTalentRanks(): ReadonlyMap<string, number> {
-    return this.talents;
+    return this.talentBuild.ranks;
   }
 
-  /** True when the node exists, is unlocked, not maxed, and a point is available. */
+  getTalentBuild(): TalentBuild {
+    return this.talentBuild;
+  }
+
+  /** The side picked on a choice node, if any. */
+  getTalentChoice(nodeId: string): string | undefined {
+    return this.talentBuild.choices.get(nodeId);
+  }
+
+  /** Whether a point can go into the node now, and why not (talentRules.ts). */
+  checkTalentSpend(id: string, choiceId?: string): SpendCheck {
+    return canSpend(this.talentTree, this.spec, this.talentBuild, id, choiceId, this.talentPoints);
+  }
+
+  /** True when a point can go into the node (for choice nodes: into either side). */
   canSpendTalent(id: string): boolean {
     const node = getTalentNode(this.talentTree, id);
-    if (node === undefined || this.talentPoints < 1) return false;
-    return this.getTalentRank(id) < node.maxRanks && isTalentUnlocked(node, this.talents);
+    if (node === undefined) return false;
+    if (node.kind === "choice") return node.options.some((option) => this.checkTalentSpend(id, option.id).ok);
+    return this.checkTalentSpend(id).ok;
   }
 
+  /** Points left to earn this run before the cap. */
+  getTalentPointsToEarn(): number {
+    return TALENT_POINT_CAP - this.talentPointsEarned;
+  }
+
+  /** One more point, unless the run already earned the cap. */
   addTalentPoint(): void {
+    if (this.talentPointsEarned >= TALENT_POINT_CAP) return;
+    this.talentPointsEarned += 1;
     this.talentPoints += 1;
     EventBus.emit("game-state-changed");
   }
 
-  spendTalentPoint(id: string): boolean {
+  /** Spend a point; `choiceId` picks the side of a choice node. Logged for server validation. */
+  spendTalentPoint(id: string, choiceId?: string): boolean {
     const node = getTalentNode(this.talentTree, id);
-    if (node === undefined || !this.canSpendTalent(id)) return false;
-    const nextRank = this.getTalentRank(id) + 1;
+    if (node === undefined || !this.checkTalentSpend(id, choiceId).ok) return false;
+    this.talentBuild = applySpend(this.talentBuild, id, choiceId);
     this.talentPoints -= 1;
-    this.talents.set(id, nextRank);
-    this.setModifiersFrom(`talent:${id}`, talentModifiers(node, nextRank));
+    this.talentSpends.push(choiceId === undefined ? { nodeId: id, level: this.level } : { nodeId: id, choiceId, level: this.level });
+    this.setModifiersFrom(`talent:${id}`, talentModifiers(node, this.getTalentRank(id)));
+    EventBus.emit("talents-changed");
+    EventBus.emit("game-state-changed");
     return true;
+  }
+
+  /** The capstone ability learned this run, if any. */
+  getAbility(): AbilityId | null {
+    for (const node of treeNodes(this.talentTree)) {
+      if (node.kind === "ability" && this.getTalentRank(node.id) > 0) return node.ability;
+    }
+    return null;
   }
 
   // ---- XP and levels -------------------------------------------------------
@@ -466,42 +506,14 @@ export class RunState {
     while (this.xp >= xpForNextLevel(this.level)) {
       this.xp -= xpForNextLevel(this.level);
       this.level += 1;
-      this.talentPoints += 1;
+      if (this.talentPointsEarned < TALENT_POINT_CAP) {
+        this.talentPointsEarned += 1;
+        this.talentPoints += 1;
+      }
       gained += 1;
     }
     EventBus.emit("game-state-changed");
     return gained;
-  }
-
-  // ---- Augments --------------------------------------------------------------
-
-  getAugments(): ReadonlyMap<string, number> {
-    return this.augments;
-  }
-
-  getAugmentStacks(id: string): number {
-    return this.augments.get(id) ?? 0;
-  }
-
-  /** Add one stack. Returns false for unknown or maxed augments. */
-  addAugment(id: string): boolean {
-    const augment: AugmentDefinition | undefined = getAugment(id);
-    if (augment === undefined) return false;
-    const stacks = this.getAugmentStacks(id);
-    if (stacks >= augment.maxStacks) return false;
-    this.augments.set(id, stacks + 1);
-    this.augmentPicks.push({ augmentId: id, floor: this.floor, roomId: this.currentRoomId });
-    this.setModifiersFrom(`augment:${id}`, augmentModifiers(augment, stacks + 1));
-    EventBus.emit("augments-changed");
-    return true;
-  }
-
-  getShopRerolls(): number {
-    return this.shopRerolls;
-  }
-
-  recordShopReroll(): void {
-    this.shopRerolls += 1;
   }
 
   // ---- Shield ----------------------------------------------------------------
@@ -750,7 +762,7 @@ export class RunState {
   toRunLog(): RunLog {
     return {
       rooms: this.roomLog.map((entry) => ({ ...entry, medals: [...entry.medals] })),
-      augments: [...this.augmentPicks],
+      talents: [...this.talentSpends],
       bossesKilled: this.bossesKilled,
       floorReached: this.floor,
       floorsCleared: this.floorsCleared,

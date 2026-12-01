@@ -1,109 +1,110 @@
 import { describe, expect, it } from "vitest";
-import { formatTalentRanks, formatTalentValue, getTalentValue, isTalentUnlocked, TALENT_GRID_COLUMNS, TALENT_TREES, talentModifiers, xpForNextLevel } from "./talents";
-import { AUGMENTS, augmentModifiers, augmentPrice, getAugment, RARITIES } from "./augments";
+import {
+  describeTalent,
+  formatTalentRanks,
+  formatTalentValue,
+  getTalentValue,
+  pathAbility,
+  TALENT_POINT_CAP,
+  TALENT_TREES,
+  talentIconPaths,
+  talentModifiers,
+  TIER_GATES,
+  treeNodes,
+  xpForNextLevel,
+  type StatTalentNode,
+} from "./talents";
+import { ABILITY_IDS } from "./abilities";
 import { DEFAULT_HERO_PROFILE, HERO_PROFILES } from "./heroes";
 import { ALL_ENEMY_PROFILES } from "./enemies";
 import { STAT_IDS } from "../core/stats";
 
+function statNode(treeId: string, nodeId: string): StatTalentNode {
+  const node = treeNodes(TALENT_TREES[treeId] ?? { id: "", name: "", paths: [{ id: "", name: "", description: "", nodes: [] }, { id: "", name: "", description: "", nodes: [] }] }).find((candidate) => candidate.id === nodeId);
+  if (node?.kind !== "stat") throw new Error(`missing stat node ${nodeId}`);
+  return node;
+}
+
 describe("talent trees", () => {
   for (const tree of Object.values(TALENT_TREES)) {
-    it(`${tree.id}: nodes are valid and reachable`, () => {
-      const ids = new Set(tree.nodes.map((node) => node.id));
-      expect(ids.size).toBe(tree.nodes.length);
-      for (const node of tree.nodes) {
-        expect(node.values).toHaveLength(node.maxRanks);
-        expect(STAT_IDS).toContain(node.stat);
-        for (const requirement of node.requires) {
-          expect(ids.has(requirement)).toBe(true);
-          const required = tree.nodes.find((candidate) => candidate.id === requirement);
-          expect(required?.tier ?? 99).toBeLessThan(node.tier);
+    it(`${tree.id}: has two paths of 16 points, each ending in its own ability`, () => {
+      const ids = treeNodes(tree).map((node) => node.id);
+      expect(new Set(ids).size).toBe(ids.length);
+      expect(tree.paths).toHaveLength(2);
+      const abilities = tree.paths.map((path) => pathAbility(path));
+      expect(new Set(abilities).size).toBe(2);
+      for (const path of tree.paths) {
+        expect(path.nodes.reduce((sum, node) => sum + node.maxRanks, 0)).toBe(16);
+        // Each tier is reachable with the points the tiers above it hold.
+        for (const node of path.nodes) {
+          const above = path.nodes.filter((candidate) => candidate.tier < node.tier).reduce((sum, candidate) => sum + candidate.maxRanks, 0);
+          expect(above).toBeGreaterThanOrEqual(TIER_GATES[node.tier]);
         }
-        if (node.tier === 1) expect(node.requires).toHaveLength(0);
+        expect(path.nodes.filter((node) => node.kind === "ability").map((node) => node.tier)).toEqual([5]);
+        expect(path.nodes.filter((node) => node.kind === "choice").map((node) => node.tier)).toEqual([3]);
       }
-      expect(tree.nodes.length).toBeGreaterThanOrEqual(9);
+      // A full path plus a dip, never everything.
+      expect(TALENT_POINT_CAP).toBeLessThan(treeNodes(tree).reduce((sum, node) => sum + node.maxRanks, 0));
     });
 
-    it(`${tree.id}: lays out on the grid with arrows that never pass through another talent`, () => {
-      const cells = new Set(tree.nodes.map((node) => `${node.tier}:${node.column}`));
-      expect(cells.size).toBe(tree.nodes.length);
-      for (const node of tree.nodes) {
-        expect(node.column).toBeGreaterThanOrEqual(0);
-        expect(node.column).toBeLessThan(TALENT_GRID_COLUMNS);
-        expect(node.icon).toMatch(/^Ui\/Skill Icon\/.+\.png$/);
-        for (const requirement of node.requires) {
-          const required = tree.nodes.find((candidate) => candidate.id === requirement);
-          if (required === undefined) throw new Error("missing node");
-          // Arrows go straight down, or one column across between adjacent tiers.
-          if (required.column === node.column) {
-            for (let tier = required.tier + 1; tier < node.tier; tier += 1) expect(cells.has(`${tier}:${node.column}`)).toBe(false);
-          } else {
-            expect(node.tier - required.tier).toBe(1);
-            expect(Math.abs(node.column - required.column)).toBe(1);
+    it(`${tree.id}: nodes are valid and lay out on the two-column grid`, () => {
+      for (const path of tree.paths) {
+        const cells = new Set(path.nodes.map((node) => `${node.tier}:${node.column}`));
+        expect(cells.size).toBe(path.nodes.length);
+        for (const node of path.nodes) {
+          expect(node.icon).toMatch(/^Ui\/Skill Icon\/.+\.png$/);
+          expect(describeTalent(node, 1).length).toBeGreaterThan(0);
+          switch (node.kind) {
+            case "stat":
+              expect(node.values).toHaveLength(node.maxRanks);
+              expect(STAT_IDS).toContain(node.stat);
+              break;
+            case "effect":
+              expect(node.rankDescriptions).toHaveLength(node.maxRanks);
+              break;
+            case "choice":
+            case "ability":
+              expect(node.maxRanks).toBe(1);
+              expect(node.column).toBe(0.5);
+              break;
+            default: {
+              const exhaustiveCheck: never = node;
+              throw new Error(`Unhandled talent node: ${JSON.stringify(exhaustiveCheck)}`);
+            }
           }
         }
       }
     });
   }
 
-  it("formats talent values for players", () => {
-    const swift = TALENT_TREES["ninja"]?.nodes.find((node) => node.id === "swift");
-    const health = TALENT_TREES["ninja"]?.nodes.find((node) => node.id === "extra_health");
-    if (swift === undefined || health === undefined) throw new Error("missing node");
-    expect(formatTalentValue(swift, 1)).toBe("+10%");
-    expect(formatTalentRanks(swift)).toBe("+10% / +22% / +40%");
-    expect(formatTalentValue(health, 2)).toBe("+2");
+  it("uses every ability once", () => {
+    const used = Object.values(TALENT_TREES).flatMap((tree) => tree.paths.map((path) => pathAbility(path)));
+    expect([...used].sort()).toEqual([...ABILITY_IDS].sort());
   });
 
-  it("locks nodes until a prerequisite has a rank", () => {
-    const tree = TALENT_TREES["ninja"];
-    const bladeDance = tree?.nodes.find((node) => node.id === "blade_dance");
-    if (bladeDance === undefined) throw new Error("missing node");
-    expect(isTalentUnlocked(bladeDance, new Map())).toBe(false);
-    expect(isTalentUnlocked(bladeDance, new Map([["swift", 1]]))).toBe(true);
+  it("loads every icon (nodes, choice sides, abilities)", () => {
+    expect(talentIconPaths()).toContain("Ui/Skill Icon/Spell/Necromancy.png");
+    expect(talentIconPaths()).toContain("Ui/Skill Icon/Spell/BookPlant.png");
+  });
+
+  it("formats talent values for players", () => {
+    const fleet = statNode("ninja", "fleet");
+    const hardy = statNode("ninja", "hardy");
+    expect(formatTalentValue(fleet, 1)).toBe("+8%");
+    expect(formatTalentRanks(fleet)).toBe("+8% / +16% / +25%");
+    expect(formatTalentValue(hardy, 2)).toBe("+2");
   });
 
   it("rank 0 contributes nothing and ranks clamp at max", () => {
-    const swift = TALENT_TREES["ninja"]?.nodes.find((node) => node.id === "swift");
-    if (swift === undefined) throw new Error("missing node");
-    expect(talentModifiers(swift, 0)).toEqual([]);
-    expect(getTalentValue(swift, 99)).toBe(getTalentValue(swift, swift.maxRanks));
+    const fleet = statNode("ninja", "fleet");
+    expect(talentModifiers(fleet, 0)).toEqual([]);
+    expect(getTalentValue(fleet, 99)).toBe(getTalentValue(fleet, fleet.maxRanks));
   });
 
   it("needs more XP for each level", () => {
     for (let level = 1; level < 20; level += 1) {
       expect(xpForNextLevel(level + 1)).toBeGreaterThan(xpForNextLevel(level));
     }
-  });
-});
-
-describe("augments", () => {
-  it("has about 25 unique, valid definitions", () => {
-    expect(AUGMENTS.length).toBeGreaterThanOrEqual(25);
-    expect(new Set(AUGMENTS.map((augment) => augment.id)).size).toBe(AUGMENTS.length);
-    for (const augment of AUGMENTS) {
-      expect(augment.maxStacks).toBeGreaterThan(0);
-      expect(augment.tags.length).toBeGreaterThan(0);
-      expect(augment.stats !== undefined || augment.hooks !== undefined).toBe(true);
-      for (const bonus of augment.stats ?? []) expect(STAT_IDS).toContain(bonus.stat);
-    }
-  });
-
-  it("covers every rarity", () => {
-    for (const rarity of RARITIES) {
-      expect(AUGMENTS.some((augment) => augment.rarity === rarity)).toBe(true);
-    }
-  });
-
-  it("scales stat bonuses with stacks", () => {
-    const vitality = getAugment("vitality");
-    if (vitality === undefined) throw new Error("missing augment");
-    expect(augmentModifiers(vitality, 3)).toEqual([{ stat: "maxHealth", kind: "flat", value: 3, source: "augment:vitality" }]);
-    expect(augmentModifiers(vitality, 0)).toEqual([]);
-  });
-
-  it("prices rise with rarity and floor", () => {
-    expect(augmentPrice("rare", 1)).toBeGreaterThan(augmentPrice("common", 1));
-    expect(augmentPrice("common", 3)).toBeGreaterThan(augmentPrice("common", 1));
   });
 });
 

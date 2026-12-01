@@ -106,7 +106,7 @@ export default function ProfilePage() {
       <Card>
         <CardHeader>
           <CardTitle>Unlocks</CardTitle>
-          <CardDescription>Spend souls on new heroes, augment pools, wider drafts and skins. Unlocks add no stat power; loot does, on standard runs only.</CardDescription>
+          <CardDescription>Spend souls on new heroes and skins. Unlocks add no stat power; loot does, on standard runs only.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           {message && <p className="text-sm text-destructive">{message}</p>}

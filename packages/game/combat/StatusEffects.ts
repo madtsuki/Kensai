@@ -1,8 +1,8 @@
 /**
- * Damage-over-time and slow effects on enemies. Phaser-free: the scene calls
+ * Damage-over-time, slow and stun effects on enemies. Phaser-free: the scene calls
  * `tick` every frame with the elapsed milliseconds and applies the damage it returns.
  */
-export const STATUS_KINDS = ["burn", "poison", "bleed", "slow"] as const;
+export const STATUS_KINDS = ["burn", "poison", "bleed", "slow", "stun"] as const;
 export type StatusKind = (typeof STATUS_KINDS)[number];
 
 export interface StatusRule {
@@ -20,6 +20,8 @@ export const STATUS_RULES: Readonly<Record<StatusKind, StatusRule>> = {
   poison: { damagePerTick: 0.5, tickMs: 400, durationMs: 3000, maxStacks: 5, speedMultiplier: 1 },
   bleed: { damagePerTick: 1, tickMs: 600, durationMs: 3000, maxStacks: 3, speedMultiplier: 1 },
   slow: { damagePerTick: 0, tickMs: 1000, durationMs: 1500, maxStacks: 1, speedMultiplier: 0.55 },
+  /** Monsters stop moving and attacking (Monster.preUpdate); bosses only stop moving. */
+  stun: { damagePerTick: 0, tickMs: 1500, durationMs: 1500, maxStacks: 1, speedMultiplier: 0 },
 };
 
 interface ActiveStatus {
@@ -54,6 +56,11 @@ export class StatusEffectSet {
 
   has(kind: StatusKind): boolean {
     return this.active.has(kind);
+  }
+
+  /** Any effect at all (Opportunist). */
+  hasAny(): boolean {
+    return this.active.size > 0;
   }
 
   stacks(kind: StatusKind): number {

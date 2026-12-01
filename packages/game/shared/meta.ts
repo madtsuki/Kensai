@@ -5,7 +5,6 @@
  * stay gear-free, so the daily board is an equal start for everyone.
  */
 import { MEDALS, medalCount, type MedalCounts, type MedalId } from "./medals";
-import { AUGMENTS_ENABLED } from "../config/features";
 import { V1_HERO_IDS } from "../content/heroes";
 
 export interface RunSummary {
@@ -27,7 +26,7 @@ export function soulsForRun(summary: RunSummary): number {
   return Math.max(0, souls);
 }
 
-export const UNLOCK_KINDS = ["hero", "draftChoice", "augmentPool", "skin"] as const;
+export const UNLOCK_KINDS = ["hero", "skin"] as const;
 export type UnlockKind = (typeof UNLOCK_KINDS)[number];
 
 export interface UnlockDefinition {
@@ -39,8 +38,6 @@ export interface UnlockDefinition {
   /** For skins: the hero this skin applies to and the pack character it uses. */
   readonly heroId?: string;
   readonly characterId?: string;
-  /** For augment pools: augment ids added to the draft pool. */
-  readonly augments?: readonly string[];
   /**
    * Exclusive unlocks are never sold: earning this many of the medal (lifetime,
    * unflagged runs) grants it after a hold (apps/website/lib/rewards.ts). `cost` is unused.
@@ -52,23 +49,6 @@ export const UNLOCKS: readonly UnlockDefinition[] = [
   { id: "hero:Cavegirl", kind: "hero", name: "Cavegirl", description: "Unlock the archer hero and her hunter talent tree.", cost: 40, heroId: "Cavegirl" },
   { id: "hero:Hero", kind: "hero", name: "Hero", description: "Unlock the brawler hero and his Way of the Fist talent tree.", cost: 60, heroId: "Hero" },
   { id: "hero:Monk", kind: "hero", name: "Monk", description: "Unlock the martial artist and his Way of the Lotus talent tree.", cost: 80, heroId: "Monk" },
-  { id: "draft:extra_choice", kind: "draftChoice", name: "Wider Draft", description: "Augment drafts offer 4 choices instead of 3.", cost: 80 },
-  {
-    id: "pool:arcane",
-    kind: "augmentPool",
-    name: "Arcane Arts",
-    description: "Adds Chain Lightning, Volatile and Phantom Trail to the draft pool.",
-    cost: 60,
-    augments: ["chain_lightning", "volatile", "phantom_trail"],
-  },
-  {
-    id: "pool:legends",
-    kind: "augmentPool",
-    name: "Legends",
-    description: "Adds the legendary augments Executioner and Second Wind to the pool.",
-    cost: 120,
-    augments: ["executioner", "second_wind"],
-  },
   { id: "skin:NinjaRed", kind: "skin", name: "Red Ninja", description: "Shadow Ninja skin.", cost: 30, heroId: "NinjaDark", characterId: "NinjaRed" },
   { id: "skin:NinjaBlue", kind: "skin", name: "Blue Ninja", description: "Shadow Ninja skin.", cost: 30, heroId: "NinjaDark", characterId: "NinjaBlue" },
   { id: "skin:EggBoy", kind: "skin", name: "Egg Boy", description: "Cavegirl skin.", cost: 30, heroId: "Cavegirl", characterId: "EggBoy" },
@@ -100,15 +80,11 @@ export function isPurchasable(unlock: UnlockDefinition): boolean {
 }
 
 /**
- * Shown and sold right now: augment unlocks wait while augments are paused
- * (AUGMENTS_ENABLED), and hero and skin unlocks only for the v1 heroes. Players
+ * Shown and sold right now: hero and skin unlocks only for the v1 heroes. Players
  * keep what they already own; the catalog entries stay.
  */
 export function isUnlockOffered(unlock: UnlockDefinition): boolean {
   switch (unlock.kind) {
-    case "draftChoice":
-    case "augmentPool":
-      return AUGMENTS_ENABLED;
     case "hero":
     case "skin":
       return V1_HERO_IDS.some((heroId) => heroId === unlock.heroId);
@@ -136,18 +112,23 @@ export function getUnlock(id: string): UnlockDefinition | undefined {
   return UNLOCKS_BY_ID.get(id);
 }
 
-/** Augments that stay out of drafts until an augment-pool unlock adds them. */
-export const LOCKED_AUGMENT_IDS: ReadonlySet<string> = new Set(
-  UNLOCKS.flatMap((unlock) => (unlock.kind === "augmentPool" ? unlock.augments ?? [] : []))
-);
+/**
+ * Unlocks that left the game with augments (talent trees v2): the souls they cost
+ * go back to the players who bought them (apps/website/lib/retiredUnlocks.ts).
+ */
+export const RETIRED_UNLOCKS: readonly { readonly id: string; readonly cost: number }[] = [
+  { id: "draft:extra_choice", cost: 80 },
+  { id: "pool:arcane", cost: 60 },
+  { id: "pool:legends", cost: 120 },
+];
 
-export function isAugmentAvailable(augmentId: string, unlocks: readonly string[]): boolean {
-  if (!LOCKED_AUGMENT_IDS.has(augmentId)) return true;
-  return unlocks.some((unlockId) => getUnlock(unlockId)?.augments?.includes(augmentId) ?? false);
-}
-
-export function draftChoiceCount(unlocks: readonly string[]): number {
-  return unlocks.includes("draft:extra_choice") ? 4 : 3;
+/** Souls owed back for the retired unlocks in a list, and the list without them. */
+export function retiredUnlockRefund(unlocks: readonly string[]): { readonly souls: number; readonly unlocks: string[] } {
+  const retired = RETIRED_UNLOCKS.filter((unlock) => unlocks.includes(unlock.id));
+  return {
+    souls: retired.reduce((total, unlock) => total + unlock.cost, 0),
+    unlocks: unlocks.filter((id) => !retired.some((unlock) => unlock.id === id)),
+  };
 }
 
 /** Heroes that start unlocked. */

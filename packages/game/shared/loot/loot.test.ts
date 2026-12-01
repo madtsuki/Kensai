@@ -67,7 +67,9 @@ describe("catalog", () => {
       expect(ARMOR_SLOTS).toContain(armor.slot);
       expect(armor.lines.some((line) => line.stat === "armor")).toBe(true);
     }
-    for (const weapon of WEAPON_BASES) expect(weapon.lines.some((line) => line.stat === "meleeDamage")).toBe(true);
+    // Every weapon carries damage for one attack style: melee for brawlers, ranged for throwers.
+    for (const weapon of WEAPON_BASES) expect(weapon.lines.some((line) => line.stat === "meleeDamage" || line.stat === "rangedDamage")).toBe(true);
+    expect(WEAPON_BASES.some((weapon) => weapon.lines.some((line) => line.stat === "rangedDamage"))).toBe(true);
   });
 
   it("describes every relic at low and high power", () => {

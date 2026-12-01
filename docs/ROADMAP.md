@@ -30,7 +30,7 @@ Cross-cutting issues (#14 to #20) get their own stacked PRs after the phases.
 | **Floor** | One generated dungeon level (graph of rooms) ending in a boss room. |
 | **Room template** | Hand-made room layout (walls, doors, spawn markers, props). |
 | **Talent** | Per-hero tree node; points come from leveling up during a run. Resets each run. |
-| **Augment** | Random drafted modifier (pick 1 of 3) with rarity and tags. Resets each run. |
+| **Augment** | Removed in talent trees v2: their effects became talent nodes (`docs/TALENT_TREE_PLAN.md`). |
 | **Gold** | In-run currency for shop rooms. |
 | **Souls** | Persistent meta currency earned per run; spent on unlocks. |
 

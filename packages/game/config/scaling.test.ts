@@ -47,11 +47,14 @@ describe("enemy scaling", () => {
     expect(tierDamage(0, 5, 1)).toBe(0);
   });
 
-  it("compounds HP and grows damage on endless floors past the campaign", () => {
-    const tough = makeEnemyProfile({ stats: { baseHp: 10, speed: 1, damage: 1, points: 1 } });
-    const linearStep = getEnemyHp(3, tough) - getEnemyHp(2, tough);
-    expect(getEnemyHp(5, tough) - getEnemyHp(4, tough)).toBeGreaterThan(linearStep);
-    expect(getBossHp(6, 100)).toBeGreaterThan(getBossHp(3, 100) * 1.5);
+  it("keeps growing HP on endless floors, slower than in the campaign, and grows damage", () => {
+    const tough = makeEnemyProfile({ stats: { baseHp: 100, speed: 1, damage: 1, points: 1 } });
+    const campaignStep = getEnemyHp(3, tough) - getEnemyHp(2, tough);
+    const endlessStep = getEnemyHp(5, tough) - getEnemyHp(4, tough);
+    expect(endlessStep).toBeGreaterThan(0);
+    expect(endlessStep).toBeLessThan(campaignStep);
+    expect(getEnemyHp(MAX_FLOOR, tough)).toBeGreaterThan(getEnemyHp(CAMPAIGN_FLOORS, tough) * 3);
+    expect(getBossHp(6, 100)).toBeGreaterThan(getBossHp(3, 100));
     expect(tierDamage(getEnemyDamage(11, 1), 1, 11)).toBeGreaterThan(tierDamage(getEnemyDamage(3, 1), 1, 3));
   });
 

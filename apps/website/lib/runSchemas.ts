@@ -10,6 +10,8 @@ export const startRunSchema = z.object({
   /** Ignored for daily runs (always tier 1, no gear). */
   tier: tierSchema.default(MIN_TIER),
   loadout: loadoutRequestSchema,
+  /** Talent path picked in hero select; unknown or missing becomes the hero's first path. */
+  spec: z.string().max(40).optional(),
 });
 
 /** The client sends only the log; the server computes the score. */

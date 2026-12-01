@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { createRng, type Rng } from "../../core/rng";
-import { RARITIES, type Rarity } from "../../content/augments";
+import { RARITIES, type Rarity } from "./rarity";
 import { BALANCE } from "../../content/balance";
 import { isBossId } from "../../content/bosses";
 import type { FloorPlan, RoomPlan } from "../dungeon/types";

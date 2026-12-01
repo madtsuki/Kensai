@@ -1,5 +1,5 @@
 /**
- * Typed gameplay hooks. Augments and talents with behavior subscribe here.
+ * Typed gameplay hooks. Talents and items with behavior subscribe here.
  * Unlike EventBus (React <-> Phaser and scene <-> UI), hooks are per run and
  * run synchronously in priority order, so effects are deterministic.
  */
@@ -30,6 +30,15 @@ export interface RoomContext {
   readonly roomType: string;
 }
 
+export interface MeleeSwingContext {
+  /** 0, 1, 2: the step of the combo (2 is the heavy third hit). */
+  readonly comboIndex: number;
+  readonly x: number;
+  readonly y: number;
+  /** Damage of the swing before crits. */
+  readonly damage: number;
+}
+
 export interface PickupContext {
   readonly kind: string;
   readonly amount: number;
@@ -44,6 +53,7 @@ export interface GameplayHookMap {
   onRoomClear: RoomContext;
   onFloorStart: { readonly floor: number };
   onPickup: PickupContext;
+  onMeleeSwing: MeleeSwingContext;
 }
 
 export type HookName = keyof GameplayHookMap;
@@ -85,6 +95,7 @@ export class GameplayHooks {
     add("onRoomClear");
     add("onFloorStart");
     add("onPickup");
+    add("onMeleeSwing");
     return () => removers.forEach((remove) => remove());
   }
 

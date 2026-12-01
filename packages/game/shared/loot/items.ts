@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { RARITIES } from "../../content/augments";
+import { RARITIES } from "./rarity";
 import { BALANCE } from "../../content/balance";
 import type { StatModifier } from "../../core/stats";
 import {
@@ -22,7 +22,7 @@ const MAX_ITEM_LEVEL = 10_000;
 
 const qualitySchema = z.number().min(0).max(1);
 
-/** Item rarities: the augment rarities plus Mythic (fixed supply, numbered copies). */
+/** Item rarities: common to legendary plus Mythic (fixed supply, numbered copies). */
 export const ITEM_RARITIES = [...RARITIES, "mythic"] as const;
 export type ItemRarity = (typeof ITEM_RARITIES)[number];
 

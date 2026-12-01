@@ -4,6 +4,9 @@ import { medalCountsSchema, type MedalCounts } from "../shared/medals";
 import { itemInstanceSchema, itemRollSchema, type ItemInstance, type ItemRoll } from "../shared/loot/items";
 import { ITEM_SLOTS, type ItemSlot } from "../shared/loot/catalog";
 import { clampTier } from "../shared/loot/tiers";
+import { getHeroProfile } from "../content/heroes";
+import { DEFAULT_TALENT_TREE_ID, getTalentTree } from "../content/talents";
+import { resolveSpec } from "../content/talentRules";
 
 /** Storage abstraction so MetaState runs in tests and on the server without localStorage. */
 export interface KeyValueStorage {
@@ -34,6 +37,8 @@ export const metaSnapshotSchema = z.object({
   bestScore: z.number().int().min(0),
   /** Selected cosmetic skin per hero: heroId -> pack character id. */
   skins: z.record(z.string(), z.string()).default({}),
+  /** Talent spec (path id) picked per hero in hero select: heroId -> path id. */
+  specs: z.record(z.string(), z.string()).default({}),
   /** First-run tutorial completed. */
   tutorialDone: z.boolean().default(false),
   /** Lifetime medals from the server profile (progress toward exclusive unlocks). */
@@ -73,6 +78,7 @@ export function createEmptyMeta(): MetaSnapshot {
     runsPlayed: 0,
     bestScore: 0,
     skins: {},
+    specs: {},
     tutorialDone: false,
     medalTotals: {},
     items: [],
@@ -143,6 +149,7 @@ export class MetaState {
       ...this.snapshot,
       unlocks: [...this.snapshot.unlocks],
       skins: { ...this.snapshot.skins },
+      specs: { ...this.snapshot.specs },
       items: [...this.snapshot.items],
       equipped: { ...this.snapshot.equipped },
     };
@@ -151,6 +158,17 @@ export class MetaState {
   /** Character id to draw for a hero: its selected skin, or the hero itself. */
   getSkin(heroId: string): string {
     return this.snapshot.skins[heroId] ?? heroId;
+  }
+
+  /** The talent path picked for a hero (its tree's first path until one is picked). */
+  getSpec(heroId: string): string {
+    const tree = getTalentTree(getHeroProfile(heroId)?.talentTreeId ?? DEFAULT_TALENT_TREE_ID);
+    return resolveSpec(tree, this.snapshot.specs[heroId]);
+  }
+
+  selectSpec(heroId: string, spec: string): void {
+    this.snapshot.specs = { ...this.snapshot.specs, [heroId]: spec };
+    this.persist();
   }
 
   isTutorialDone(): boolean {

@@ -15,7 +15,7 @@ Kensai has one look: neon on near-black, as on the main menu, the HUD and the ga
 - **Colors come from `NEON`** (and the `*_STYLE` objects) in `packages/game/config/ui.ts`. No raw `0xRRGGBB` / `"#rrggbb"` in `ui/` or `scenes/`: ESLint fails the build (`packages/game/eslint.config.mjs`). Only black and white are allowed (shadows, highlights). `DungeonScene` (world-space tints and telegraphs) is the one exception. Need a new color? Add a named token to `NEON` or the screen's `*_STYLE`, in the palette's family.
 - **Build with the kits, not raw rectangles:**
   - Full-screen menus (hero select, Armory, Records, Settings, anything new off the main menu): `MenuScreenKit`. It draws the calm neon backdrop (call `kit.update(time, delta)` from the scene's `update()`), `title(title, subtitle, kicker)`, `tabs`, `row`, `panel`, `pager`, `message`, `back`.
-  - Modal cards over the game or menu (pause, draft, talents, controls, leaderboard, revive): `OverlayKit`. Use `card(width, height, accent)`, `heading`, `label`, `panel`, `button(…, color)`, `chip(…, active, …)`.
+  - Modal cards over the game or menu (pause, talents, controls, leaderboard, revive): `OverlayKit`. Use `card(width, height, accent)`, `heading`, `label`, `panel`, `button(…, color)`, `chip(…, active, …)`.
   - Anything else: the primitives in `packages/game/ui/neon.ts` (`drawPanel`, `drawCorners`, `glowText`, `drawSlash`, `hexToColor`).
 - **Vocabulary:**
   - Panels are the dark purple gradient with a 1px frame.

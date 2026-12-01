@@ -4,8 +4,8 @@ import type { FloorPlan } from "@kensai/game/shared/dungeon/types";
 
 /**
  * A run's stored seed never leaves the server. The client gets seeds derived
- * from it with a server secret: one for its own random streams (combat, loot,
- * drafts) and one per floor, revealed floor by floor as checkpoints show the
+ * from it with a server secret: one for its own random streams (combat, loot)
+ * and one per floor, revealed floor by floor as checkpoints show the
  * previous boss cleared. Without the secret, later floors can't be generated
  * ahead of time.
  */
