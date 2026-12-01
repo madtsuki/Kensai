@@ -13,9 +13,9 @@ export interface ComboStep {
 }
 
 export const COMBO_STEPS: readonly ComboStep[] = [
-  { index: 0, damageMultiplier: 1, arc: Math.PI * 0.6, radius: 38, fxKey: "fx-slash", knockback: 120, recoveryMs: 260 },
-  { index: 1, damageMultiplier: 1, arc: Math.PI * 0.6, radius: 38, fxKey: "fx-slash-curved", knockback: 120, recoveryMs: 260 },
-  { index: 2, damageMultiplier: 1.75, arc: Math.PI * 0.9, radius: 46, fxKey: "fx-slash-double", knockback: 260, recoveryMs: 420 },
+  { index: 0, damageMultiplier: 1, arc: Math.PI * 0.6, radius: 48, fxKey: "fx-slash", knockback: 120, recoveryMs: 260 },
+  { index: 1, damageMultiplier: 1, arc: Math.PI * 0.6, radius: 48, fxKey: "fx-slash-curved", knockback: 120, recoveryMs: 260 },
+  { index: 2, damageMultiplier: 1.75, arc: Math.PI * 0.9, radius: 58, fxKey: "fx-slash-double", knockback: 260, recoveryMs: 420 },
 ];
 
 /** Time after a swing during which the next press continues the combo. */
