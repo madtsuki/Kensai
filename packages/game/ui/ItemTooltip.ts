@@ -3,7 +3,7 @@ import { EventBus, type EventMap } from "../EventBus";
 import { HUD_FONT_FAMILY, HUD_LABEL_COLOR, LOOT_STYLE, NEON } from "../config/ui";
 import { ITEM_SLOT_LABELS } from "../shared/loot/catalog";
 import { itemLore } from "../shared/loot/dropTable";
-import { describeItem, itemName, type ItemRoll } from "../shared/loot/items";
+import { describeItem, itemName, salvageValue, type ItemRoll } from "../shared/loot/items";
 import { RunState } from "../state/RunState";
 import { drawPanel } from "./neon";
 
@@ -56,7 +56,8 @@ export class ItemTooltip {
       style.hintSize,
       HUD_LABEL_COLOR
     );
-    addLine("Banks when the floor boss falls", style.hintSize, NEON.text.faint);
+    addLine(`FREE: walk over it to pick up  ·  salvages for ${salvageValue(item)} souls`, style.hintSize, NEON.text.gold);
+    addLine("Banks when the floor boss falls", style.hintSize, NEON.text.idle);
 
     const height = y - style.lineGap + style.paddingY * 2;
     for (const text of texts) text.setY(text.y - height / 2 + style.paddingY);

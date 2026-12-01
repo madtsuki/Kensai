@@ -22,7 +22,7 @@ const ACTION_LABELS: Readonly<Record<KeybindingAction, string>> = {
   moveLeft: "Move left",
   moveRight: "Move right",
   attack: "Attack (slash or throw, by hero)",
-  secondary: "Secondary (unused for now)",
+  secondary: "Ability (capstone talent)",
   dodge: "Dodge roll",
   interact: "Interact (chests, shop, portal)",
   talents: "Talent tree",
@@ -32,7 +32,7 @@ const ACTION_LABELS: Readonly<Record<KeybindingAction, string>> = {
 const GAMEPAD_LINES: readonly string[] = [
   "Left stick: move · Right stick: aim",
   "A: attack · B / RB: dodge",
-  "Y: interact · Back: talents · Start: pause",
+  "X: ability · Y: interact · Back: talents · Start: pause",
 ];
 
 /** Controls screen: current keybindings, mouse and gamepad layout. */

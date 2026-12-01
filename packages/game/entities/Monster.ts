@@ -7,6 +7,7 @@ import { TelegraphMarker } from "./TelegraphMarker";
 import type { EnemyProfile } from "../content/types";
 import { volleyOffsets } from "../combat/Volley";
 import { attackAtFloor } from "../config/scaling";
+import { CHASE_ROLES, type ChaseRole } from "../combat/Pathing";
 
 type Direction = "up" | "down" | "left" | "right";
 
@@ -19,6 +20,8 @@ export class Monster extends Enemy {
   private dashAngle = 0;
   private telegraphing = false;
   private readonly marker = new TelegraphMarker(this);
+  /** How it closes in (Pac-Man ghost style): straight at the player, cutting them off, or from the side. */
+  readonly chaseRole: ChaseRole;
 
   constructor(
     scene: CombatScene,
@@ -33,6 +36,7 @@ export class Monster extends Enemy {
       { archetype: profile.archetype, attack: attackAtFloor(profile.attack, RunState.get().getFloor()), noticeRange: profile.noticeRange },
       aiRng.chance(0.5) ? 1 : -1
     );
+    this.chaseRole = aiRng.pick(CHASE_ROLES);
   }
 
   /** Wake up when hit from outside notice range. */
@@ -45,6 +49,12 @@ export class Monster extends Enemy {
     this.brain.hunt(now);
   }
 
+  override stagger(now: number, durationMs: number): void {
+    super.stagger(now, durationMs);
+    this.brain.interrupt(now);
+    this.setTelegraph(false);
+  }
+
   preUpdate(time: number, delta: number): void {
     super.preUpdate(time, delta);
     if (!this.active) return;
@@ -54,6 +64,10 @@ export class Monster extends Enemy {
     if (!player.active) return;
 
     if (this.isKnockedBack(time)) return;
+    if (this.isStaggered(time)) {
+      this.setVelocity(0, 0);
+      return;
+    }
     // Stunned (Ground Slam): stand still and do nothing until it wears off.
     if (this.statuses.has("stun")) {
       this.setVelocity(0, 0);
@@ -71,7 +85,7 @@ export class Monster extends Enemy {
     });
 
     if (output.attackStarted) this.startAttack(scene, angleToPlayer);
-    this.applyIntent(output.intent, angleToPlayer);
+    this.applyIntent(output.intent, angleToPlayer, scene);
     this.setTelegraph(output.intent.kind === "telegraph");
   }
 
@@ -88,7 +102,7 @@ export class Monster extends Enemy {
     this.dashAngle = angleToPlayer;
   }
 
-  private applyIntent(intent: BrainIntent, angleToPlayer: number): void {
+  private applyIntent(intent: BrainIntent, angleToPlayer: number, scene: CombatScene): void {
     switch (intent.kind) {
       case "stop":
       case "telegraph":
@@ -101,7 +115,7 @@ export class Monster extends Enemy {
         this.moveAt(angleToPlayer, this.speed * 1.8);
         return;
       case "moveToward":
-        this.moveAt(angleToPlayer, this.speed);
+        this.moveAt(scene.chaseAngle(this, this.chaseRole), this.speed);
         return;
       case "moveAway":
         this.moveAt(angleToPlayer + Math.PI, this.speed);

@@ -3,6 +3,7 @@ import { UserMenu } from "@/components/UserMenu";
 import { GuestSession } from "@/components/GuestSession";
 import { LegalLinks } from "@/components/LegalLinks";
 import { KensaiNav } from "@/components/arcade/KensaiNav";
+import { GameHost } from "@/components/GameHost";
 
 function Logo({ className }: { readonly className?: string }) {
   return (
@@ -20,7 +21,7 @@ export default function KensaiLayout({
   return (
     <div className="group/kensai h-dvh flex flex-col lg:flex-row overflow-hidden">
       {/* Phones and small tablets: a slim top bar instead of the sidebar (hidden over the game on phones in landscape, so the game gets the whole short side). */}
-      <nav className="kensai-bar lg:hidden flex pointer-coarse:group-has-[#game-container]/kensai:[@media(max-height:600px)]:hidden shrink-0 items-center gap-1 overflow-x-auto border-b border-border bg-sidebar px-2 py-1">
+      <nav className="kensai-bar lg:hidden flex pointer-coarse:group-has-[[data-game-visible]]/kensai:[@media(max-height:600px)]:hidden shrink-0 items-center gap-1 overflow-x-auto border-b border-border bg-sidebar px-2 py-1">
         <Logo className="mr-2 px-1 text-[10px]" />
         <KensaiNav variant="bar" />
       </nav>
@@ -41,7 +42,10 @@ export default function KensaiLayout({
         </div>
       </aside>
       <main className="flex-1 flex flex-col min-h-0 overflow-auto">
-        <GuestSession>{children}</GuestSession>
+        <GuestSession>
+          {children}
+          <GameHost />
+        </GuestSession>
       </main>
     </div>
   );

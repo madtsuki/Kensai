@@ -29,6 +29,8 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
   /** Movement multiplier from affixes (fast elites). */
   speedMultiplier = 1;
   protected knockbackUntil = 0;
+  /** Staggered by a melee hit: deals no contact damage and its attack windup is cancelled. */
+  protected staggeredUntil = 0;
   readonly statuses = new StatusEffectSet();
 
   constructor(
@@ -73,6 +75,15 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
 
   isKnockedBack(now: number): boolean {
     return now < this.knockbackUntil;
+  }
+
+  /** A melee hit staggers the enemy for a moment. Bosses override this to shrug it off. */
+  stagger(now: number, durationMs: number): void {
+    this.staggeredUntil = Math.max(this.staggeredUntil, now + durationMs);
+  }
+
+  isStaggered(now: number): boolean {
+    return now < this.staggeredUntil;
   }
 
   isDead(): boolean {

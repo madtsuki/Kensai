@@ -33,6 +33,8 @@ export interface EventMap {
   /** The item under the mouse or next to the player, at a screen point, or null (DungeonScene → UIScene tooltip). */
   "item-hover": [item: import("./shared/loot/items").ItemRoll | null, screenX: number, screenY: number];
   "pause-requested": [];
+  /** The page hid the game (site navigation): a run in progress pauses (React → DungeonScene). */
+  "game-hidden": [];
   /** The Armory opened from the pause menu closed; the pause menu shows again. */
   "armory-closed": [];
   /** The run wears new gear (RunState.setLoadout). */

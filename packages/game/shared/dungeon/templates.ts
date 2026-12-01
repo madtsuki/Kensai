@@ -4,7 +4,9 @@ import type { Direction, FloorTheme, RoomType } from "./types";
  * Room templates as data. Every room is ROOM_WIDTH x ROOM_HEIGHT tiles with a
  * one-tile wall border and a DOOR_WIDTH gap in the middle of each side that has
  * a door. Coordinates are in tiles, relative to the room's top-left corner.
- * Obstacles must keep the door lanes and the centre free.
+ * Obstacles must keep the door lanes and the centre free, and either touch a
+ * wall or leave at least two tiles of floor around them: one-tile slots are
+ * where players get cornered (templates.test.ts).
  */
 export const ROOM_WIDTH = 24;
 export const ROOM_HEIGHT = 14;
@@ -82,10 +84,10 @@ export const ROOM_TEMPLATES: readonly RoomTemplate[] = [
     id: "corner-blocks",
     types: ["combat", "elite", "treasure"],
     obstacles: [
-      { x: 2, y: 2, width: 3, height: 2 },
-      { x: 19, y: 2, width: 3, height: 2 },
-      { x: 2, y: 10, width: 3, height: 2 },
-      { x: 19, y: 10, width: 3, height: 2 },
+      { x: 3, y: 3, width: 3, height: 2 },
+      { x: 18, y: 3, width: 3, height: 2 },
+      { x: 3, y: 9, width: 3, height: 2 },
+      { x: 18, y: 9, width: 3, height: 2 },
     ],
     spawns: [
       { x: 6, y: 4 },
@@ -112,7 +114,7 @@ export const ROOM_TEMPLATES: readonly RoomTemplate[] = [
     id: "rubble",
     types: ["combat"],
     themes: ["cavern"],
-    obstacles: [block(4, 3, 2, 1), block(17, 4, 2, 2), block(8, 9, 1, 2), block(15, 9, 2, 1), block(5, 9, 1, 1), block(19, 9, 1, 1)],
+    obstacles: [block(6, 3, 2, 1), block(17, 4, 2, 2), block(8, 9, 1, 2), block(15, 9, 2, 1), block(5, 9, 1, 1), block(19, 9, 1, 1)],
     spawns: EDGE_SPAWNS,
   },
   {
@@ -133,7 +135,7 @@ export const ROOM_TEMPLATES: readonly RoomTemplate[] = [
     id: "cave-pockets",
     types: ["combat", "elite", "treasure"],
     themes: ["cavern"],
-    obstacles: [block(3, 2, 2, 3), block(19, 2, 2, 3), block(3, 9, 2, 3), block(19, 9, 2, 3)],
+    obstacles: [block(3, 3, 2, 3), block(19, 3, 2, 3), block(3, 8, 2, 3), block(19, 8, 2, 3)],
     spawns: [{ x: 7, y: 4 }, { x: 16, y: 4 }, { x: 7, y: 9 }, { x: 16, y: 9 }, { x: 12, y: 3 }],
   },
   {
@@ -146,7 +148,7 @@ export const ROOM_TEMPLATES: readonly RoomTemplate[] = [
     id: "market",
     types: ["shop"],
     obstacles: [block(3, 3, 2, 1), block(19, 3, 2, 1), block(3, 10, 2, 1), block(19, 10, 2, 1)],
-    spawns: EDGE_SPAWNS,
+    spawns: [{ x: 6, y: 3 }, { x: 17, y: 3 }, { x: 6, y: 10 }, { x: 17, y: 10 }, { x: 12, y: 3 }, { x: 12, y: 10 }],
   },
   {
     id: "arena-open",

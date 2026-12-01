@@ -470,7 +470,11 @@ export function talentKindLabel(node: TalentNode): string {
   }
 }
 
-/** XP needed to go from `level` to `level + 1`. */
+/**
+ * XP needed to go from `level` to `level + 1`. Quadratic, so the spec's path
+ * (16 points) fills in around floor 9 and the 20-point cap around floor 12,
+ * not by floor 5 (balanceModel `talentsMaxedByFloor`).
+ */
 export function xpForNextLevel(level: number): number {
-  return 6 + level * 4;
+  return 6 + level * 4 + Math.floor((level * level) / 2);
 }

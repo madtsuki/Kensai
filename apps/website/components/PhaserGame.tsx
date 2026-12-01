@@ -13,10 +13,12 @@ export interface IRefPhaserGame {
 
 interface PhaserGameProps {
   currentActiveScene?: (scene: Phaser.Scene) => void;
+  /** The game instance once started, and null once destroyed. */
+  onGameChange?: (game: Phaser.Game | null) => void;
 }
 
 export const PhaserGame = forwardRef<IRefPhaserGame, PhaserGameProps>(
-  function PhaserGame({ currentActiveScene }, ref) {
+  function PhaserGame({ currentActiveScene, onGameChange }, ref) {
     const gameRef = useRef<Phaser.Game | null>(null);
 
     useLayoutEffect(() => {
@@ -25,6 +27,7 @@ export const PhaserGame = forwardRef<IRefPhaserGame, PhaserGameProps>(
 
       const game = startGame("game-container");
       gameRef.current = game;
+      onGameChange?.(game);
 
       if (typeof ref === "function") {
         ref({ game, scene: null });
@@ -38,6 +41,7 @@ export const PhaserGame = forwardRef<IRefPhaserGame, PhaserGameProps>(
           removeTestHook();
           setGameErrorContextProvider(null);
           gameRef.current = null;
+          onGameChange?.(null);
         }
         if (typeof ref === "function") {
           ref({ game: null, scene: null });
@@ -45,7 +49,7 @@ export const PhaserGame = forwardRef<IRefPhaserGame, PhaserGameProps>(
           ref.current = { game: null, scene: null };
         }
       };
-    }, [ref]);
+    }, [ref, onGameChange]);
 
     useEffect(() => {
       const handler = (scene: Phaser.Scene) => {

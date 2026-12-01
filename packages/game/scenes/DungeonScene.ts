@@ -14,7 +14,7 @@ import {
   tierDamage,
   type EncounterRank,
 } from "../config/scaling";
-import { DUNGEON_CAMERA, LOOT_STYLE } from "../config/ui";
+import { DUNGEON_CAMERA, LOOT_STYLE, WORLD_TEXT_STYLE } from "../config/ui";
 import { DEFAULT_HERO_PROFILE, heroAnimationPrefix, resolveV1Hero } from "../content/heroes";
 import { getBoss, isBossId, THEME_BOSSES } from "../content/bosses";
 import { createBossAnimations, preloadBoss } from "../loaders/BossLoader";
@@ -32,15 +32,16 @@ import type { CombatScene } from "../combat/CombatScene";
 import { rollDamage } from "../combat/Damage";
 import { isInArc, knockbackVelocity } from "../combat/Hitbox";
 import { Feedback } from "../combat/Feedback";
-import type { ComboStep } from "../combat/MeleeCombo";
+import { COMBO_STEPS, type ComboStep } from "../combat/MeleeCombo";
 import { DamageNumbers } from "../ui/DamageNumbers";
 import { buildFloor, type BuiltFloor } from "../dungeon/FloorBuilder";
-import { THEME_TILES } from "../dungeon/tiles";
+import { THEME_TILES, WORLD_TILE_SIZE } from "../dungeon/tiles";
+import { chaseTarget, NavGrid, type ChaseRole, type GridPoint } from "../combat/Pathing";
 import { floorRng, themeForFloor } from "../shared/dungeon/generateFloor";
-import { getRoomTemplate } from "../shared/dungeon/templates";
+import { getRoomTemplate, type SpawnMarker } from "../shared/dungeon/templates";
 import { chestCarrierWave, hasChest, type RoomPlan } from "../shared/dungeon/types";
 import { DUNGEON_TEXTURES, PORTAL_ANIMATION } from "../loaders/DungeonLoader";
-import { getSettings, type GameSettings } from "@kensai/settings/settings";
+import { getSettings, keyCodeToLabel, type GameSettings } from "@kensai/settings/settings";
 import { MetaState } from "../state/MetaState";
 import { PickupPool, XP_BASE_MAGNET, type Pickup, type PickupKind } from "../entities/Pickup";
 import { WorldItem } from "../entities/WorldItem";
@@ -59,7 +60,7 @@ import type { CheckpointRequest } from "../shared/validation/checkpoints";
 import { Analytics } from "../services/Analytics";
 import { GamepadReader } from "../input/gamepad";
 import { EMPTY_ACTION_FRAME, mergeActionFrames, type ActionFrame } from "../input/actions";
-import { pickAutoAim, touchInput } from "../input/touch";
+import { isTouchDevice, pickAutoAim, touchInput } from "../input/touch";
 import type { TutorialStep } from "../content/tutorial";
 import { FLOOR_MUSIC } from "../config/audio";
 import { onSceneTeardown, type SceneTeardownReason } from "./sceneTeardown";
@@ -110,6 +111,19 @@ const STATUS_TINTS: Readonly<Record<StatusKind, number>> = {
 
 type Positioned = Phaser.GameObjects.GameObject & { readonly x: number; readonly y: number };
 
+/** What a thing in reach says over it: an action for the interact key, or a plain note. */
+interface InteractPrompt {
+  readonly text: string;
+  /** Prefixed with the interact key ("[F] Descend"). */
+  readonly usesKey: boolean;
+}
+
+interface Interactable {
+  readonly sprite: Positioned;
+  readonly onInteract: () => void;
+  readonly prompt?: () => InteractPrompt | null;
+}
+
 const SHOP_HEALS_PER_ROOM = BALANCE.shop.healsPerShop;
 /** Tint of a chest that can't open yet (its room still has enemies). */
 const LOCKED_CHEST_TINT = 0x5a5a6a;
@@ -119,6 +133,8 @@ interface RoomChest {
   locked: boolean;
 }
 const ENCOUNTER_SPAWN_DELAY_MS = 250;
+/** The last swing of the melee combo. */
+const COMBO_FINISHER_INDEX = COMBO_STEPS.length - 1;
 /** Gap between reserve enemies stepping in, so a burst of kills doesn't pop several at once. */
 const REINFORCEMENT_GAP_MS = 300;
 /** Enemies sharing a spawn marker step out on a small spiral, this far apart (px). */
@@ -143,6 +159,8 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
   /** Exposed for Monster AI (CombatScene). */
   player!: Player;
   private floor!: BuiltFloor;
+  /** Flow fields over the floor's tiles, for enemies walking around walls (combat/Pathing.ts). */
+  private navGrid: NavGrid | null = null;
   private heroProfile: HeroProfile = DEFAULT_HERO_PROFILE;
   private playerProjectiles!: ProjectilePool;
   private enemyProjectiles!: ProjectilePool;
@@ -152,13 +170,17 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
   private feedback!: Feedback;
   private damageNumbers!: DamageNumbers;
   private encounter: Encounter | null = null;
-  private interactables: Array<{ readonly sprite: Positioned; readonly onInteract: () => void }> = [];
+  private interactables: Interactable[] = [];
+  /** "[F] Descend" over whatever the interact key would use. */
+  private interactPrompt: Phaser.GameObjects.Text | null = null;
   /** Treasure and shop room chests by room id: locked until the room's enemies are all dead. */
   private chests = new Map<string, RoomChest>();
   private pickups!: PickupPool;
   /** Gear lying on this floor, waiting to be picked up. */
   private worldItems: WorldItem[] = [];
   private hoveredItem: WorldItem | null = null;
+  /** The player's last position on open floor, where a dash that ends inside a wall is put back. */
+  private lastSafePosition: { x: number; y: number } = { x: 0, y: 0 };
   private talentRuntime: TalentRuntime | null = null;
   private itemRuntime: ItemRuntime | null = null;
   /** A modal (talents, revive) is open: the world is frozen. */
@@ -233,6 +255,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     EventBus.removeListener("loadout-changed", this.onLoadoutChanged);
     EventBus.removeListener("pause-resume", this.onPauseResume);
     EventBus.removeListener("pause-quit", this.onPauseQuit);
+    EventBus.removeListener("game-hidden", this.onGameHidden);
     this.feedback.destroy();
     this.damageNumbers.destroy();
   }
@@ -254,6 +277,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     this.paused = false;
     this.encounter = null;
     this.interactables = [];
+    this.interactPrompt = null;
     this.chests = new Map();
     this.pickups = new PickupPool(this);
     this.worldItems = [];
@@ -289,12 +313,19 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
 
     this.floor = buildFloor(this, plan, floorRng(runState.seed, plan.floor, "decor"));
     const { bounds } = this.floor;
+    const { wallLayer, doorLayer } = this.floor;
+    this.navGrid = new NavGrid(
+      this.floor.map.width,
+      this.floor.map.height,
+      (tileX, tileY) => wallLayer.getTileAt(tileX, tileY)?.collides === true || doorLayer.getTileAt(tileX, tileY) !== null
+    );
     this.physics.world.setBounds(bounds.x, bounds.y, bounds.width, bounds.height);
 
     const startRoom = plan.rooms.find((room) => room.id === plan.startRoomId);
     if (startRoom === undefined) throw new Error("Floor plan has no start room");
     const spawn = this.floor.roomCenter(startRoom);
     this.player = new Player(this, spawn.x, spawn.y, heroAnimationPrefix(MetaState.get().getSkin(this.heroProfile.id)), this.heroProfile.attackStyle);
+    this.lastSafePosition = { x: spawn.x, y: spawn.y };
 
     const camera = this.cameras.main;
     camera.setBackgroundColor(THEME_TILES[plan.theme].background);
@@ -345,6 +376,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     EventBus.on("loadout-changed", this.onLoadoutChanged);
     EventBus.on("pause-resume", this.onPauseResume);
     EventBus.on("pause-quit", this.onPauseQuit);
+    EventBus.on("game-hidden", this.onGameHidden);
 
     getAudioManager(this)?.stopMusic();
     getAudioManager(this)?.playMusic(FLOOR_MUSIC[plan.theme], this);
@@ -462,6 +494,32 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
 
   // ---- Rooms ---------------------------------------------------------------
 
+  /**
+   * Arcade physics has no continuous collision, so a fast dash (or a lag spike
+   * mid-dodge) can carry the player through a wall or a locked door. Whenever
+   * the player's feet end up off the open floor, put them back where they last stood.
+   */
+  private keepPlayerInside(): void {
+    const body = this.player.body;
+    if (!(body instanceof Phaser.Physics.Arcade.Body)) return;
+    if (this.isOpenFloor(body.center.x, body.center.y)) {
+      this.lastSafePosition = { x: this.player.x, y: this.player.y };
+      return;
+    }
+    body.reset(this.lastSafePosition.x, this.lastSafePosition.y);
+  }
+
+  /** A point inside a room, off walls and locked doors, and inside the fight's room while its doors are locked. */
+  private isOpenFloor(worldX: number, worldY: number): boolean {
+    const room = this.floor.roomAt(worldX, worldY);
+    if (room === undefined) return false;
+    if (this.floor.wallLayer.getTileAtWorldXY(worldX, worldY)?.collides === true) return false;
+    if (this.floor.doorLayer.getTileAtWorldXY(worldX, worldY) !== null) return false;
+    const encounter = this.encounter;
+    if (encounter !== null && !hasChest(encounter.room.type) && room.id !== encounter.room.id) return false;
+    return true;
+  }
+
   /** Keep the camera inside the current room; small rooms are centred. */
   private frameRoom(room: RoomPlan): void {
     const rect = this.floor.roomRect(room);
@@ -514,6 +572,8 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     }
     this.time.delayedCall(ENCOUNTER_SPAWN_DELAY_MS, () => {
       if (this.encounter !== encounter) return;
+      // A moment to see the room before anything can land a hit.
+      this.player.grantInvulnerability(this.time.now, COMBAT_TUNING.roomEntryGraceMs);
       this.spawnRoomEnemies(encounter);
       encounter.spawning = false;
     });
@@ -555,7 +615,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
       return;
     }
     const markers = getRoomTemplate(room.templateId).spawns;
-    const marker = markers[encounter.nextMarker % markers.length];
+    const marker = this.markerAwayFromPlayer(room, markers, encounter.nextMarker % markers.length);
     // Enemies sharing a marker in the opening batch step out on a spiral; later ones cycle back to ring 0.
     const ring = encounter.spawning ? Math.floor(encounter.nextMarker / markers.length) : 0;
     encounter.nextMarker += 1;
@@ -566,6 +626,18 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     const rank: EncounterRank = room.type === "elite" ? "elite" : "normal";
     const enemy = this.spawnEnemy(planned.enemyId, point.x + Math.cos(angle) * radius, point.y + Math.sin(angle) * radius, rank);
     if (enemy !== null) enemy.lootCarrier = planned.carrier;
+  }
+
+  /** The marker at `index`, or the one farthest from the player when that one is too close to spawn on. */
+  private markerAwayFromPlayer(room: RoomPlan, markers: readonly SpawnMarker[], index: number): SpawnMarker | undefined {
+    const preferred = markers[index];
+    if (preferred === undefined) return undefined;
+    const distanceTo = (marker: SpawnMarker): number => {
+      const point = this.floor.spawnPoint(room, marker);
+      return Phaser.Math.Distance.Between(point.x, point.y, this.player.x, this.player.y);
+    };
+    if (distanceTo(preferred) >= COMBAT_TUNING.minSpawnDistance) return preferred;
+    return markers.reduce((best, marker) => (distanceTo(marker) > distanceTo(best) ? marker : best), preferred);
   }
 
   private spawnEnemy(enemyId: string, x: number, y: number, rank: EncounterRank): Monster | null {
@@ -656,11 +728,15 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     const chest: RoomChest = { sprite, locked: true };
     this.chests.set(room.id, chest);
     let opened = false;
-    this.addInteractable(sprite, () => {
-      if (opened || chest.locked) return;
-      opened = true;
-      this.openChest(room, sprite);
-    });
+    this.addInteractable(
+      sprite,
+      () => {
+        if (opened || chest.locked) return;
+        opened = true;
+        this.openChest(room, sprite);
+      },
+      () => (chest.locked && !opened ? { text: "Locked: defeat the room's enemies", usesKey: false } : null)
+    );
     return chest;
   }
 
@@ -691,37 +767,95 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     const center = this.floor.roomCenter(room);
     let healsLeft = SHOP_HEALS_PER_ROOM;
     const heart = this.add.sprite(center.x, center.y + 30, DUNGEON_TEXTURES.heart).setScale(2).setDepth(5);
-    const healLabel = this.add
-      .text(heart.x, heart.y + 18, `Heal ${SHOP_HEAL_PRICE}g`, { fontFamily: "monospace", fontSize: "9px", color: "#ff4466" })
+    const priceStyle = WORLD_TEXT_STYLE.price;
+    const priceLabel = this.add
+      .text(heart.x, heart.y + 18, "", this.worldTextStyle(priceStyle.fontSize, priceStyle.affordable))
       .setOrigin(0.5, 0)
-      .setDepth(5);
-    this.addInteractable(heart, () => {
-      if (healsLeft <= 0 || runState.getHealth() >= runState.getMaxHealth()) return;
-      if (!runState.spendGold(SHOP_HEAL_PRICE)) return;
-      healsLeft -= 1;
-      runState.heal(1);
-      getAudioManager(this)?.playSfx("menuAccept");
-      if (healsLeft === 0) {
-        heart.setAlpha(0.3);
-        healLabel.setText("Sold out");
+      .setDepth(WORLD_TEXT_STYLE.prompt.depth);
+    // The price tag: gold while affordable, red when short, and how many heals are left.
+    const refreshPrice = (): void => {
+      if (!priceLabel.active) return;
+      if (healsLeft <= 0) {
+        priceLabel.setText("Sold out").setColor(priceStyle.soldOut);
+        return;
       }
-    });
+      const affordable = runState.getGold() >= SHOP_HEAL_PRICE;
+      priceLabel
+        .setText(`+1 HP  ·  ${SHOP_HEAL_PRICE} gold  (${healsLeft} left)`)
+        .setColor(affordable ? priceStyle.affordable : priceStyle.tooExpensive);
+    };
+    refreshPrice();
+    this.events.on(Phaser.Scenes.Events.UPDATE, refreshPrice);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off(Phaser.Scenes.Events.UPDATE, refreshPrice));
+    this.addInteractable(
+      heart,
+      () => {
+        if (healsLeft <= 0 || runState.getHealth() >= runState.getMaxHealth()) return;
+        if (!runState.spendGold(SHOP_HEAL_PRICE)) return;
+        healsLeft -= 1;
+        runState.heal(1);
+        getAudioManager(this)?.playSfx("menuAccept");
+        if (healsLeft === 0) heart.setAlpha(0.3);
+      },
+      () => {
+        if (healsLeft <= 0) return null;
+        if (runState.getHealth() >= runState.getMaxHealth()) return { text: "Full health", usesKey: false };
+        if (runState.getGold() < SHOP_HEAL_PRICE) return { text: `Need ${SHOP_HEAL_PRICE} gold`, usesKey: false };
+        return { text: `Buy heal (${SHOP_HEAL_PRICE} gold)`, usesKey: true };
+      }
+    );
   }
 
-  private addInteractable(sprite: Positioned, onInteract: () => void): void {
-    this.interactables.push({ sprite, onInteract });
+  private addInteractable(sprite: Positioned, onInteract: () => void, prompt?: () => InteractPrompt | null): void {
+    this.interactables.push({ sprite, onInteract, ...(prompt !== undefined && { prompt }) });
   }
 
-  /** Interact with whatever is in reach: on key press, or by walking over chests. */
+  /** Text style for world labels: outlined so it reads on any floor. */
+  private worldTextStyle(fontSize: string, color: string): Phaser.Types.GameObjects.Text.TextStyle {
+    return { fontFamily: WORLD_TEXT_STYLE.fontFamily, fontSize, color, stroke: WORLD_TEXT_STYLE.stroke, strokeThickness: WORLD_TEXT_STYLE.strokeThickness };
+  }
+
+  /** The interact key as shown in prompts: the bound key, or the touch USE button. */
+  private interactKeyLabel(): string {
+    return isTouchDevice() ? "USE" : keyCodeToLabel(this.settings.keybindings.interact);
+  }
+
+  /** Interact with whatever is in reach: on key press, or by walking over chests. Shows the nearest one's prompt. */
   private updateInteractables(): void {
     const pressed = this.actions.interactPressed;
+    let nearest: { readonly interactable: Interactable; readonly prompt: InteractPrompt } | null = null;
+    let nearestDistance = Number.POSITIVE_INFINITY;
     for (const interactable of this.interactables) {
       const distance = Phaser.Math.Distance.Between(this.player.x, this.player.y, interactable.sprite.x, interactable.sprite.y);
-      if (distance > 36) continue;
+      if (distance > WORLD_TEXT_STYLE.interactRange) continue;
       const isChest =
         interactable.sprite instanceof Phaser.GameObjects.Sprite && interactable.sprite.texture.key === DUNGEON_TEXTURES.chest;
       if (pressed || isChest) interactable.onInteract();
+      const prompt = interactable.prompt?.() ?? null;
+      if (prompt !== null && distance < nearestDistance) {
+        nearest = { interactable, prompt };
+        nearestDistance = distance;
+      }
     }
+    this.showInteractPrompt(nearest);
+  }
+
+  private showInteractPrompt(target: { readonly interactable: Interactable; readonly prompt: InteractPrompt } | null): void {
+    if (target === null) {
+      this.interactPrompt?.setVisible(false);
+      return;
+    }
+    const style = WORLD_TEXT_STYLE.prompt;
+    if (this.interactPrompt === null || !this.interactPrompt.active) {
+      this.interactPrompt = this.add.text(0, 0, "", this.worldTextStyle(style.fontSize, style.color)).setOrigin(0.5, 1).setDepth(style.depth);
+    }
+    const { sprite } = target.interactable;
+    const text = target.prompt.usesKey ? `[${this.interactKeyLabel()}] ${target.prompt.text}` : target.prompt.text;
+    this.interactPrompt
+      .setText(text)
+      .setColor(target.prompt.usesKey ? style.keyColor : style.color)
+      .setPosition(sprite.x, sprite.y - style.offsetY)
+      .setVisible(true);
   }
 
   private onBossCleared(room: RoomPlan): void {
@@ -744,17 +878,22 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     const portal = this.add.sprite(center.x, center.y, DUNGEON_TEXTURES.portal).setScale(2).setDepth(4);
     portal.play(PORTAL_ANIMATION);
     let used = false;
-    this.addInteractable(portal, () => {
-      if (used) return;
-      used = true;
-      this.floorOverlayVisible = true;
-      runState.addTalentPoint();
-      this.player.setVelocity(0, 0);
-      this.physics.pause();
-      EventBus.emit("floor-complete");
-    });
+    this.addInteractable(
+      portal,
+      () => {
+        if (used) return;
+        used = true;
+        this.interactPrompt?.setVisible(false);
+        this.floorOverlayVisible = true;
+        this.player.setVelocity(0, 0);
+        this.physics.pause();
+        EventBus.emit("floor-complete");
+      },
+      () => (used ? null : { text: "Descend", usesKey: true })
+    );
+    // Seen from across the room; the prompt over the portal takes over up close.
     this.add
-      .text(center.x, center.y + 30, "Descend [interact]", { fontFamily: "monospace", fontSize: "10px", color: "#e8e8ff" })
+      .text(center.x, center.y + 30, `Portal: press [${this.interactKeyLabel()}] to descend`, this.worldTextStyle(WORLD_TEXT_STYLE.prompt.fontSize, WORLD_TEXT_STYLE.prompt.color))
       .setOrigin(0.5, 0)
       .setDepth(5);
   }
@@ -934,8 +1073,17 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
       if (!(child instanceof Enemy) || !child.active) continue;
       if (isInArc(hitbox, child, child.displayWidth / 3)) {
         this.damageEnemy(child, base, "melee", step.knockback, hitbox.origin);
+        if (child.active && !(child instanceof Boss)) child.stagger(this.time.now, COMBAT_TUNING.melee.staggerMs);
       }
     }
+    const tuning = COMBAT_TUNING.melee;
+    if (tuning.parriesProjectiles) {
+      this.enemyProjectiles.group.getChildren().forEach((child) => {
+        if (child instanceof Projectile && child.active && isInArc(hitbox, child, 4)) child.despawn();
+      });
+    }
+    // The combo's finisher: commit to three swings and the last one can't be punished.
+    if (step.index === COMBO_FINISHER_INDEX) this.player.grantInvulnerability(this.time.now, tuning.finisherInvulnerabilityMs);
   }
 
   /** One player projectile from a point (the player, or the Shadow Clone). */
@@ -1130,6 +1278,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
   private onEnemyContact(enemyBody: Parameters<Phaser.Types.Physics.Arcade.ArcadePhysicsCallback>[0]): void {
     const enemy = toGameObject(enemyBody);
     if (!(enemy instanceof Enemy) || !enemy.active || enemy.alpha < 0.9) return;
+    if (enemy.isStaggered(this.time.now)) return;
     this.damagePlayer(getEnemyDamage(RunState.get().getFloor(), enemy.getDamage()), enemy.profile.id, enemy);
   }
 
@@ -1160,6 +1309,28 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
       .setStrokeStyle(1, 0xff4466, 0.8)
       .setDepth(3);
     this.tweens.add({ targets: line, fillAlpha: 0.4, duration: durationMs, onComplete: () => line.destroy() });
+  }
+
+  chaseAngle(enemy: Enemy, role: ChaseRole): number {
+    const player = this.player;
+    const direct = Phaser.Math.Angle.Between(enemy.x, enemy.y, player.x, player.y);
+    const grid = this.navGrid;
+    if (grid === null) return direct;
+    const velocity = player.body instanceof Phaser.Physics.Arcade.Body ? player.body.velocity : { x: 0, y: 0 };
+    const target = chaseTarget(role, enemy, player, velocity, WORLD_TILE_SIZE);
+    // Nothing in the way: walk straight at the target, no tile-by-tile zigzag.
+    if (grid.clearLine(enemy, target, WORLD_TILE_SIZE)) return Phaser.Math.Angle.Between(enemy.x, enemy.y, target.x, target.y);
+    const tileOf = (point: { readonly x: number; readonly y: number }): GridPoint => ({
+      x: Math.floor(point.x / WORLD_TILE_SIZE),
+      y: Math.floor(point.y / WORLD_TILE_SIZE),
+    });
+    const from = tileOf(enemy);
+    const playerTile = tileOf(player);
+    const goal = grid.nearestWalkable(tileOf(target)) ?? playerTile;
+    // A target cut off by walls (an ambush point past a locked door) falls back to the player's tile.
+    const step = grid.nextStep(from, goal, this.time.now) ?? grid.nextStep(from, playerTile, this.time.now);
+    if (step === null) return direct;
+    return Phaser.Math.Angle.Between(enemy.x, enemy.y, (step.x + 0.5) * WORLD_TILE_SIZE, (step.y + 0.5) * WORLD_TILE_SIZE);
   }
 
   damagePlayerInRadius(x: number, y: number, radius: number, damage: number, sourceId: string): void {
@@ -1388,7 +1559,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
   private announceLevelUp(): void {
     getAudioManager(this)?.playSfx("levelUp");
     const text = this.add
-      .text(this.player.x, this.player.y - 28, "LEVEL UP!  [T] talents", {
+      .text(this.player.x, this.player.y - 28, `LEVEL UP!  [${isTouchDevice() ? "T" : keyCodeToLabel(this.settings.keybindings.talents)}] talents`, {
         fontFamily: "monospace",
         fontSize: "11px",
         color: "#00d4aa",
@@ -1801,6 +1972,18 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     this.itemRuntime?.equip(RunState.get().loadout);
   };
 
+  private pauseRun(): void {
+    this.paused = true;
+    this.physics.pause();
+    EventBus.emit("pause-requested");
+  }
+
+  /** The site hid the game (the player opened another page): pause a live run so it waits for them. */
+  private onGameHidden = (): void => {
+    if (this.paused || this.floorOverlayVisible || this.gameOverTriggered || this.modalOpen) return;
+    this.pauseRun();
+  };
+
   private onPauseResume = (): void => {
     this.paused = false;
     this.physics.resume();
@@ -1817,9 +2000,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     if (this.floorOverlayVisible || this.gameOverTriggered || this.modalOpen) return;
 
     if (this.actions.pausePressed) {
-      this.paused = true;
-      this.physics.pause();
-      EventBus.emit("pause-requested");
+      this.pauseRun();
       return;
     }
 
@@ -1830,6 +2011,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     }
     if (this.paused) return;
 
+    this.keepPlayerInside();
     const input = this.readInput();
     const actions = this.player.step(time, input, RunState.get().getStats());
     for (const action of actions) this.resolveAction(action);

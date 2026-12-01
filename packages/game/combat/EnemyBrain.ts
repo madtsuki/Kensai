@@ -100,6 +100,16 @@ export class EnemyBrain {
     if (this.current === "idle") this.enter("notice", now);
   }
 
+  /**
+   * A melee hit cancels a windup or an attack in progress: straight to recover,
+   * with the attack's cooldown started, so a staggered enemy doesn't swing back at once.
+   */
+  interrupt(now: number): void {
+    if (this.current !== "telegraph" && this.current !== "attack") return;
+    this.cooldownReadyAt = now + this.config.attack.cooldownMs;
+    this.enter("recover", now);
+  }
+
   /** Track the player regardless of distance (arena spawns, summons). */
   hunt(now: number): void {
     this.hunting = true;

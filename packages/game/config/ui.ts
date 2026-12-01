@@ -27,10 +27,10 @@ export const NEON = {
   /** Text colors (CSS strings). */
   text: {
     bright: "#e8e8ff",
-    body: "#b8b8d0",
-    idle: "#a4a4c4",
-    muted: "#8a80a8",
-    faint: "#5a5a78",
+    body: "#c8c8e0",
+    idle: "#b8b8d8",
+    muted: "#a89ec8",
+    faint: "#7c7ca0",
     label: "#ff2e88",
     teal: "#00d4aa",
     pink: "#ff2e88",
@@ -52,6 +52,20 @@ export const HUD_LABEL_COLOR = NEON.text.muted;
 export const HUD_ACCENT_COLOR = NEON.text.teal;
 export const HUD_SCORE_COLOR = HUD_ACCENT_COLOR;
 export const HUD_FONT_FAMILY = "monospace";
+
+/**
+ * Text drawn in the dungeon (prompts, prices, banners): a dark outline keeps it
+ * readable on any floor tile. The prompt names the bound key ("[F] Descend").
+ */
+export const WORLD_TEXT_STYLE = {
+  fontFamily: HUD_FONT_FAMILY,
+  stroke: "#000000",
+  strokeThickness: 3,
+  prompt: { fontSize: "11px", color: NEON.text.bright, keyColor: NEON.text.gold, offsetY: 28, depth: 30 },
+  price: { fontSize: "11px", affordable: NEON.text.gold, tooExpensive: NEON.text.red, soldOut: NEON.text.idle },
+  /** How close the player must be to use something with the interact key (world px). */
+  interactRange: 40,
+} as const;
 
 /** Floating damage numbers (world space). */
 export const DAMAGE_NUMBER_STYLE = {
@@ -177,10 +191,10 @@ export const LOOT_STYLE = {
     /** How far it hops out of the enemy, and for how long. */
     popDistance: 14,
     popMs: 320,
-    /** Can't be picked up for this long after it falls, so it is seen first. */
-    armMs: 450,
+    /** Can't be picked up for this long after it falls, so it is seen landing. */
+    armMs: 200,
     /** Walk this close to pick it up. */
-    pickupDistance: 12,
+    pickupDistance: 22,
     /** The tooltip shows when the mouse is this close (world px), or the player is (touch screens have no hover). */
     hoverRadius: 12,
     nearRadius: 36,
@@ -426,7 +440,7 @@ export const MAIN_MENU_STYLE = {
     width: 380,
     fontSize: "24px",
     selectedFontSize: "26px",
-    idleColor: "#a4a4c4",
+    idleColor: "#b8b8d8",
     fill: 0xffffff,
     fillAlpha: 0.06,
     /** Text shifts right by this much when its row is selected. */
@@ -451,8 +465,8 @@ export const MAIN_MENU_STYLE = {
     stroke: 0xb35cff,
   },
   hintY: 752,
-  hintColor: "#b8b8d0",
-  keysColor: "#5a5a78",
+  hintColor: "#c8c8e0",
+  keysColor: "#9a9abe",
 } as const;
 
 /** In-run HUD bar, minimap frame and boss bar: the main menu's neon look (MAIN_MENU_STYLE). */
@@ -466,7 +480,7 @@ export const HUD_STYLE = {
   edgeColor: 0xff2e88,
   edgeGlowColor: 0xb35cff,
   labelColor: "#ff2e88",
-  labelFontSize: "9px",
+  labelFontSize: "10px",
   valueFontSize: "18px",
   portrait: { size: 40, frameColor: 0x00d4aa },
   health: {
@@ -542,7 +556,7 @@ export const GAME_OVER_STYLE = {
   titleY: 130,
   titleFontSize: "88px",
   subtitleY: 196,
-  subtitleColor: "#b8b8d0",
+  subtitleColor: "#c8c8e0",
   /** Tint on the fallen hero under the buttons. */
   fallenTint: 0x9a8090,
   cards: {
@@ -569,7 +583,7 @@ export const GAME_OVER_STYLE = {
     width: 260,
     height: 54,
     gap: 28,
-    idleColor: "#a4a4c4",
+    idleColor: "#b8b8d8",
     retryColor: "#39ff14",
     menuColor: "#ffaa00",
   },

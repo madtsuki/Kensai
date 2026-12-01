@@ -1,6 +1,7 @@
 import type * as Phaser from "phaser";
 import type { EnemyProjectileConfig } from "../content/types";
 import type { Enemy } from "../entities/Enemy";
+import type { ChaseRole } from "./Pathing";
 
 /** What enemy and boss AI need from the scene they live in. */
 export interface CombatScene extends Phaser.Scene {
@@ -13,6 +14,8 @@ export interface CombatScene extends Phaser.Scene {
   telegraphCircle(x: number, y: number, radius: number, durationMs: number): void;
   /** Warning line (boss dashes). */
   telegraphLine(x: number, y: number, angle: number, length: number, durationMs: number): void;
+  /** Heading (radians) for an enemy chasing the player in its role, around walls and pillars. */
+  chaseAngle(enemy: Enemy, role: ChaseRole): number;
   /** Hurt the player if they stand within `radius` of a point. */
   damagePlayerInRadius(x: number, y: number, radius: number, damage: number, sourceId: string): void;
 }
@@ -25,6 +28,7 @@ export function isCombatScene(scene: Phaser.Scene): scene is CombatScene {
     "summonEnemies" in scene &&
     "countSummons" in scene &&
     "telegraphCircle" in scene &&
-    "damagePlayerInRadius" in scene
+    "damagePlayerInRadius" in scene &&
+    "chaseAngle" in scene
   );
 }
