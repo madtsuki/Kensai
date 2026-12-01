@@ -25,7 +25,7 @@ Offline builds (itch.io) have no server: features that need the API show "online
 | Name, guest status, souls | `/kensai/profile` | Menu → Records | Done |
 | Rename | `/kensai/profile` | Menu → Records | Done |
 | Account security (sign-up, password, export, delete) | `/kensai/profile` | Records → "Manage account" opens the site (web only) | Exception |
-| Inventory: paper doll (6 slots), bag filters and sorting, drag-and-drop equip | `/kensai/profile` | Menu → Armory → Inventory; hero select shows the gear and links there | Done |
+| Inventory: paper doll (6 slots), bag filter and sort dropdowns, drag-and-drop equip, stat comparison against the equipped item | `/kensai/profile` | Menu → Armory → Inventory; hero select shows the gear and links there | Done |
 | Mythics on hold (serial, time left) | `/kensai/profile` (inventory card) | Armory (detail panel) and the game over screen | Done |
 | Item codex: named items, Mythic supply, holders, latest finds | `/kensai/items` | Menu → Armory → Codex; latest find on the main menu | Done |
 | Mythic holder badge (◆) on leaderboards | `/kensai/stats`, home high-score board | Menu leaderboard | Hidden (`LEADERBOARDS_ENABLED`) |

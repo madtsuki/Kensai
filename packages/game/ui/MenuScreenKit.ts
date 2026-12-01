@@ -1,11 +1,26 @@
 import type * as Phaser from "phaser";
-import { HUD_ACCENT_COLOR, HUD_LABEL_COLOR, MENU_SCREEN_STYLE, NEON } from "../config/ui";
+import { HUD_ACCENT_COLOR, HUD_LABEL_COLOR, MENU_SCREEN_STYLE, NEON, OVERLAY_STYLE } from "../config/ui";
 import { NeonBackdrop } from "./NeonBackdrop";
-import { drawSlash, glowText } from "./neon";
+import { drawPanel, drawSlash, glowText } from "./neon";
+import { uiSize } from "./phoneLayout";
 import { OverlayKit } from "./OverlayKit";
 import { FullscreenButton } from "./fullscreen";
 
 const STYLE = MENU_SCREEN_STYLE;
+
+export interface DropdownOptions<T extends string> {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  /** "FILTER", shown before the current choice. */
+  readonly caption: string;
+  readonly choices: ReadonlyArray<{ readonly id: T; readonly label: string }>;
+  readonly current: T;
+  readonly open: boolean;
+  /** Opens or closes the list (the button, or a click outside the open list). */
+  readonly onToggle: () => void;
+  readonly onSelect: (id: T) => void;
+}
 
 /**
  * Shared layout for the full-screen menu scenes (hero select, Armory, Records,
@@ -101,6 +116,43 @@ export class MenuScreenKit extends OverlayKit {
     this.button(this.centerX - 120, y, 44, "<", page > 0, () => onPage(page - 1));
     this.label(this.centerX, y, `PAGE ${page + 1} / ${pageCount}`, "13px", HUD_LABEL_COLOR).setLetterSpacing(2);
     this.button(this.centerX + 120, y, 44, ">", page < pageCount - 1, () => onPage(page + 1));
+  }
+
+  /**
+   * A button showing the current choice ("FILTER: ALL 32 ▾"); open, a list of
+   * the options drops below it. A click outside the list closes it. Call it
+   * after the rest of the screen so the open list draws (and takes clicks) on top.
+   */
+  dropdown<T extends string>(options: DropdownOptions<T>): void {
+    const { x, y, width, caption, choices, current, open, onToggle, onSelect } = options;
+    const currentLabel = choices.find((choice) => choice.id === current)?.label ?? "";
+    this.button(x, y, width, `${caption}: ${currentLabel}  ${open ? "▲" : "▼"}`, true, onToggle, open ? HUD_ACCENT_COLOR : NEON.text.idle);
+    if (!open) return;
+
+    const { width: screenWidth, height: screenHeight } = this.scene.scale;
+    const blocker = this.add(this.scene.add.zone(screenWidth / 2, screenHeight / 2, screenWidth, screenHeight).setInteractive());
+    blocker.on("pointerdown", onToggle);
+
+    const rowHeight = uiSize(STYLE.dropdownRowHeight);
+    const top = y + uiSize(OVERLAY_STYLE.buttonHeight) / 2 + 4;
+    const listHeight = choices.length * rowHeight + 8;
+    drawPanel(this.add(this.scene.add.graphics({ x, y: top + listHeight / 2 })), width, listHeight, { accent: NEON.teal, corners: true, fillAlpha: 0.98 });
+    choices.forEach((choice, index) => {
+      const rowY = top + 4 + index * rowHeight + rowHeight / 2;
+      const selected = choice.id === current;
+      const highlight = this.add(this.scene.add.rectangle(x, rowY, width - 8, rowHeight - 2, NEON.teal, selected ? 0.18 : 0));
+      const text = this.text(x - width / 2 + 14, rowY, choice.label, "12px", selected ? HUD_ACCENT_COLOR : NEON.text.idle).setLetterSpacing(2);
+      const hitArea = this.add(this.scene.add.zone(x, rowY, width - 8, rowHeight).setInteractive({ useHandCursor: true }));
+      hitArea.on("pointerdown", () => onSelect(choice.id));
+      hitArea.on("pointerover", () => {
+        highlight.setFillStyle(NEON.teal, selected ? 0.28 : 0.12);
+        text.setColor(NEON.text.bright);
+      });
+      hitArea.on("pointerout", () => {
+        highlight.setFillStyle(NEON.teal, selected ? 0.18 : 0);
+        text.setColor(selected ? HUD_ACCENT_COLOR : NEON.text.idle);
+      });
+    });
   }
 
   message(text: string, color: string = STYLE.errorColor): void {

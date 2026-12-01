@@ -4,6 +4,7 @@ import { computeStats, DEFAULT_BASE_STATS } from "../../core/stats";
 import { ARMOR_BASES, ARMOR_SLOTS, EXTRA_LINES, ITEM_BASES, ITEM_SLOTS, RELIC_BASES, WEAPON_BASES, getItemBase, itemBasesFor } from "./catalog";
 import {
   EMPTY_LOADOUT,
+  compareItems,
   describeItem,
   itemModifiers,
   itemName,
@@ -248,5 +249,27 @@ describe("gearPower", () => {
     const strong = { ...EMPTY_LOADOUT, weapon: { ...katana({ itemLevel: 500, rarity: "legendary" }), id: "w" }, relic: null };
     expect(gearPower(strong, 1)).toBeGreaterThan(gearPower(strong, 5));
     expect(gearPower(strong, 5)).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe("compareItems", () => {
+  it("lists every stat of an item going into an empty slot as a gain", () => {
+    const changes = compareItems(katana(), null);
+    expect(changes.length).toBe(describeItem(katana()).length);
+    expect(changes.every((change) => change.better && change.line.startsWith("+"))).toBe(true);
+  });
+
+  it("shows the difference to the equipped item, worse stats as losses", () => {
+    const changes = compareItems(katana(), katana({ itemLevel: 500, rarity: "legendary" }));
+    expect(changes.length).toBeGreaterThan(0);
+    expect(changes.every((change) => !change.better && change.line.startsWith("-"))).toBe(true);
+    expect(compareItems(katana(), katana())).toEqual([]);
+  });
+
+  it("counts a lower dodge cooldown as better", () => {
+    const sandals: ItemRoll = { baseId: "sandals", slot: "boots", rarity: "common", itemLevel: 100, quality: 0.5, extras: [] };
+    const dodge = compareItems(sandals, null).find((change) => change.line.includes("dodge cooldown"));
+    expect(dodge).toMatchObject({ better: true });
+    expect(dodge?.line.startsWith("-")).toBe(true);
   });
 });

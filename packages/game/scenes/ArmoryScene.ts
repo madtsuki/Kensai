@@ -13,14 +13,17 @@ import { heroFacesetKey, PLAYER_CHARACTER_ID } from "../content/heroes";
 import { itemIconKey, ITEM_SLOT_LABELS, type ItemSlot } from "../shared/loot/catalog";
 import { itemLore } from "../shared/loot/dropTable";
 import { claimedText, codexEntries, findText, type CodexResponse } from "../shared/loot/codex";
-import { describeItem, describeLoadout, isItemSlot, itemName, loadoutItems, salvageValue, type ItemInstance } from "../shared/loot/items";
+import { compareItems, describeItem, describeLoadout, isItemSlot, itemEffectLine, itemName, loadoutItems, salvageValue, type ItemInstance } from "../shared/loot/items";
 import { MenuScreenKit } from "../ui/MenuScreenKit";
-import { isPhoneLayout, isTouchDevice } from "../input/touch";
+import { isTouchDevice } from "../input/touch";
+import { drawPanel } from "../ui/neon";
+import { uiSize } from "../ui/phoneLayout";
 import {
   equippedItems,
   filterCounts,
   heldMythicLines,
   fitsSlot,
+  INVENTORY_FILTER_LABELS,
   INVENTORY_FILTERS,
   INVENTORY_SORT_LABELS,
   INVENTORY_SORTS,
@@ -69,6 +72,9 @@ type DropArgs = [Phaser.Input.Pointer, Phaser.GameObjects.GameObject, Phaser.Gam
 
 /** Where a dragged item came from or was dropped: a paper-doll slot or the bag. */
 type DragPlace = ItemSlot | "bag";
+
+/** The bag's dropdowns. */
+type ListMenu = "filter" | "sort";
 
 type LoadState = { readonly status: "loading" } | { readonly status: "offline" } | { readonly status: "error" } | { readonly status: "ready"; readonly profile: Profile };
 
@@ -128,6 +134,8 @@ export class ArmoryScene extends Phaser.Scene {
   /** A drop waits for dragend, so the dragged object isn't destroyed mid-event. */
   private pendingDrop: { readonly itemId: string; readonly from: DragPlace; readonly to: DragPlace } | null = null;
   private lastClick: { readonly itemId: string; readonly time: number } | null = null;
+  private openMenu: ListMenu | null = null;
+  private compareCard: Phaser.GameObjects.Container | null = null;
 
   constructor() {
     super({ key: "ArmoryScene" });
@@ -146,6 +154,8 @@ export class ArmoryScene extends Phaser.Scene {
     this.notice = "";
     this.pendingDrop = null;
     this.lastClick = null;
+    this.openMenu = null;
+    this.compareCard = null;
     this.state = { status: "loading" };
   }
 
@@ -193,12 +203,14 @@ export class ArmoryScene extends Phaser.Scene {
     const kit = this.kit;
     if (kit === null) return;
     kit.clear();
+    this.hideCompare();
     this.slotFrames.clear();
     const meta = MetaState.get();
     const profile = this.state.status === "ready" ? this.state.profile : null;
     kit.title("Armory", `${profile?.souls ?? meta.getSouls()} souls`, this.inRun ? "武器庫  ·  CHANGE GEAR MID-RUN" : "武器庫  ·  GEAR AND UNLOCKS");
     kit.tabs(this.inRun ? RUN_TABS : TABS, this.tab, (tab) => {
       this.tab = tab;
+      this.openMenu = null;
       this.page = 0;
       this.confirmingSalvage = null;
       this.notice = "";
@@ -266,28 +278,6 @@ export class ArmoryScene extends Phaser.Scene {
       ? `${profile.items.length} owned + ${banked} banked this run · changes apply now`
       : `${profile.items.length}/${BALANCE.loot.inventoryCap} items · tier ${profile.maxTier} unlocked`;
     kit.text(STYLE.grid.left, STYLE.headerY, header, "12px", HUD_LABEL_COLOR);
-    kit.button(STYLE.grid.left + GRID_WIDTH - 90, STYLE.headerY, 180, `SORT: ${INVENTORY_SORT_LABELS[this.sort].toUpperCase()}`, true, () => {
-      this.sort = INVENTORY_SORTS[(INVENTORY_SORTS.indexOf(this.sort) + 1) % INVENTORY_SORTS.length] ?? "slot";
-      this.page = 0;
-      this.render();
-    });
-    const counts = filterCounts(bag);
-    const filterLabel = (filter: InventoryFilter): string => `${filter === "all" ? "ALL" : ITEM_SLOT_LABELS[filter].toUpperCase()} ${counts[filter]}`;
-    // Phones: the enlarged chips do not fit in a row; one button cycles the filter instead.
-    if (isPhoneLayout()) {
-      kit.button(STYLE.grid.left + 120, STYLE.filtersY, 240, `SHOW: ${filterLabel(this.filter)}`, true, () => {
-        this.filter = INVENTORY_FILTERS[(INVENTORY_FILTERS.indexOf(this.filter) + 1) % INVENTORY_FILTERS.length] ?? "all";
-        this.page = 0;
-        this.render();
-      });
-    } else INVENTORY_FILTERS.forEach((filter, index) => {
-      const x = STYLE.grid.left + STYLE.filterWidth / 2 + index * STYLE.filterSpacing;
-      kit.chip(x, STYLE.filtersY, STYLE.filterWidth, filterLabel(filter), filter === this.filter, () => {
-        this.filter = filter;
-        this.page = 0;
-        this.render();
-      });
-    });
 
     // The whole bag area takes items dragged off the doll.
     const gridHeight = STYLE.grid.rows * (STYLE.grid.cell + STYLE.grid.gap) - STYLE.grid.gap;
@@ -313,6 +303,56 @@ export class ArmoryScene extends Phaser.Scene {
       this.render();
     });
     this.renderDetail(kit, items, equipped);
+    this.renderListMenus(kit, bag);
+  }
+
+  /** Filter and sort dropdowns over the bag; drawn last so an open list sits on top. */
+  private renderListMenus(kit: MenuScreenKit, bag: readonly ItemInstance[]): void {
+    const counts = filterCounts(bag);
+    const half = STYLE.dropdownWidth / 2;
+    const toggle = (menu: ListMenu) => () => {
+      this.openMenu = this.openMenu === menu ? null : menu;
+      this.render();
+    };
+    const menus = [
+      () =>
+        kit.dropdown({
+          x: STYLE.grid.left + half,
+          y: STYLE.filtersY,
+          width: STYLE.dropdownWidth,
+          caption: "SHOW",
+          choices: INVENTORY_FILTERS.map((filter) => ({ id: filter, label: `${INVENTORY_FILTER_LABELS[filter].toUpperCase()} (${counts[filter]})` })),
+          current: this.filter,
+          open: this.openMenu === "filter",
+          onToggle: toggle("filter"),
+          onSelect: (filter) => {
+            this.filter = filter;
+            this.page = 0;
+            this.openMenu = null;
+            this.render();
+          },
+        }),
+      () =>
+        kit.dropdown({
+          x: STYLE.grid.left + GRID_WIDTH - half,
+          y: STYLE.filtersY,
+          width: STYLE.dropdownWidth,
+          caption: "SORT",
+          choices: INVENTORY_SORTS.map((sort) => ({ id: sort, label: INVENTORY_SORT_LABELS[sort].toUpperCase() })),
+          current: this.sort,
+          open: this.openMenu === "sort",
+          onToggle: toggle("sort"),
+          onSelect: (sort) => {
+            this.sort = sort;
+            this.page = 0;
+            this.openMenu = null;
+            this.render();
+          },
+        }),
+    ];
+    // The open one last: its list and click blocker go over the other button.
+    if (this.openMenu === "filter") menus.reverse();
+    for (const draw of menus) draw();
   }
 
   /** Owned items; in a run also the drops of its banked floors and whatever it wears. */
@@ -426,20 +466,99 @@ export class ArmoryScene extends Phaser.Scene {
     );
   }
 
-  /** A draggable item icon; `from` says where it sits (a doll slot or the bag). */
+  /**
+   * A draggable item icon; `from` says where it sits (a doll slot or the bag).
+   * It takes clicks over its whole cell, corners included, not just the icon.
+   */
   private addItemIcon(kit: MenuScreenKit, item: ItemInstance, x: number, y: number, size: number, from: DragPlace): void {
     const icon = kit.add(this.add.image(x, y, itemIconKey(item.baseId)));
-    icon.setScale(size / Math.max(icon.width, icon.height, 1));
-    icon.setInteractive({ draggable: true, useHandCursor: true });
+    const scale = size / Math.max(icon.width, icon.height, 1);
+    icon.setScale(scale);
+    // Hit areas are in the texture's own pixels: the cell's size divided by the icon's scale.
+    const hitSize = (from === "bag" ? STYLE.grid.cell : STYLE.slotSize) / scale;
+    icon.setInteractive({
+      hitArea: new Phaser.Geom.Rectangle((icon.width - hitSize) / 2, (icon.height - hitSize) / 2, hitSize, hitSize),
+      hitAreaCallback: Phaser.Geom.Rectangle.Contains,
+      draggable: true,
+      useHandCursor: true,
+    });
     icon.setData("itemId", item.id);
     icon.setData("from", from);
     icon.on(Phaser.Input.Events.POINTER_DOWN, () => {
       this.dragMoved = false;
     });
+    // Touch screens have no hover: a tap selects and the detail panel shows the item.
+    if (!isTouchDevice()) {
+      icon.on(Phaser.Input.Events.POINTER_OVER, () => {
+        if (!this.input.activePointer.isDown) this.showCompare(item, x, y, from === "bag" ? STYLE.grid.cell : STYLE.slotSize);
+      });
+      icon.on(Phaser.Input.Events.POINTER_OUT, () => this.hideCompare());
+    }
     // The pointer's own timestamp: the scene clock only moves once per frame, too coarse for double clicks.
     icon.on(Phaser.Input.Events.POINTER_UP, (pointer: Phaser.Input.Pointer) => {
       if (!this.dragMoved) this.clickItem(item, pointer.upTime);
     });
+  }
+
+  /**
+   * Card beside a hovered item: its name, stats and lore, then what wearing it
+   * changes against the item in its slot now (gains green, losses red).
+   */
+  private showCompare(item: ItemInstance, cellX: number, cellY: number, cellSize: number): void {
+    this.hideCompare();
+    if (this.state.status !== "ready") return;
+    const style = STYLE.compare;
+    const width = uiSize(style.width);
+    const left = -width / 2 + style.padding;
+    const wrap = width - style.padding * 2;
+    const objects: Array<Phaser.GameObjects.Text | Phaser.GameObjects.Rectangle> = [];
+    let y = 0;
+    const addLine = (value: string, size: string, color: string): void => {
+      const text = this.add.text(left, y, value, { fontFamily: HUD_FONT_FAMILY, fontSize: size, color, wordWrap: { width: wrap } }).setOrigin(0, 0);
+      objects.push(text);
+      y += text.height + style.lineGap;
+    };
+    const addDivider = (): void => {
+      y += 4;
+      objects.push(this.add.rectangle(0, y, wrap, 1, style.divider).setOrigin(0.5, 0));
+      y += 6;
+    };
+
+    addLine(itemName(item), "13px", LOOT_STYLE.rarityTextColors[item.rarity]);
+    addLine(`${ITEM_SLOT_LABELS[item.slot]}  ·  ilvl ${item.itemLevel}`, "10px", NEON.text.label);
+    for (const line of describeItem(item)) addLine(line, "11px", NEON.text.body);
+    for (const line of itemLore(item)) addLine(line, "10px", NEON.text.purple);
+
+    addDivider();
+    const equippedId = this.equippedIds()[item.slot];
+    const equipped = equippedId === null ? null : (this.inventoryItems(this.state.profile).find((candidate) => candidate.id === equippedId) ?? null);
+    if (equipped?.id === item.id) {
+      addLine("EQUIPPED", "10px", HUD_ACCENT_COLOR);
+    } else {
+      addLine(equipped === null ? `VS EMPTY ${ITEM_SLOT_LABELS[item.slot].toUpperCase()} SLOT` : `VS EQUIPPED: ${itemName(equipped)} · ilvl ${equipped.itemLevel}`, "10px", NEON.text.label);
+      const changes = compareItems(item, equipped);
+      for (const change of changes) addLine(change.line, "11px", change.better ? style.betterColor : style.worseColor);
+      const lostEffect = equipped === null ? null : itemEffectLine(equipped);
+      if (lostEffect !== null && lostEffect !== itemEffectLine(item)) addLine(`Loses: ${lostEffect}`, "11px", style.worseColor);
+      if (changes.length === 0 && lostEffect === null) addLine("No stat change", "11px", NEON.text.faint);
+    }
+
+    const height = y - style.lineGap + style.padding * 2;
+    for (const object of objects) {
+      object.setY(object.y - height / 2 + style.padding);
+    }
+    const panel = drawPanel(this.add.graphics(), width, height, { accent: LOOT_STYLE.rarityColors[item.rarity], corners: true, topEdge: true, fillAlpha: 0.97 });
+    // Right of the cell, or left of it when that would leave the screen; kept on screen vertically.
+    const { width: screenWidth, height: screenHeight } = this.scale;
+    const rightX = cellX + cellSize / 2 + style.offset + width / 2;
+    const x = rightX + width / 2 <= screenWidth - 4 ? rightX : cellX - cellSize / 2 - style.offset - width / 2;
+    const cardY = Math.min(Math.max(cellY, height / 2 + 4), screenHeight - height / 2 - 4);
+    this.compareCard = this.add.container(Math.round(x), Math.round(cardY), [panel, ...objects]).setDepth(style.depth);
+  }
+
+  private hideCompare(): void {
+    this.compareCard?.destroy();
+    this.compareCard = null;
   }
 
   private clickItem(item: ItemInstance, time: number): void {
@@ -494,6 +613,7 @@ export class ArmoryScene extends Phaser.Scene {
     const item = this.ownedItem(itemId);
     if (item === null) return;
     this.dragMoved = true;
+    this.hideCompare();
     object.setDepth(STYLE.dragDepth);
     object.setScale((STYLE.slotIconSize / Math.max(object.width, object.height, 1)) * 1.1);
     // Light up the slot this item fits.
