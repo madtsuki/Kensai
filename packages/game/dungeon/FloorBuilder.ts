@@ -75,8 +75,14 @@ export function doorCells(side: Direction): TileCell[] {
   return cells;
 }
 
+/**
+ * Add a tileset starting after the ones already on the map. A blank map gives every
+ * tileset firstgid 0 unless told otherwise, and a layer with two tilesets then reads
+ * low ids from the last one (floor 3's walls, ids 0-44, drew as dungeon props).
+ */
 function requireTileset(map: Phaser.Tilemaps.Tilemap, key: string): Phaser.Tilemaps.Tileset {
-  const tileset = map.addTilesetImage(key, key, SOURCE_TILE_SIZE, SOURCE_TILE_SIZE, 0, 0);
+  const firstGid = map.tilesets.reduce((next, tileset) => Math.max(next, tileset.firstgid + tileset.total), 0);
+  const tileset = map.addTilesetImage(key, key, SOURCE_TILE_SIZE, SOURCE_TILE_SIZE, 0, 0, firstGid);
   if (tileset === null) throw new Error(`Could not add tileset ${key}`);
   return tileset;
 }
