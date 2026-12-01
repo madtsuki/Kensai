@@ -16,7 +16,8 @@ export const BALANCE = {
     /** Budget for a combat room on floor 1; grows by `budgetPerFloor` each floor. */
     baseBudget: 6,
     budgetPerFloor: 5,
-    roomTypeMultiplier: { start: 0, combat: 1, elite: 1.6, treasure: 0, shop: 0, boss: 0.6 },
+    /** Treasure and shop rooms fight a bigger crowd than a combat room, then open their chest (`rewards.chest`). */
+    roomTypeMultiplier: { start: 0, combat: 1, elite: 1.6, treasure: 1.3, shop: 1.3, boss: 0.6 },
     maxEnemiesPerWave: 6,
     /** Most enemies alive in a room at once (summons included); the rest step in as others die. */
     maxAliveEnemies: 12,
@@ -65,7 +66,13 @@ export const BALANCE = {
     eliteKillPointsMultiplier: 2,
     roomClearGold: { min: 2, max: 6 },
     eliteClearGold: { min: 8, max: 15 },
-    treasureGold: { min: 10, max: 20 },
+    /** The chest of a treasure or shop room, opened once every enemy in the room is dead. */
+    chest: {
+      gold: { min: 12, max: 24 },
+      /** XP gems, times the floor number. */
+      xpPerFloor: { min: 4, max: 8 },
+      hearts: { min: 1, max: 2 },
+    },
     heartDropChance: 0.05,
     bossXpMultiplier: 8,
     eliteXpMultiplier: 2,
@@ -92,6 +99,8 @@ export const BALANCE = {
     enemyDropChance: 0.03,
     /** The same chance for enemies in elite rooms. */
     eliteDropChance: 0.1,
+    /** Chance the chest of a treasure or shop room holds an item (rolled like an elite's drop). */
+    chestDropChance: 0.5,
     /** The floor boss always drops this many items, never common. */
     bossDrops: 1,
     /** Chance a boss's drop is one of its signature uniques (shared/loot/catalog.ts UNIQUE_BASES). */

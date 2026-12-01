@@ -90,7 +90,7 @@ describe("generateFloor", () => {
   it("only gives enemies to fighting rooms and never exceeds the budget", () => {
     for (const plan of plans) {
       for (const room of plan.rooms) {
-        if (room.type === "start" || room.type === "treasure" || room.type === "shop") {
+        if (room.type === "start") {
           expect(room.waves).toHaveLength(0);
         } else if (room.type === "boss") {
           const [bossWave, ...rest] = room.waves;
