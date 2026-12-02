@@ -11,7 +11,7 @@
     "test": "turbo run test",
     "test:e2e": "turbo run test:e2e --filter=@kensai/website",
     "copy-character": "pnpm --filter @kensai/website copy-character",
-    "db:reset": "docker compose down -v && docker compose up -d && sleep 5 && pnpm run db:migrate",
+    "db:reset": "pnpm --filter @kensai/db reset",
     "db:create": "pnpm --filter @kensai/db generate",
     "db:migrate": "pnpm --filter @kensai/db migrate",
     "db:studio": "pnpm --filter @kensai/db studio",

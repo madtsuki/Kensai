@@ -104,7 +104,7 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `apps/website/instrumentation.ts`, `apps/website/instrumentation-client.ts`, `apps/website/next.config.ts`, `apps/website/lib/monitoring/` | Sentry error monitoring (server, edge, browser), PII scrubbing, release and source maps; see `docs/MONITORING.md` |
 | `packages/game/services/errorReporting.ts` | Phaser-free seam: game context (scene, seed, floor, room) for error events and `reportError()` |
 | `apps/website/app/api/debug/error/route.ts` | Deliberate API errors to check monitoring (404 in production unless `ENABLE_DEBUG_ERRORS=1`) |
-| `packages/db/migrate.mjs`, `apps/website/vercel.json`, `scripts/vercel-ignore-build.sh` | Migrate-on-deploy (Drizzle migrator), Vercel build config, and the ignored-build step (deploy only website releases) |
+| `packages/db/migrate.mjs`, `packages/db/reset.mjs`, `apps/website/vercel.json`, `scripts/vercel-ignore-build.sh` | Migrate-on-deploy (Drizzle migrator), local wipe and re-migrate (`pnpm db:reset`), Vercel build config, and the ignored-build step (deploy only website releases) |
 | `apps/website/components/PhaserGame.tsx` | Mounts Phaser in a div, manages lifecycle |
 | `apps/website/components/arcade/` | Arcade site chrome: header, game shell (`KensaiShell`: sidebar or phone top bar with `KensaiNav`, used by `/kensai/*` and `/admin/*`), CRT overlay, CSS `PixelSprite`, high-score board |
 | `apps/website/app/kensai/heroes`, `apps/website/components/heroes/` | Heroes page: each v1 hero's sprite, base stats, unlock cost and talent tree (`TalentTreeView`, same grid and arrows as the in-game tree; `?hero=Monk` opens a hero) |
@@ -452,7 +452,7 @@ pnpm typecheck    # tsc --noEmit in every package, strict flags in section 3
 pnpm test         # Vitest unit tests in every package
 pnpm test:e2e     # Playwright smoke tests (builds the web app first)
 pnpm build:game   # Standalone game for itch.io/portals → apps/kensai/dist/ (KENSAI_PLATFORM=itch|crazygames|web)
-pnpm db:migrate   # Also db:create (generate a migration), db:studio, db:reset
+pnpm db:migrate   # Also db:create (generate a migration), db:studio, db:reset (wipe the local DATABASE_URL database and migrate again; refuses non-local hosts)
 pnpm changeset    # Add a changeset to every PR (`--empty` for docs-only or internal); see docs/RELEASING.md
 ```
 
