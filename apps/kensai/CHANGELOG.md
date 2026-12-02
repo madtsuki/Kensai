@@ -1,5 +1,15 @@
 # @kensai/kensai
 
+## 0.10.0
+
+### Minor Changes
+
+- [#133](https://github.com/angelrdavila/Kensai/pull/133) [`621d3ed`](https://github.com/angelrdavila/Kensai/commit/621d3ed141a0c216cb67c6f2487c61323b8e0e33) Thanks [@angelrdavila](https://github.com/angelrdavila)! - Each hero keeps its own gear. The Armory and the profile page's inventory switch between your unlocked heroes (switching also selects that hero), and a run starts with the gear of the hero you play. Gear is saved to your account, so it follows you to other devices and browsers; gear you had equipped before carries over to every hero.
+
+### Patch Changes
+
+- [#131](https://github.com/angelrdavila/Kensai/pull/131) [`1939d7f`](https://github.com/angelrdavila/Kensai/commit/1939d7f8abdd18379560bf19f3e94968d39df1ce) Thanks [@angelrdavila](https://github.com/angelrdavila)! - Fix runs wrongly flagged for medals: damage taken after a room is cleared no longer counts against that room's Untouchable medal, and the uniform-medals check ignores Double Slash and counts only cleared fighting rooms.
+
 ## 0.9.1
 
 ### Patch Changes
