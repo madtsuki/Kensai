@@ -1,5 +1,11 @@
 # @kensai/kensai
 
+## 0.9.1
+
+### Patch Changes
+
+- [#129](https://github.com/angelrdavila/Kensai/pull/129) [`68685d9`](https://github.com/angelrdavila/Kensai/commit/68685d9e0f3bb8d81715e99bc56e1802ad02537b) Thanks [@angelrdavila](https://github.com/angelrdavila)! - Show the game version in the main menu's bottom-right corner (web, itch.io and CrazyGames builds) in place of the Ninja Adventure credit; the game page no longer overlays it.
+
 ## 0.9.0
 
 ### Minor Changes
