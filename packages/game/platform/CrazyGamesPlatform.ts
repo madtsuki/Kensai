@@ -1,4 +1,6 @@
 import type { RunEquipRequest } from "../shared/loot/runGear";
+import type { ItemSlot } from "../shared/loot/catalog";
+import type { HeroLoadouts } from "../shared/loot/loadouts";
 import { ApiService, type LeaderboardBoard, type RunMode, type RunStartOptions } from "../services/ApiService";
 import type { RunLog } from "../shared/runLog";
 import type { CheckpointRequest } from "../shared/validation/checkpoints";
@@ -140,6 +142,14 @@ export class CrazyGamesPlatform implements PlatformAdapter {
 
   getProfile() {
     return ApiService.getProfile().catch(() => null);
+  }
+
+  saveLoadoutSlot(heroId: string, slot: ItemSlot, itemId: string | null) {
+    return ApiService.saveLoadoutSlot(heroId, slot, itemId).catch(() => null);
+  }
+
+  seedLoadouts(loadouts: HeroLoadouts) {
+    return ApiService.seedLoadouts(loadouts).catch(() => null);
   }
 
   equipRunItem(runId: string, request: RunEquipRequest) {

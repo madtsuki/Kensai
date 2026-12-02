@@ -6,6 +6,7 @@ import type { ItemSlot } from "../shared/loot/catalog";
 import { roomDropSchema } from "../shared/loot/rollDrops";
 import type { RunEquipRequest } from "../shared/loot/runGear";
 import { codexResponseSchema, type CodexResponse } from "../shared/loot/codex";
+import { heroLoadoutsSchema, loadoutsResponseSchema, type HeroLoadouts } from "../shared/loot/loadouts";
 import type { CheckpointRequest } from "../shared/validation/checkpoints";
 import type { CheckpointReply } from "../state/CheckpointQueue";
 import { apiFetch, clearAuthToken, readAuthToken, storeAuthToken } from "@kensai/api-client/apiFetch";
@@ -101,6 +102,8 @@ export const profileSchema = z.object({
   /** Mythics found and banked, on hold until `grantAt` (then they join `items`). */
   mythicsOnHold: z.array(z.object({ item: itemRollSchema, grantAt: z.string() })).default([]),
   maxTier: z.number().int().default(1),
+  /** Gear per hero for its next standard run; empty until this account first syncs a device's choices. */
+  loadouts: heroLoadoutsSchema.default({}),
 });
 const profileResponseSchema = z.object({ profile: profileSchema });
 
@@ -297,6 +300,24 @@ export class ApiService {
       method: "POST",
       body: JSON.stringify({ itemId }),
     });
+  }
+
+  /** Change one slot of a hero's saved gear; returns every hero's loadout as the server keeps it. */
+  static async saveLoadoutSlot(heroId: string, slot: ItemSlot, itemId: string | null): Promise<HeroLoadouts | null> {
+    const response = await fetchApi("/api/profile/loadout", loadoutsResponseSchema, {
+      method: "PATCH",
+      body: JSON.stringify({ heroId, slot, itemId }),
+    });
+    return response?.loadouts ?? null;
+  }
+
+  /** Fill an empty server copy with this device's loadouts; returns the server's copy (the existing one when it was filled). */
+  static async seedLoadouts(loadouts: HeroLoadouts): Promise<HeroLoadouts | null> {
+    const response = await fetchApi("/api/profile/loadout", loadoutsResponseSchema, {
+      method: "PUT",
+      body: JSON.stringify({ loadouts }),
+    });
+    return response?.loadouts ?? null;
   }
 
   static async purchaseUnlock(unlockId: string): Promise<Profile | null> {

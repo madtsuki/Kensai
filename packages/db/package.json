@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "migrate": "node migrate.mjs",
     "migrate:dev": "node migrate.mjs --dev",
+    "reset": "node reset.mjs",
     "generate": "drizzle-kit generate",
     "studio": "drizzle-kit studio"
   },

@@ -9,7 +9,7 @@ DATABASE_URL="postgresql://kensai:kensai@localhost:5432/kensai"
 AUTH_SECRET="<openssl rand -base64 32>"
 ```
 
-`pnpm dev` applies pending migrations before starting (if the database is down it warns and starts anyway). To migrate by hand, run `pnpm db:migrate`. Both read `DATABASE_URL` from the shell, falling back to `apps/website/.env.local`. `pnpm db:reset` wipes the volume and migrates again.
+`pnpm dev` applies pending migrations before starting (if the database is down it warns and starts anyway). To migrate by hand, run `pnpm db:migrate`. Both read `DATABASE_URL` from the shell, falling back to `apps/website/.env.local`. `pnpm db:reset` wipes the local database `DATABASE_URL` points at (every table and the migration history; local hosts only) and migrates again (`packages/db/reset.mjs`).
 
 Schema lives in `packages/db/schema.ts`. After changing it, run `pnpm db:create` to write a new SQL migration into `packages/db/migrations/`, review the SQL, and commit both.
 

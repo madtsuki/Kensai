@@ -20,7 +20,7 @@ export function shouldTransferGuest(input: GuestTransferInput): boolean {
 
 /**
  * Called from the anonymous plugin's onLinkAccount, before Better Auth deletes
- * the guest row. Moves runs, souls, unlocks, medals, pending rewards, items, settings and analytics events,
+ * the guest row. Moves runs, souls, unlocks, medals, gear per hero (loadouts), pending rewards, items, settings and analytics events,
  * and a shadowban (signing up must not clear one).
  * Returns true when data moved.
  */

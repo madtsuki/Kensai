@@ -1,4 +1,6 @@
 import type { RunEquipRequest } from "../shared/loot/runGear";
+import type { ItemSlot } from "../shared/loot/catalog";
+import type { HeroLoadouts } from "../shared/loot/loadouts";
 import { ApiService, type LeaderboardBoard, type RunMode, type RunStartOptions } from "../services/ApiService";
 import type { RunLog } from "../shared/runLog";
 import type { CheckpointRequest } from "../shared/validation/checkpoints";
@@ -114,6 +116,14 @@ export class WebPlatform implements PlatformAdapter {
 
   async getProfile() {
     return (await this.online()) ? ApiService.getProfile() : null;
+  }
+
+  async saveLoadoutSlot(heroId: string, slot: ItemSlot, itemId: string | null) {
+    return (await this.online()) ? ApiService.saveLoadoutSlot(heroId, slot, itemId) : null;
+  }
+
+  async seedLoadouts(loadouts: HeroLoadouts) {
+    return (await this.online()) ? ApiService.seedLoadouts(loadouts) : null;
   }
 
   async equipRunItem(runId: string, request: RunEquipRequest) {

@@ -4,7 +4,8 @@ import { medalCountsSchema, type MedalCounts } from "../shared/medals";
 import { itemInstanceSchema, itemRollSchema, type ItemInstance, type ItemRoll } from "../shared/loot/items";
 import { ITEM_SLOTS, type ItemSlot } from "../shared/loot/catalog";
 import { clampTier } from "../shared/loot/tiers";
-import { getHeroProfile } from "../content/heroes";
+import { getHeroProfile, V1_HERO_IDS } from "../content/heroes";
+import { EMPTY_EQUIPPED, heroLoadoutsSchema, sanitizeLoadouts, withSlot, type EquippedIds, type HeroLoadouts } from "../shared/loot/loadouts";
 import { DEFAULT_TALENT_TREE_ID, getTalentTree } from "../content/talents";
 import { resolveSpec } from "../content/talentRules";
 
@@ -16,17 +17,17 @@ export interface KeyValueStorage {
 
 const META_STORAGE_KEY = "kensai-meta";
 
-const equippedId = z.string().nullable().default(null);
+export { EMPTY_EQUIPPED, type EquippedIds } from "../shared/loot/loadouts";
 
-/** No item in any slot. */
-export const EMPTY_EQUIPPED: Readonly<Record<ItemSlot, string | null>> = {
-  weapon: null,
-  helmet: null,
-  chest: null,
-  gloves: null,
-  boots: null,
-  relic: null,
-};
+/**
+ * Sends loadout changes to the server (wired by `getPlatform()`). Each call
+ * resolves to the server's loadouts, or null when offline or signed out.
+ */
+export interface LoadoutSync {
+  saveLoadoutSlot(heroId: string, slot: ItemSlot, itemId: string | null): Promise<HeroLoadouts | null>;
+  /** Fills an empty server copy with this device's loadouts; a filled copy wins and comes back. */
+  seedLoadouts(loadouts: HeroLoadouts): Promise<HeroLoadouts | null>;
+}
 
 export const metaSnapshotSchema = z.object({
   version: z.literal(1),
@@ -51,20 +52,9 @@ export const metaSnapshotSchema = z.object({
   maxTier: z.number().int().min(1).default(1),
   /** Tier picked for the next standard run. */
   selectedTier: z.number().int().min(1).default(1),
-  /** Item ids to equip on the next standard run. */
-  equipped: z
-    .object({
-      weapon: equippedId,
-      helmet: equippedId,
-      chest: equippedId,
-      gloves: equippedId,
-      boots: equippedId,
-      relic: equippedId,
-    })
-    .default(EMPTY_EQUIPPED),
+  /** Item ids each hero takes on its next standard run: heroId -> slot -> item id. */
+  loadouts: heroLoadoutsSchema.default({}),
 });
-
-export type EquippedIds = MetaSnapshot["equipped"];
 export type HeldMythic = MetaSnapshot["mythicsOnHold"][number];
 
 export type MetaSnapshot = z.infer<typeof metaSnapshotSchema>;
@@ -85,8 +75,23 @@ export function createEmptyMeta(): MetaSnapshot {
     mythicsOnHold: [],
     maxTier: 1,
     selectedTier: 1,
-    equipped: { ...EMPTY_EQUIPPED },
+    loadouts: {},
   };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Saves from before per-hero loadouts kept one `equipped` set for every hero:
+ * give each playable hero a copy so nobody loses their gear.
+ */
+function migrateSnapshot(value: unknown): unknown {
+  if (!isRecord(value) || "loadouts" in value) return value;
+  const equipped = value["equipped"];
+  if (!isRecord(equipped)) return value;
+  return { ...value, loadouts: Object.fromEntries(V1_HERO_IDS.map((heroId) => [heroId, { ...equipped }])) };
 }
 
 function browserStorage(): KeyValueStorage | null {
@@ -105,9 +110,15 @@ function browserStorage(): KeyValueStorage | null {
 export class MetaState {
   private static instance: MetaState | null = null;
   private snapshot: MetaSnapshot;
+  private loadoutSync: LoadoutSync | null = null;
 
   private constructor(private readonly storage: KeyValueStorage | null) {
     this.snapshot = MetaState.read(storage);
+  }
+
+  /** Send loadout changes to the server from now on (`getPlatform()` wires its adapter here). */
+  setLoadoutSync(sync: LoadoutSync | null): void {
+    this.loadoutSync = sync;
   }
 
   static get(): MetaState {
@@ -128,7 +139,7 @@ export class MetaState {
     try {
       const raw = storage.getItem(META_STORAGE_KEY);
       if (raw === null) return createEmptyMeta();
-      const parsed = metaSnapshotSchema.safeParse(JSON.parse(raw));
+      const parsed = metaSnapshotSchema.safeParse(migrateSnapshot(JSON.parse(raw)));
       return parsed.success ? parsed.data : createEmptyMeta();
     } catch {
       return createEmptyMeta();
@@ -151,7 +162,7 @@ export class MetaState {
       skins: { ...this.snapshot.skins },
       specs: { ...this.snapshot.specs },
       items: [...this.snapshot.items],
-      equipped: { ...this.snapshot.equipped },
+      loadouts: Object.fromEntries(Object.entries(this.snapshot.loadouts).map(([heroId, equipped]) => [heroId, { ...equipped }])),
     };
   }
 
@@ -205,7 +216,11 @@ export class MetaState {
     return this.snapshot.unlocks;
   }
 
-  /** Replace souls, unlocks, items and tiers with the server profile. */
+  /**
+   * Replace souls, unlocks, items, tiers and loadouts with the server profile.
+   * An empty server copy of the loadouts (never synced) keeps this device's
+   * and sends them up once.
+   */
   applyServerProfile(profile: {
     readonly souls: number;
     readonly unlocks: readonly string[];
@@ -213,6 +228,7 @@ export class MetaState {
     readonly items?: readonly ItemInstance[];
     readonly mythicsOnHold?: readonly HeldMythic[];
     readonly maxTier?: number;
+    readonly loadouts?: HeroLoadouts;
   }): void {
     this.snapshot.souls = Math.max(0, Math.floor(profile.souls));
     this.snapshot.unlocks = [...profile.unlocks];
@@ -220,8 +236,26 @@ export class MetaState {
     if (profile.items !== undefined) this.snapshot.items = [...profile.items];
     if (profile.mythicsOnHold !== undefined) this.snapshot.mythicsOnHold = [...profile.mythicsOnHold];
     if (profile.maxTier !== undefined) this.snapshot.maxTier = clampTier(profile.maxTier);
+    const serverHasLoadouts = profile.loadouts !== undefined && Object.keys(profile.loadouts).length > 0;
+    if (profile.loadouts !== undefined && serverHasLoadouts) this.snapshot.loadouts = profile.loadouts;
     this.dropStaleChoices();
     this.persist();
+    if (profile.loadouts !== undefined && !serverHasLoadouts && Object.keys(this.snapshot.loadouts).length > 0) this.seedServerLoadouts();
+  }
+
+  /** Fill the server's empty copy with this device's loadouts; if another device got there first, take its copy. */
+  private seedServerLoadouts(): void {
+    const sync = this.loadoutSync;
+    if (sync === null) return;
+    sync
+      .seedLoadouts(this.snapshot.loadouts)
+      .then((loadouts) => {
+        if (loadouts === null) return;
+        this.snapshot.loadouts = loadouts;
+        this.dropStaleChoices();
+        this.persist();
+      })
+      .catch((error: unknown) => console.warn("Could not save gear to the server", error));
   }
 
   // ---- Loot -------------------------------------------------------------
@@ -266,37 +300,42 @@ export class MetaState {
     this.persist();
   }
 
-  getEquipped(): EquippedIds {
-    return this.snapshot.equipped;
+  /** Item ids a hero takes on its next standard run (all empty until something is equipped). */
+  getEquipped(heroId: string): EquippedIds {
+    return this.snapshot.loadouts[heroId] ?? EMPTY_EQUIPPED;
   }
 
-  getEquippedItem(slot: ItemSlot): ItemInstance | null {
-    const id = this.snapshot.equipped[slot];
+  getEquippedItem(heroId: string, slot: ItemSlot): ItemInstance | null {
+    const id = this.getEquipped(heroId)[slot];
     return this.snapshot.items.find((item) => item.id === id && item.slot === slot) ?? null;
   }
 
-  /** Ids of the owned items equipped in each slot, as the run start request sends them. */
-  getEquippedLoadoutIds(): Record<ItemSlot, string | null> {
+  /** Ids of the owned items a hero has equipped in each slot, as the run start request sends them. */
+  getEquippedLoadoutIds(heroId: string): Record<ItemSlot, string | null> {
     const ids = { ...EMPTY_EQUIPPED };
-    for (const slot of ITEM_SLOTS) ids[slot] = this.getEquippedItem(slot)?.id ?? null;
+    for (const slot of ITEM_SLOTS) ids[slot] = this.getEquippedItem(heroId, slot)?.id ?? null;
     return ids;
   }
 
-  /** Equip an owned item (or clear the slot with null). Returns false if the item isn't owned or fits another slot. */
-  equip(slot: ItemSlot, itemId: string | null): boolean {
+  /** Equip an owned item on a hero (or clear the slot with null). Returns false if the item isn't owned or fits another slot. */
+  equip(heroId: string, slot: ItemSlot, itemId: string | null): boolean {
     if (itemId !== null && !this.snapshot.items.some((item) => item.id === itemId && item.slot === slot)) return false;
-    this.snapshot.equipped = { ...this.snapshot.equipped, [slot]: itemId };
+    this.snapshot.loadouts = withSlot(this.snapshot.loadouts, heroId, slot, itemId);
     this.persist();
+    this.loadoutSync?.saveLoadoutSlot(heroId, slot, itemId).catch((error: unknown) => console.warn("Could not save gear to the server", error));
     return true;
   }
 
-  /** Equipped ids for items no longer owned are cleared; the selected tier stays within the max. */
+  /** Heroes that have an item equipped; one item can sit in several heroes' loadouts. */
+  heroesWearing(itemId: string): string[] {
+    return Object.entries(this.snapshot.loadouts)
+      .filter(([, equipped]) => ITEM_SLOTS.some((slot) => equipped[slot] === itemId))
+      .map(([heroId]) => heroId);
+  }
+
+  /** Equipped ids for items no longer owned are cleared on every hero; the selected tier stays within the max. */
   private dropStaleChoices(): void {
-    const owned = (slot: ItemSlot, id: string | null): string | null =>
-      id !== null && this.snapshot.items.some((item) => item.id === id && item.slot === slot) ? id : null;
-    const equipped = { ...EMPTY_EQUIPPED };
-    for (const slot of ITEM_SLOTS) equipped[slot] = owned(slot, this.snapshot.equipped[slot]);
-    this.snapshot.equipped = equipped;
+    this.snapshot.loadouts = sanitizeLoadouts(this.snapshot.loadouts, this.snapshot.items);
     this.snapshot.selectedTier = Math.min(this.snapshot.selectedTier, this.snapshot.maxTier);
   }
 

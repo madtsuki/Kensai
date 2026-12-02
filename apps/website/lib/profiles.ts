@@ -9,6 +9,7 @@ import { loadPendingRewards, settleDueRewards, type PendingRewardView } from "@/
 import { loadItems } from "@/lib/loot";
 import { refundRetiredUnlocks } from "@/lib/retiredUnlocks";
 import type { ItemInstance } from "@kensai/game/shared/loot/items";
+import { sanitizeLoadouts, type HeroLoadouts } from "@kensai/game/shared/loot/loadouts";
 
 export const EMPTY_TOTALS: StatsTotals = { runs: 0, kills: 0, victories: 0, bestScore: 0, deepestFloor: 0 };
 
@@ -62,6 +63,8 @@ export interface ProfileView {
   readonly mythicsOnHold: readonly HeldMythicView[];
   /** Highest difficulty tier unlocked. */
   readonly maxTier: number;
+  /** Gear per hero for its next standard run, only owned items; `{}` until a device first syncs. */
+  readonly loadouts: HeroLoadouts;
 }
 
 export async function loadProfileView(db: Database, userId: string): Promise<ProfileView | null> {
@@ -82,6 +85,7 @@ export async function loadProfileView(db: Database, userId: string): Promise<Pro
   await refundRetiredUnlocks(db, userId);
   const profile = await ensureProfile(db, userId);
   const signInMethods = await db.select({ providerId: accounts.providerId }).from(accounts).where(eq(accounts.userId, userId));
+  const items = await loadItems(db, userId);
   return {
     displayName: user.displayName,
     isGuest: user.isGuest,
@@ -94,9 +98,10 @@ export async function loadProfileView(db: Database, userId: string): Promise<Pro
     totals: profile.statsTotals ?? EMPTY_TOTALS,
     medalTotals: profile.medalTotals,
     pendingRewards: await loadPendingRewards(db, userId),
-    items: await loadItems(db, userId),
+    items,
     mythicsOnHold: await loadHeldMythics(db, userId),
     maxTier: profile.maxTier,
+    loadouts: sanitizeLoadouts(profile.loadouts, items),
   };
 }
 

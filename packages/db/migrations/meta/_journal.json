@@ -134,6 +134,13 @@
       "when": 1796189439387,
       "tag": "0018_admin_flag",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796245136215,
+      "tag": "0019_hero_loadouts",
+      "breakpoints": true
     }
   ]
 }

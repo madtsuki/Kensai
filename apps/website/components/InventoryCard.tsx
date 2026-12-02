@@ -7,7 +7,8 @@ import { ApiService, type Profile } from "@kensai/game/services/ApiService";
 import { MetaState } from "@kensai/game/state/MetaState";
 import { LOOT_STYLE, NEON } from "@kensai/game/config/ui";
 import { BALANCE } from "@kensai/game/content/balance";
-import { HERO_PROFILES, PLAYER_CHARACTER_ID } from "@kensai/game/content/heroes";
+import { HERO_PROFILES, PLAYER_CHARACTER_ID, V1_HERO_IDS } from "@kensai/game/content/heroes";
+import { isHeroUnlocked } from "@kensai/game/shared/meta";
 import { getItemBase, ITEM_SLOT_LABELS, type ItemSlot } from "@kensai/game/shared/loot/catalog";
 import { itemLore } from "@kensai/game/shared/loot/dropTable";
 import { compareItems, describeItem, describeLoadout, isItemSlot, itemEffectLine, itemName, salvageValue, type ItemInstance } from "@kensai/game/shared/loot/items";
@@ -53,11 +54,19 @@ function parseDragPayload(raw: string): DragPayload | null {
   }
 }
 
-function heroFaceset(): string | null {
-  const meta = MetaState.get();
-  const heroId = meta.getSelectedHeroId() ?? PLAYER_CHARACTER_ID;
-  const hero = HERO_PROFILES[meta.getSkin(heroId)] ?? HERO_PROFILES[heroId];
+function heroFaceset(heroId: string): string | null {
+  const hero = HERO_PROFILES[MetaState.get().getSkin(heroId)] ?? HERO_PROFILES[heroId];
   return hero === undefined ? null : `/assets/${hero.assetPath}/Faceset.png`;
+}
+
+function heroName(heroId: string): string {
+  return HERO_PROFILES[heroId]?.displayName ?? heroId;
+}
+
+/** The selected hero when it's unlocked, else the first unlocked one (as the game's Armory picks). */
+function shownHero(heroes: readonly string[]): string {
+  const selected = MetaState.get().getSelectedHeroId() ?? PLAYER_CHARACTER_ID;
+  return heroes.includes(selected) ? selected : (heroes[0] ?? PLAYER_CHARACTER_ID);
 }
 
 interface InventoryCardProps {
@@ -67,12 +76,15 @@ interface InventoryCardProps {
 
 /**
  * Loot the player owns, as the game's Armory shows it: a paper doll with one
- * slot per equipment piece and a bag with filters and sorting. Drag an item onto
- * its slot to equip it for the next standard run (stored on this device, sent
- * with the run start), drag it back to the bag to take it off, or salvage it.
+ * slot per equipment piece and a bag with filters and sorting. Each hero keeps
+ * its own gear: the hero tabs switch (and select) the hero. Drag an item onto
+ * its slot to equip it for that hero's next standard run (stored on this device,
+ * sent with the run start), drag it back to the bag to take it off, or salvage it.
  */
 export function InventoryCard({ profile, onProfile }: InventoryCardProps) {
-  const [equipped, setEquipped] = useState(() => MetaState.get().getEquipped());
+  const heroes = V1_HERO_IDS.filter((heroId) => isHeroUnlocked(heroId, profile.unlocks));
+  const [heroId, setHeroId] = useState(() => shownHero(heroes));
+  const [equipped, setEquipped] = useState(() => MetaState.get().getEquipped(heroId));
   const [filter, setFilter] = useState<InventoryFilter>("all");
   // Hold times are read once per mount; the profile reloads often enough.
   const [mountedAt] = useState(() => Date.now());
@@ -81,7 +93,17 @@ export function InventoryCard({ profile, onProfile }: InventoryCardProps) {
   const [dragging, setDragging] = useState<ItemInstance | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [faceset] = useState(heroFaceset);
+  const faceset = heroFaceset(heroId);
+  const otherWearers = (itemId: string) => MetaState.get().heroesWearing(itemId).filter((wearer) => wearer !== heroId);
+
+  const switchHero = (next: string) => {
+    const meta = MetaState.get();
+    meta.selectHero(next);
+    setHeroId(next);
+    setEquipped(meta.getEquipped(next));
+    setSelectedId(null);
+    setConfirming(null);
+  };
 
   const doll = paperDoll(profile.items, equipped);
   const equippedIds = new Set(doll.flatMap((entry) => (entry.item === null ? [] : [entry.item.id])));
@@ -93,8 +115,8 @@ export function InventoryCard({ profile, onProfile }: InventoryCardProps) {
 
   const equip = (slot: ItemSlot, itemId: string | null) => {
     const meta = MetaState.get();
-    meta.equip(slot, itemId);
-    setEquipped(meta.getEquipped());
+    meta.equip(heroId, slot, itemId);
+    setEquipped(meta.getEquipped(heroId));
     setConfirming(null);
   };
 
@@ -141,7 +163,7 @@ export function InventoryCard({ profile, onProfile }: InventoryCardProps) {
       const result = await ApiService.salvageItem(item.id);
       if (result === null) return;
       MetaState.get().applyServerProfile(result.profile);
-      setEquipped(MetaState.get().getEquipped());
+      setEquipped(MetaState.get().getEquipped(heroId));
       setSelectedId(null);
       onProfile(result.profile);
     } catch {
@@ -188,7 +210,16 @@ export function InventoryCard({ profile, onProfile }: InventoryCardProps) {
         {error && <p className="text-sm text-destructive md:col-span-2">{error}</p>}
 
         <section aria-label="Equipped gear" className="space-y-4 rounded-md border border-border p-4">
-          <h3 className="text-center text-sm font-semibold text-muted-foreground">Equipped</h3>
+          {heroes.length > 1 && (
+            <div role="tablist" aria-label="Hero" className="flex justify-center gap-1">
+              {heroes.map((tabHero) => (
+                <Button key={tabHero} role="tab" aria-selected={tabHero === heroId} size="sm" variant={tabHero === heroId ? "default" : "outline"} onClick={() => switchHero(tabHero)}>
+                  {heroName(tabHero)}
+                </Button>
+              ))}
+            </div>
+          )}
+          <h3 className="text-center text-sm font-semibold text-muted-foreground">{heroName(heroId)}&apos;s gear</h3>
           <div className="grid grid-cols-[auto_1fr_auto] items-center gap-3">
             <div className="flex flex-col gap-3">{LEFT_SLOTS.map(renderSlot)}</div>
             <div className="flex justify-center">
@@ -287,6 +318,11 @@ export function InventoryCard({ profile, onProfile }: InventoryCardProps) {
               >
                 <ItemIcon item={item} size={32} />
                 <span className="absolute bottom-0.5 right-1 text-[9px] text-muted-foreground">{item.itemLevel}</span>
+                {otherWearers(item.id).length > 0 && (
+                  <span className="absolute right-1 top-0.5 text-[9px]" style={{ color: NEON.text.gold }} title={`Worn by ${otherWearers(item.id).map(heroName).join(", ")}`}>
+                    ●
+                  </span>
+                )}
               </button>
             ))}
           </div>
@@ -315,6 +351,11 @@ export function InventoryCard({ profile, onProfile }: InventoryCardProps) {
                         </li>
                       ))}
                     </ul>
+                    {otherWearers(selected.id).length > 0 && (
+                      <p className="text-xs" style={{ color: NEON.text.gold }}>
+                        Also worn by {otherWearers(selected.id).map(heroName).join(", ")}
+                      </p>
+                    )}
                     <ItemComparison item={selected} equipped={doll.find((entry) => entry.slot === selected.slot)?.item ?? null} />
                   </div>
                 </div>
@@ -322,7 +363,8 @@ export function InventoryCard({ profile, onProfile }: InventoryCardProps) {
                   <Button size="sm" variant={equipped[selected.slot] === selected.id ? "default" : "outline"} onClick={() => toggleEquip(selected)}>
                     {equipped[selected.slot] === selected.id ? "Unequip" : "Equip"}
                   </Button>
-                  <Button size="sm" variant="ghost" disabled={equipped[selected.slot] === selected.id} onClick={() => void salvage(selected)}>
+                  {/* Salvage takes the item off every hero, so it waits until no hero wears it. */}
+                  <Button size="sm" variant="ghost" disabled={MetaState.get().heroesWearing(selected.id).length > 0} onClick={() => void salvage(selected)}>
                     {confirming === selected.id ? `Confirm +${salvageValue(selected)} souls` : "Salvage"}
                   </Button>
                 </div>
