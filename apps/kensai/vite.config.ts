@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync, statSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
@@ -11,6 +11,12 @@ const publicAssets = join(root, "..", "website", "public", "assets");
 const platform = process.env.KENSAI_PLATFORM ?? "itch";
 /** Our site's origin for API calls from a portal-hosted build (itch.io, CrazyGames), e.g. https://kensai.example. Empty: the game plays offline. */
 const apiBaseUrl = process.env.KENSAI_API_BASE_URL ?? "";
+/** The game's version (this app's package.json), shown on the main menu. */
+const gameManifest: unknown = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+const gameVersion =
+  typeof gameManifest === "object" && gameManifest !== null && "version" in gameManifest && typeof gameManifest.version === "string"
+    ? gameManifest.version
+    : "";
 
 /** Copy only the assets the game references (see assetManifest.ts) and enforce the size budget. */
 function copyRuntimeAssets(): Plugin {
@@ -49,6 +55,7 @@ export default defineConfig({
     "process.env.NEXT_PUBLIC_API_BASE_URL": JSON.stringify(apiBaseUrl),
     "process.env.NEXT_PUBLIC_DEMO_ADS": JSON.stringify(""),
     "process.env.NEXT_PUBLIC_E2E": JSON.stringify(""),
+    "process.env.NEXT_PUBLIC_GAME_VERSION": JSON.stringify(gameVersion),
     "process.env.NODE_ENV": JSON.stringify("production"),
   },
   build: {
