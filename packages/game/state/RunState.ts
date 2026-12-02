@@ -341,8 +341,10 @@ export class RunState {
     }
     const reduced = amount * (1 - this.stats.armor);
     this.damageTaken += reduced;
+    // A cleared room's record is closed: damage after its clear (a lingering
+    // projectile, a burn tick, backtracking) must not contradict its untouchable medal.
     const entry = this.currentLogEntry();
-    if (entry !== undefined) entry.damageTaken = Math.round((entry.damageTaken + reduced) * 10) / 10;
+    if (entry !== undefined && entry.clearedAtMs === null) entry.damageTaken = Math.round((entry.damageTaken + reduced) * 10) / 10;
     this.health = Math.max(0, this.health - reduced);
     if (reduced > 0) this.medals.onDamaged();
     this.hooks.emit("onDamaged", { amount: reduced, sourceId });

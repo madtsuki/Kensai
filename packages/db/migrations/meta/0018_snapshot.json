@@ -1,5 +1,5 @@
 {
-  "id": "06bc38be-43b8-465d-bf53-2fd73320fe18",
+  "id": "3d762fad-d13a-47da-b855-fc03c340bf6f",
   "prevId": "0d75ee98-40d0-4e23-84d6-a992c924ab9b",
   "version": "7",
   "dialect": "postgresql",
@@ -945,13 +945,6 @@
           "notNull": true,
           "default": 1
         },
-        "loadouts": {
-          "name": "loadouts",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::jsonb"
-        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp with time zone",
@@ -1428,6 +1421,13 @@
         },
         "shadowbanned": {
           "name": "shadowbanned",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "is_admin": {
+          "name": "is_admin",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,

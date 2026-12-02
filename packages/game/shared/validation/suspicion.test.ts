@@ -117,6 +117,29 @@ describe("assessRun medal signals", () => {
     expect(report.medalIssue).toBeUndefined();
   });
 
+  it("leaves a double slash in every room alone", () => {
+    const { log, timings, score } = run((index, planned) => ({
+      room: { ...human(index, planned), medals: [{ medal: "double_slash", atMs: index * 60_000 + 10 }] },
+      clearRatio: 2 + ((index * 7) % 5) * 0.6,
+    }));
+    const report = assessRun(log, timings, score, planFor);
+    expect(report.features.uniformMedalShare).toBe(0);
+    expect(report.flags).not.toContain("uniform_medals");
+  });
+
+  it("counts only cleared fighting rooms, so the medal share stays at most 1", () => {
+    const { log, timings, score } = run((index, planned) => ({
+      room: { ...human(index, planned), medals: [{ medal: "triple_slash", atMs: index * 60_000 + 10 }] },
+      clearRatio: 2 + ((index * 7) % 5) * 0.6,
+    }));
+    const last = log.rooms[log.rooms.length - 1];
+    if (last === undefined) throw new Error("no rooms");
+    // The room the player died in: medals earned, never cleared.
+    const withDeathRoom = { ...log, rooms: [...log.rooms.slice(0, -1), { ...last, clearedAtMs: null }] };
+    const report = assessRun(withDeathRoom, timings, score, planFor);
+    expect(report.features.uniformMedalShare).toBe(1);
+  });
+
   it("leaves an occasional medal alone", () => {
     const { log, timings, score } = run((index, planned) => ({
       room: { ...human(index, planned), medals: index % 3 === 0 ? [{ medal: "double_slash", atMs: index * 60_000 + 10 }] : [] },

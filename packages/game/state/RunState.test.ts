@@ -278,6 +278,21 @@ describe("RunState medals", () => {
     expect(sent[1]).toMatchObject({ kind: "clear", medals: { double_slash: 1, untouchable: 1 } });
   });
 
+  it("damage after a room's clear stays out of its log entry", () => {
+    const run = startRun();
+    const room = run.getFloorPlan().rooms.find((candidate) => candidate.waves.length > 0 && candidate.type !== "boss");
+    if (room === undefined) throw new Error("no combat room");
+    run.enterRoom(room.id);
+    run.recordKill(false);
+    run.clearRoom(room.id);
+    run.takeDamage(2);
+
+    const entry = run.toRunLog().rooms.find((candidate) => candidate.roomId === room.id);
+    expect(entry?.medals.map((event) => event.medal)).toEqual(["untouchable"]);
+    expect(entry?.damageTaken).toBe(0);
+    expect(run.toRunLog().damageTaken).toBeGreaterThan(0);
+  });
+
   it("a shield-absorbed hit keeps the room untouchable", () => {
     const run = startRun();
     const room = run.getFloorPlan().rooms.find((candidate) => candidate.waves.length > 0 && candidate.type !== "boss");

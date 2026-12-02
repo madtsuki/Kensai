@@ -7,7 +7,7 @@ const release = process.env.VERCEL_GIT_COMMIT_SHA ?? "";
 const sentryAuthToken = process.env.SENTRY_AUTH_TOKEN;
 /** Monorepo root. Set explicitly so Next never picks a lockfile further up (e.g. in a git worktree). */
 const workspaceRoot = fileURLToPath(new URL("../..", import.meta.url));
-/** The game's version (apps/kensai/package.json), shown on the game page. */
+/** The game's version (apps/kensai/package.json), shown on the game's main menu. */
 const gameManifest: unknown = JSON.parse(readFileSync(new URL("../kensai/package.json", import.meta.url), "utf8"));
 const gameVersion =
   typeof gameManifest === "object" && gameManifest !== null && "version" in gameManifest && typeof gameManifest.version === "string"

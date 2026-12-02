@@ -1,5 +1,17 @@
 # @kensai/website
 
+## 0.8.2
+
+### Patch Changes
+
+- [#128](https://github.com/angelrdavila/Kensai/pull/128) [`b0c12e0`](https://github.com/angelrdavila/Kensai/commit/b0c12e0bf61d731a13157daae5ee0995eba3f87d) Thanks [@angelrdavila](https://github.com/angelrdavila)! - Admins are now set with the `users.is_admin` column instead of the `ADMIN_EMAILS` env var.
+
+- [#130](https://github.com/angelrdavila/Kensai/pull/130) [`1b998a2`](https://github.com/angelrdavila/Kensai/commit/1b998a2dfa01082150d8c26bc21ff3a0434bd1da) Thanks [@angelrdavila](https://github.com/angelrdavila)! - Admin pages keep the game's sidebar menu, so you can go back to the game (or Heroes, Items, …) from any admin page.
+
+- [#126](https://github.com/angelrdavila/Kensai/pull/126) [`efb1b49`](https://github.com/angelrdavila/Kensai/commit/efb1b495b60cac9f8404b708dc4192036b540509) Thanks [@angelrdavila](https://github.com/angelrdavila)! - Account emails are sent from notifications@madtsuki.com instead of Resend's test address.
+
+- [#129](https://github.com/angelrdavila/Kensai/pull/129) [`68685d9`](https://github.com/angelrdavila/Kensai/commit/68685d9e0f3bb8d81715e99bc56e1802ad02537b) Thanks [@angelrdavila](https://github.com/angelrdavila)! - Show the game version in the main menu's bottom-right corner (web, itch.io and CrazyGames builds) in place of the Ninja Adventure credit; the game page no longer overlays it.
+
 ## 0.8.1
 
 ### Patch Changes

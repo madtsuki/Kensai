@@ -49,7 +49,7 @@ async function loadRows(): Promise<FlaggedRow[]> {
   });
 }
 
-/** Review runs with cheat signals: flag or unflag runs, shadowban or unban players. Admins only (ADMIN_EMAILS). */
+/** Review runs with cheat signals: flag or unflag runs, shadowban or unban players. Admins only (users.is_admin). */
 const outlierRowSchema = z.object({
   user_id: z.string(),
   display_name: z.string(),
