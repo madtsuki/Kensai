@@ -6,7 +6,7 @@ The web build has no ad network yet (only the development `DemoAdProvider`), and
 
 **Before adding Google ad networks (AdSense, Ad Manager, AdMob H5) on our domain**, switch to a Google-certified CMP that implements IAB TCF v2.2 for EEA/UK visitors. The free option is Google's "Privacy & messaging" (Funding Choices); paid options include Cookiebot and Didomi. Keep `packages/settings/consent.ts` as the single place the game reads consent from: the CMP's callback calls `saveConsent({ analytics, ads })`, so the platform adapter and analytics gates stay unchanged.
 
-Portals (CrazyGames, itch.io) run their own consent for their own embeds and ads. The standalone itch build makes no network calls.
+Portals (CrazyGames, itch.io) run their own consent for their own embeds and ads. The standalone itch and CrazyGames builds call only our API (and the CrazyGames SDK); analytics still waits for consent.
 
 ## How consent is enforced
 

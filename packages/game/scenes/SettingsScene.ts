@@ -16,7 +16,6 @@ import {
   type KeybindingAction,
 } from "@kensai/settings/settings";
 import { getAudioManager } from "../services/AudioManager";
-import { getPlatform } from "../platform";
 import { HUD_ACCENT_COLOR, HUD_LABEL_COLOR, HUD_VALUE_COLOR, MENU_SCREEN_STYLE, NEON } from "../config/ui";
 import { MenuScreenKit } from "../ui/MenuScreenKit";
 import { isTouchDevice } from "../input/touch";
@@ -67,14 +66,12 @@ export class SettingsScene extends Phaser.Scene {
       this.kit = null;
     });
     this.render();
-    // The account copy wins over this device's, as on the website. Offline builds have no account.
-    if (getPlatform().id !== "itch") {
-      void loadSettingsFromApi().then(() => {
-        this.settings = getSettings();
-        getAudioManager(this)?.refreshVolumes();
-        this.render();
-      });
-    }
+    // The account copy wins over this device's, as on the website (offline, this device's stays).
+    void loadSettingsFromApi().then(() => {
+      this.settings = getSettings();
+      getAudioManager(this)?.refreshVolumes();
+      this.render();
+    });
   }
 
   update(time: number, delta: number): void {

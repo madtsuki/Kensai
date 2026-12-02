@@ -81,7 +81,7 @@ Repository settings live outside the code, so this list is the record of them.
   this repository. Tags pushed with the default `GITHUB_TOKEN` do not trigger `release.yml`, so
   changesets/action (the Release PR) and `pnpm release:tag` use it.
 - `vars.KENSAI_API_BASE_URL`: our site's origin (e.g. `https://kensai.example`), baked into the
-  CrazyGames build. The release fails without it. Itch builds stay offline.
+  itch and CrazyGames builds. The release fails without it.
 - Settings → Actions → General → "Workflow permissions": **Read repository contents**. Every
   workflow declares its own `permissions:`.
 - Settings → Branches → `main`: require the `changeset` check.

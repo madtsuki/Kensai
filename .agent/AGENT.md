@@ -168,7 +168,7 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `apps/website/lib/cors.ts`, `apps/website/middleware.ts` | CORS for portal origins (`CORS_ALLOWED_ORIGINS`) and a fast cookie/bearer check on protected APIs |
 | `apps/website/lib/profiles.ts`, `apps/website/lib/runSchemas.ts` | Server helpers: `currentUser()` (session from cookie or bearer token), profiles and souls, run request schemas |
 | `apps/website/lib/displayName.ts`, `apps/website/lib/email.ts` | Account basics: display-name rules, profanity filter and generated names; email sending (Resend or console fallback) |
-| `apps/website/components/InventoryCard.tsx` | Profile page inventory, the same paper doll as the Armory: six slots (weapon, helmet, chest, gloves, boots, relic), bag with filters and sorting, drag and drop or double-click to equip for the next standard run (MetaState), salvage items for souls. Hero select shows the tier and the equipped gear with a "Change gear" link to the Armory (`HeroSelectScene`, hidden for daily runs and on itch.io) |
+| `apps/website/components/InventoryCard.tsx` | Profile page inventory, the same paper doll as the Armory: six slots (weapon, helmet, chest, gloves, boots, relic), bag with filters and sorting, drag and drop or double-click to equip for the next standard run (MetaState), salvage items for souls. Hero select shows the tier and the equipped gear with a "Change gear" link to the Armory (`HeroSelectScene`, hidden for daily runs) |
 | `apps/website/app/forgot-password`, `apps/website/app/reset-password`, `apps/website/app/verify-email`, `apps/website/components/AccountCard.tsx`, `apps/website/components/OAuthButtons.tsx` | Account pages: password reset, email-link landing pages, profile account card (rename, sign out other devices, export, delete), OAuth buttons |
 | `apps/website/components/GuestSession.tsx` | Guest sign-in (cookie on web, bearer token on CrazyGames), settings and profile sync for /kensai pages |
 | `packages/game/state/types.ts` | Run counters, initial talent ranks |
@@ -362,19 +362,19 @@ Rule: `.agent/rules/ui-style.md`. How-to and skeletons: the `ui-style` skill (`.
 
 ### Website ↔ game parity
 
-Anything a player can do or see about their progress on the website, they can do or see in the game, and the reverse. The website may add depth (longer history, bigger tables), never a player action of its own. Exceptions: account security (sign-in, passwords, email links, export, delete), consent and legal; the game links to the site for those. Admin pages (`/admin/*`) are website only and need no parity at all. The feature matrix lives in `docs/PARITY.md`: update it in the same PR when either side changes.
+Anything a player can do or see about their progress on the website, they can do or see in the game, and the reverse. The website may add depth (longer history, bigger tables), never a player action of its own. Exceptions: account security (sign-in, passwords, email links, export, delete), consent and legal; the game links to the site for those. Real-money purchases exist only on our site (website and `/kensai/game`); the itch.io and CrazyGames builds hide the store and never link to it. Admin pages (`/admin/*`) are website only and need no parity at all. The feature matrix lives in `docs/PARITY.md`: update it in the same PR when either side changes.
 
 ---
 
 ## 6. API Call Rules
 
-- Scenes and UI talk to the **platform adapter** (`getPlatform()` from `packages/game/platform`), never to ApiService directly. Adapters: `WebPlatform` (our site + API, optional ad provider), `ItchPlatform` (offline, no ads), `CrazyGamesPlatform` (portal SDK for ads/gameplay events, our API for runs).
+- Scenes and UI talk to the **platform adapter** (`getPlatform()` from `packages/game/platform`), never to ApiService directly. Adapters: `WebPlatform` (our site + API, optional ad provider), `ItchPlatform` (our API on a bearer-token guest, no ads), `CrazyGamesPlatform` (portal SDK for ads/gameplay events, our API for runs).
 - All HTTP calls go through `packages/game/services/ApiService.ts` (used by the adapters).
 - Analytics: `Analytics.track(name, props)` (`packages/game/services/Analytics.ts`) batches events to `POST /api/events`, only with analytics consent (`packages/settings/consent.ts`). Ads on web only with ad consent; anything new that collects data or loads third-party scripts must check `consentAllows(...)`.
 - No raw `fetch` in scenes or other game code.
 - Report caught errors with `reportError()` (`packages/game/services/errorReporting.ts`); never import Sentry in game code.
 - Use `ApiService.startRun()`, `completeRun()`, `getProfile()`, `purchaseUnlock()`, `getLeaderboard()`.
-- Every visitor has a session: `apps/website/components/GuestSession.tsx` signs in as a guest (Better Auth anonymous plugin, 1-year session cookie). Signing up or a first OAuth sign-in moves the guest's progress to the account (`apps/website/lib/guestTransfer.ts`) and deletes the guest. CrazyGames builds use a bearer token instead (`ApiService.ensureGuestSession()`).
+- Every visitor has a session: `apps/website/components/GuestSession.tsx` signs in as a guest (Better Auth anonymous plugin, 1-year session cookie). Signing up or a first OAuth sign-in moves the guest's progress to the account (`apps/website/lib/guestTransfer.ts`) and deletes the guest. CrazyGames and itch.io builds use a bearer token instead (`ApiService.ensureGuestSession()`).
 - Server code reads the user with `currentUser()` (`apps/website/lib/profiles.ts`).
 
 ### When to Call APIs

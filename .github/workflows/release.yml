@@ -105,14 +105,14 @@ jobs:
           package-manager-cache: false
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      # itch builds stay offline; CrazyGames builds call our API at vars.KENSAI_API_BASE_URL
+      # itch and CrazyGames builds both call our API at vars.KENSAI_API_BASE_URL
       - name: Build the standalone game
         env:
           KENSAI_PLATFORM: ${{ matrix.platform }}
-          KENSAI_API_BASE_URL: ${{ matrix.platform == 'crazygames' && vars.KENSAI_API_BASE_URL || '' }}
+          KENSAI_API_BASE_URL: ${{ vars.KENSAI_API_BASE_URL }}
         run: |
-          if [ "$KENSAI_PLATFORM" = crazygames ] && [ -z "$KENSAI_API_BASE_URL" ]; then
-            echo "::error::set the KENSAI_API_BASE_URL repository variable (our site's origin) for the CrazyGames build"
+          if [ -z "$KENSAI_API_BASE_URL" ]; then
+            echo "::error::set the KENSAI_API_BASE_URL repository variable (our site's origin) for the $KENSAI_PLATFORM build"
             exit 1
           fi
           pnpm build:game

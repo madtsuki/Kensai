@@ -9,7 +9,7 @@ const outDir = join(root, "dist");
 /** Runtime assets live in the web app; the standalone build copies only the ones it needs. */
 const publicAssets = join(root, "..", "website", "public", "assets");
 const platform = process.env.KENSAI_PLATFORM ?? "itch";
-/** Our site's origin for API calls from a portal-hosted build (CrazyGames), e.g. https://kensai.example. Itch builds stay offline. */
+/** Our site's origin for API calls from a portal-hosted build (itch.io, CrazyGames), e.g. https://kensai.example. Empty: the game plays offline. */
 const apiBaseUrl = process.env.KENSAI_API_BASE_URL ?? "";
 
 /** Copy only the assets the game references (see assetManifest.ts) and enforce the size budget. */
