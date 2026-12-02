@@ -18,6 +18,7 @@ import { getPlatform } from "../platform";
 import { FLOOR_MUSIC } from "../config/audio";
 import { themeForFloor } from "../shared/dungeon/generateFloor";
 import { NeonBackdrop } from "../ui/NeonBackdrop";
+import { GAME_VERSION } from "../config/version";
 
 const STYLE = MAIN_MENU_STYLE;
 
@@ -232,13 +233,15 @@ export class MenuScene extends Phaser.Scene {
     this.add
       .text(STYLE.list.x - 16, STYLE.hintY, isTouchDevice() ? "tap to choose" : "↑ ↓  select     ENTER  confirm     click to choose", { fontSize: "12px", color: STYLE.keysColor, fontFamily: HUD_FONT_FAMILY })
       .setOrigin(0, 0.5);
-    this.add
-      .text(width - 32, STYLE.hintY, "Ninja Adventure art · CC0", { fontSize: "11px", color: STYLE.keysColor, fontFamily: HUD_FONT_FAMILY })
-      .setOrigin(1, 0.5);
+    if (GAME_VERSION !== "") {
+      this.add
+        .text(width - 32, STYLE.hintY, `v${GAME_VERSION}`, { fontSize: "12px", color: STYLE.keysColor, fontFamily: HUD_FONT_FAMILY })
+        .setOrigin(1, 0.5);
+    }
     this.createFindTicker(width - 32, STYLE.hintY - 26);
   }
 
-  /** The latest Mythic found by anyone, above the credits (online only). */
+  /** The latest Mythic found by anyone, above the version (online only). */
   private createFindTicker(x: number, y: number): void {
     const ticker = this.add
       .text(x, y, "", { fontSize: "12px", color: LOOT_STYLE.rarityTextColors.mythic, fontFamily: HUD_FONT_FAMILY })
