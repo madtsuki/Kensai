@@ -14,7 +14,7 @@ const ADMIN_SECTIONS = [
   { href: "/admin/heroes", label: "Heroes" },
 ] as const;
 
-/** Shared admin menu. Everyone but admins (ADMIN_EMAILS, verified) gets a 404, as on each admin page. */
+/** Shared admin menu. Everyone but admins (users.is_admin, verified) gets a 404, as on each admin page. */
 export default async function AdminLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   if (!isDatabaseConfigured()) notFound();
   if ((await currentAdmin()) === null) notFound();

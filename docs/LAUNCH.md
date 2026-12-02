@@ -5,8 +5,8 @@ preparation is done in the repo; each item says what is already in place.
 
 ## Before launch
 
-- [ ] **Balance pass** from a closed playtest. Use `/admin/analytics` (set
-      `ADMIN_EMAILS`) for D1 retention, median floor, run length and deaths by
+- [ ] **Balance pass** from a closed playtest. Use `/admin/analytics` (needs
+      `users.is_admin`) for D1 retention, median floor, run length and deaths by
       floor; tune `packages/game/content/balance.ts`.
 - [ ] **Trailer GIF / screenshots** for the landing page and store pages
       (record a run on floor 1 and a boss fight; 10–15 s, under 5 MB).
@@ -39,7 +39,7 @@ preparation is done in the repo; each item says what is already in place.
 
 ## Own domain (Vercel + Neon)
 
-1. Neon database; set `DATABASE_URL`, `AUTH_SECRET`, `ADMIN_EMAILS` in Vercel.
+1. Neon database; set `DATABASE_URL`, `AUTH_SECRET` in Vercel. Make yourself an admin after signing up and verifying your email: `UPDATE users SET is_admin = true WHERE lower(email) = 'you@example.com';`
 2. `pnpm db:migrate` against Neon before the first deploy.
 3. Point the domain at Vercel; check `/api/health` reports `connected`.
 

@@ -30,7 +30,7 @@ export async function seedDevAdmin(): Promise<void> {
 
   await db
     .update(users)
-    .set({ emailVerified: true, isGuest: false, shadowbanned: false, updatedAt: new Date() })
+    .set({ emailVerified: true, isGuest: false, shadowbanned: false, isAdmin: true, updatedAt: new Date() })
     .where(eq(users.id, userId));
 
   const [credential] = await db
