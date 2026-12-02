@@ -27,7 +27,7 @@ function checkAdmin(userId: string): Promise<boolean> {
 }
 
 /**
- * Whether the signed-in user is an admin (ADMIN_EMAILS, verified), asked from
+ * Whether the signed-in user is an admin (users.is_admin, verified), asked from
  * /api/admin/status once per user. Guests and signed-out visitors never are.
  */
 export function useIsAdmin(): boolean {

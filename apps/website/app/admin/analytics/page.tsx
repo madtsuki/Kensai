@@ -15,7 +15,7 @@ function decimal(value: number | null): string {
   return value === null ? "–" : value.toFixed(2);
 }
 
-/** Internal dashboard: retention, run depth and length, ad completion, cheat signals. Admins only (ADMIN_EMAILS). */
+/** Internal dashboard: retention, run depth and length, ad completion, cheat signals. Admins only (users.is_admin). */
 export default async function AnalyticsPage() {
   if (!isDatabaseConfigured()) notFound();
   if ((await currentAdmin()) === null) notFound();

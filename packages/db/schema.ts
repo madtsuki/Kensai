@@ -38,6 +38,8 @@ export const users = pgTable(
     emailVerified: boolean("email_verified").notNull().default(false),
     /** Hidden from everyone else's leaderboards (lib/shadowban.ts). The player is never told. */
     shadowbanned: boolean("shadowbanned").notNull().default(false),
+    /** Opens the admin pages (lib/admin.ts), together with a verified email. Set by hand in the database; the dev seed sets it for the dev admin. */
+    isAdmin: boolean("is_admin").notNull().default(false),
     image: text("image"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

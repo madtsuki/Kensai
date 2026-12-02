@@ -35,7 +35,7 @@ Each preview gets its own Neon branch, so a PR's migrations never touch producti
 1. **Neon:** create a project (region close to the Vercel region). The default `main` branch is production.
 2. **Vercel:** import the GitHub repo and set **Root Directory** to `apps/website` (keep "Include files outside the root directory" on: the app imports `packages/*`). Framework and build command come from `apps/website/vercel.json`.
 3. **Integration:** install the Neon integration on the Vercel project and enable "Create a branch for each preview deployment". It sets `DATABASE_URL` per environment.
-4. **Env vars** in Vercel (Production and Preview): `AUTH_SECRET`, `AUTH_URL` (the site URL), `ADMIN_EMAILS`, `NEXT_PUBLIC_PLATFORM=web`, `CORS_ALLOWED_ORIGINS` (portal origins, for CrazyGames). Optional: `NEXT_PUBLIC_DEMO_ADS`. See `apps/website/.env.example`.
+4. **Env vars** in Vercel (Production and Preview): `AUTH_SECRET`, `AUTH_URL` (the site URL), `NEXT_PUBLIC_PLATFORM=web`, `CORS_ALLOWED_ORIGINS` (portal origins, for CrazyGames). Optional: `NEXT_PUBLIC_DEMO_ADS`. See `apps/website/.env.example`.
 5. **Domain:** add the custom domain in Vercel and set `AUTH_URL` to it for production.
 6. Check `https://<deploy>/api/health` after the first deploy.
 

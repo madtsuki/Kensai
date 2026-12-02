@@ -2,7 +2,6 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "@kensai/db";
 import { SUSPICION_THRESHOLDS, type SuspicionFeatures } from "@kensai/game/shared/validation/suspicion";
-import { isDevAdminEmail } from "@/lib/devAdmin";
 
 const numberish = z.coerce.number().nullable();
 
@@ -138,15 +137,4 @@ export async function loadDashboard(db: Database): Promise<Dashboard> {
     }),
     suspicion: await loadSuspicion(db),
   };
-}
-
-/** Comma-separated ADMIN_EMAILS env var; empty means nobody. */
-export function isAdminEmail(email: string | null | undefined): boolean {
-  if (!email) return false;
-  if (isDevAdminEmail(email)) return true;
-  const admins = (process.env.ADMIN_EMAILS ?? "")
-    .split(",")
-    .map((value) => value.trim().toLowerCase())
-    .filter(Boolean);
-  return admins.includes(email.toLowerCase());
 }
