@@ -34,7 +34,7 @@ export const SUSPICION_THRESHOLDS = {
   minRoomsForMedals: 8,
   /** Rare or legendary medals per fighting room. */
   maxRareMedalsPerRoom: 1.5,
-  /** Share of fighting rooms that all earned the same kill medal. */
+  /** Share of cleared fighting rooms that all earned the same kill medal (double slash left out). */
   uniformMedalShare: 0.9,
   /** Gear power (loadout damage over the tier's enemy HP) at which pace and damage flags stop loosening. */
   maxGearPower: 3,
@@ -87,7 +87,7 @@ export interface SuspicionFeatures {
   readonly scoreShare: number;
   /** Rare and legendary medals per fighting room cleared. */
   readonly rareMedalsPerRoom: number;
-  /** Largest share of fighting rooms that earned one kill medal (room medals left out). */
+  /** Largest share of cleared fighting rooms that earned one kill medal (room medals and double slash left out). */
   readonly uniformMedalShare: number;
   /** Loadout damage over the tier's enemy HP, when above 1 (overgeared runs clear faster and safer). */
   readonly gearPower?: number;
@@ -102,8 +102,12 @@ export interface SuspicionReport {
   readonly medalIssue?: string;
 }
 
-/** Medals a room earns at most once (untouchable, flawless boss): the no_damage flag already covers them. */
-const ROOM_MEDALS: ReadonlySet<MedalId> = new Set(["untouchable", "flawless_boss"]);
+/**
+ * Medals the uniform_medals flag ignores: room medals (untouchable, flawless
+ * boss), which the no_damage flag already covers, and double slash, which real
+ * players earn in most fighting rooms (two kills within the chain window).
+ */
+const UNIFORM_IGNORED_MEDALS: ReadonlySet<MedalId> = new Set(["untouchable", "flawless_boss", "double_slash"]);
 
 function round(value: number): number {
   return Math.round(value * 1000) / 1000;
@@ -172,9 +176,6 @@ export function assessRun(
   const roomsWithMedal = new Map<MedalId, number>();
   for (const entry of log.rooms) {
     rareMedals += entry.medals.filter((event) => isRareMedal(event.medal)).length;
-    for (const medal of new Set(entry.medals.map((event) => event.medal))) {
-      if (!ROOM_MEDALS.has(medal)) roomsWithMedal.set(medal, (roomsWithMedal.get(medal) ?? 0) + 1);
-    }
     attacks += entry.attacks;
     hits += entry.hits;
     dodges += entry.dodges;
@@ -183,6 +184,10 @@ export function assessRun(
     const room = planFor(entry.floor).rooms.find((candidate) => candidate.id === entry.roomId);
     if (room === undefined || room.waves.length === 0 || entry.clearedAtMs === null) continue;
     fightingRoomsCleared += 1;
+    // Count the same rooms as the denominator, so the share never passes 1.
+    for (const medal of new Set(entry.medals.map((event) => event.medal))) {
+      if (!UNIFORM_IGNORED_MEDALS.has(medal)) roomsWithMedal.set(medal, (roomsWithMedal.get(medal) ?? 0) + 1);
+    }
     if (entry.damageTaken === 0) flawlessRooms += 1;
     const planned = room.waves.reduce((sum, wave) => sum + wave.length, 0);
     const cap = maxKillsForRoom(room);
