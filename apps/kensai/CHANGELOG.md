@@ -1,5 +1,17 @@
 # @kensai/kensai
 
+## 0.9.0
+
+### Minor Changes
+
+- [#125](https://github.com/angelrdavila/Kensai/pull/125) [`3bbc41a`](https://github.com/angelrdavila/Kensai/commit/3bbc41acd7c33ca1fee045fdab0179055bfef92f) Thanks [@angelrdavila](https://github.com/angelrdavila)! - The itch.io version now plays online: your souls, unlocks, gear, item drops, run history and settings are saved on the Kensai server, just like on the website. It still has no ads. If the server can't be reached, the game keeps working offline.
+  
+  **Upgrade:** set `KENSAI_API_BASE_URL` for itch builds too, and add `https://*.itch.zone` to `CORS_ALLOWED_ORIGINS`.
+
+### Patch Changes
+
+- [#123](https://github.com/angelrdavila/Kensai/pull/123) [`0691833`](https://github.com/angelrdavila/Kensai/commit/06918339360f599140e6446fb1776ad6fc47ab4d) Thanks [@angelrdavila](https://github.com/angelrdavila)! - Changing the music volume in Settings or the pause menu now changes the music that is already playing, instead of only the next track.
+
 ## 0.8.1
 
 ### Patch Changes
