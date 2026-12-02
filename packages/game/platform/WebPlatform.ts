@@ -4,6 +4,7 @@ import type { RunLog } from "../shared/runLog";
 import type { CheckpointRequest } from "../shared/validation/checkpoints";
 import { consentAllows } from "@kensai/settings/consent";
 import { apiBaseUrl } from "@kensai/api-client/apiFetch";
+import { MetaState } from "../state/MetaState";
 import { AD_PLACEMENTS, InterstitialPacer, type AdPlacement, type AdResult, type AnalyticsEvent, type PlatformAdapter } from "./PlatformAdapter";
 
 /**
@@ -38,16 +39,19 @@ export class WebPlatform implements PlatformAdapter {
 
   constructor(
     private readonly ads: AdProvider | null,
-    /** itch.io builds have no server: runs stay local. */
-    private readonly online = true,
     /** Checked before every ad call; injectable for tests. */
     private readonly adsAllowed: () => boolean = () => consentAllows("ads")
   ) {}
 
   async init(): Promise<void> {}
 
+  /** Whether API calls can go out; on our site the session cookie is always there. */
+  protected async online(): Promise<boolean> {
+    return true;
+  }
+
   async playerName(): Promise<string | null> {
-    if (!this.online) return null;
+    if (!(await this.online())) return null;
     try {
       return (await ApiService.getProfile())?.displayName ?? null;
     } catch {
@@ -85,68 +89,99 @@ export class WebPlatform implements PlatformAdapter {
   }
 
   async startRun(heroId: string, mode: RunMode, options?: RunStartOptions) {
-    return this.online ? ApiService.startRun(heroId, mode, options) : null;
+    return (await this.online()) ? ApiService.startRun(heroId, mode, options) : null;
   }
 
   async sendCheckpoint(runId: string, checkpoint: CheckpointRequest) {
-    return this.online ? ApiService.sendCheckpoint(runId, checkpoint) : null;
+    return (await this.online()) ? ApiService.sendCheckpoint(runId, checkpoint) : null;
   }
 
   async submitRun(runId: string, log: RunLog) {
-    return this.online ? ApiService.completeRun(runId, log) : null;
+    return (await this.online()) ? ApiService.completeRun(runId, log) : null;
   }
 
   async claimDoubleSouls(runId: string) {
-    return this.online ? ApiService.claimDoubleSouls(runId) : null;
+    return (await this.online()) ? ApiService.claimDoubleSouls(runId) : null;
   }
 
   async getLeaderboard(board: LeaderboardBoard, mode: RunMode, limit: number, tier = 1) {
-    return this.online ? ApiService.getLeaderboard({ board, mode, limit, tier }) : null;
+    return (await this.online()) ? ApiService.getLeaderboard({ board, mode, limit, tier }) : null;
   }
 
   async purchaseUnlock(unlockId: string) {
-    return this.online ? ApiService.purchaseUnlock(unlockId) : null;
+    return (await this.online()) ? ApiService.purchaseUnlock(unlockId) : null;
   }
 
   async getProfile() {
-    return this.online ? ApiService.getProfile() : null;
+    return (await this.online()) ? ApiService.getProfile() : null;
   }
 
   async equipRunItem(runId: string, request: RunEquipRequest) {
-    return this.online ? ApiService.equipRunItem(runId, request) : null;
+    return (await this.online()) ? ApiService.equipRunItem(runId, request) : null;
   }
 
   async salvageItem(itemId: string) {
-    return this.online ? ApiService.salvageItem(itemId) : null;
+    return (await this.online()) ? ApiService.salvageItem(itemId) : null;
   }
 
   async getCodex() {
-    return this.online ? ApiService.getCodex().catch(() => null) : null;
+    return (await this.online()) ? ApiService.getCodex().catch(() => null) : null;
   }
 
   async getRunHistory() {
-    return this.online ? ApiService.getRunHistory() : null;
+    return (await this.online()) ? ApiService.getRunHistory() : null;
   }
 
   async renameAccount(displayName: string) {
-    return this.online ? ApiService.renameAccount(displayName) : null;
+    return (await this.online()) ? ApiService.renameAccount(displayName) : null;
   }
 
   accountPageUrl(): string | null {
-    return this.online ? `${apiBaseUrl()}/kensai/profile` : null;
+    return `${apiBaseUrl()}/kensai/profile`;
   }
 
   async track(events: readonly AnalyticsEvent[]): Promise<void> {
-    if (!this.online || events.length === 0) return;
-    await ApiService.trackEvents(events);
+    if (events.length === 0 || !(await this.online())) return;
+    await ApiService.trackEvents(events, this.id);
   }
 }
 
-/** itch.io: same game, no ads, no server (runs, souls and boards stay local). */
+/**
+ * itch.io: the same game and server as our site, without ads. The game runs in
+ * itch's iframe on another origin (*.itch.zone) where our cookies are blocked,
+ * so it signs in as a guest on a bearer token, like the CrazyGames build. When
+ * the API can't be reached (the zip opened from disk, no network), it plays
+ * offline: runs aren't submitted and API features show "online only".
+ */
 export class ItchPlatform extends WebPlatform {
   override readonly id = "itch";
+  private session: Promise<boolean> | null = null;
 
-  constructor() {
-    super(null, false);
+  constructor(
+    /** Signs in and resolves false when the API is unreachable; injectable for tests. */
+    private readonly signIn: () => Promise<boolean> = () => ApiService.ensureGuestSession()
+  ) {
+    super(null);
+  }
+
+  /** Signs in once; every API call waits for it, so even the first request carries the token. */
+  protected override online(): Promise<boolean> {
+    this.session ??= this.signIn();
+    return this.session;
+  }
+
+  override async init(): Promise<void> {
+    if (!(await this.online())) {
+      console.warn("Kensai API unavailable; playing offline");
+      return;
+    }
+    // No React GuestSession in the standalone build: load souls, unlocks and items for the menus.
+    const profile = await ApiService.getProfile().catch(() => null);
+    if (profile !== null) MetaState.get().applyServerProfile(profile);
+  }
+
+  /** itch players are bearer-token guests; the site's cookie session would be someone else. */
+  override accountPageUrl(): string | null {
+    return null;
   }
 }

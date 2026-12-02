@@ -24,10 +24,14 @@ often, so check each platform's current terms before signing up. Lines marked
    entitlement row on our server, whichever store sold it. A skin bought on
    Steam shows on the website when the accounts are linked. Prices are the
    same everywhere (several stores require this).
-6. **Parity rule** (`docs/PARITY.md`): purchases are a player action, so
-   the game and the website both get a store. On a platform without a store,
-   the game shows the skins as "available on our site" only where that
-   platform's link rules allow it (see each platform).
+6. **No purchases on itch.io or CrazyGames** (decided 2026-12-01). Those
+   builds earn from pay-what-you-want (itch) and ads (CrazyGames) only. The
+   store exists on our site: the website and the game played there
+   (`/kensai/game`). The itch and CrazyGames builds hide the store, never
+   mention it and never link to it. This is a parity exception
+   (`docs/PARITY.md`). Items bought on our site show wherever that account
+   plays; portal players are separate guests, so they never see them. That
+   only works because purchases are cosmetic (principle 2).
 
 ## Revenue streams
 
@@ -35,7 +39,7 @@ often, so check each platform's current terms before signing up. Lines marked
 |--------|-------|-------|
 | Rewarded ads (revive, reroll, double souls) | Web, CrazyGames, other portals, YouTube Playables | Already built (`packages/game/platform/`). Opt-in only |
 | Interstitial ads between runs | Web, portals | Already paced (`interstitial pacing`). Never mid-run |
-| Cosmetic store (skins, hit effects, trails, name colors) | Web, Steam, mobile, Discord, Telegram, CrazyGames (invite) | Main new work |
+| Cosmetic store (skins, hit effects, trails, name colors) | Web, later Steam, mobile, Discord, Telegram. Not itch or CrazyGames | Main new work |
 | Supporter pack (one-time: exclusive skin, badge on boards, no ads on web) | Web, Steam, mobile | Simple first product. "No ads" applies to our own ad slots only |
 | Paid copy | Steam (premium), itch (pay-what-you-want) | Steam copy includes the supporter pack, no ads |
 | Season pass (cosmetic track from playing) | Later, once there's an audience | Needs live content |
@@ -53,31 +57,32 @@ Ordered by effort, smallest first. "Build" names the `KENSAI_PLATFORM` adapter.
   `packages/settings/consent.ts`), the cosmetic store and the supporter pack.
 - **Payments:** use a **merchant of record** (Paddle, Lemon Squeezy, or the
   Xsolla Web Shop) instead of plain Stripe, so it handles VAT/sales tax and
-  refunds worldwide. Xsolla is also what CrazyGames uses, so one Xsolla account
-  could cover both.
+  refunds worldwide.
 - **Ads:** a web-game ad network (e.g. AdinPlay, Google H5 Games Ads (verify
   eligibility)) behind the existing ad-provider interface.
 - **Cost:** domain and hosting (Vercel, Neon), plus the payment provider's fee.
 
 ### 2. itch.io
 
-- **Build:** `ItchPlatform` (offline, no ads).
+- **Build:** `ItchPlatform` (no ads; same server, progress and loot as the website, as a bearer-token guest).
 - **Earns from:** pay-what-you-want (free with a suggested price), donations,
   and a "supporter" reward tier on the page that gives a code for the
   supporter pack on our site.
 - **No in-game store:** itch has no payment API for browser games, and the
-  build is offline anyway.
-- **Links:** itch is fine with linking to our site. Add "Play online with
-  an account on our site" on the menu (cloud saves, boards, skins).
+  itch build hides our store (principle 6).
+- **Links:** itch is fine with linking to our site. Players are guests on a
+  bearer token; moving that guest to a site account is not built yet.
 - **Cost:** free. itch takes a share the developer chooses (default 10%).
 
 ### 3. CrazyGames
 
 - **Build:** `CrazyGamesPlatform`.
 - **Earns from:** ad revenue share through their SDK (only their ads are
-  allowed). In-game purchases go through their Xsolla integration, which is
-  **invite-only**, needs Full Launch (no money in Basic Launch) and only lets
-  signed-in CrazyGames users buy. Link purchases to the CrazyGames user ID.
+  allowed; none until Full Launch). Lean on rewarded ads (revive, double
+  souls); keep interstitials between runs at the current pacing.
+- **No in-game purchases** (principle 6). Their Xsolla integration
+  (invite-only, Full Launch, signed-in CrazyGames users only) stays an option
+  if that changes.
 - **Links:** the menu may link to Discord or a developer site only if the link
   doesn't lead straight to a playable web version of the game. No
   cross-promotion during play. So: no "play the full game on our site."
@@ -134,7 +139,7 @@ Each needs a small adapter (SDK for ads and gameplay events) like
   and controller support (already done, `packages/game/input/gamepad.ts`). Steam
   Deck verified is a plus (touch-free, 1280×800 already the base size).
 - **Accounts:** sign in with the Steam ticket and link it to our account.
-  Without a link, the game runs offline like itch.
+  Without a link, the game runs offline.
 
 ### 8. Mobile stores
 
@@ -172,14 +177,16 @@ In order. Each step ships on its own.
 2. **Store capability on `PlatformAdapter`.**
    `platform.store(): StoreProvider | null`, with `listProducts()`,
    `purchase(id)` and `restore()`. The UI shows the store only when it isn't
-   null. Implementations: web (merchant of record), CrazyGames (Xsolla),
-   Steam, Play Billing, Apple IAP, Discord SKUs, Telegram Stars.
-3. **Store UI.** A Store tab in the Armory and on the profile page (parity),
-   built on `MenuScreenKit` and `InventoryCard`. Hero select previews skins.
+   null. Implementations: web (merchant of record), later Steam, Play
+   Billing, Apple IAP, Discord SKUs, Telegram Stars. itch and CrazyGames
+   return null.
+3. **Store UI.** A Store tab in the Armory (on our site) and on the profile
+   page, built on `MenuScreenKit` and `InventoryCard`. Hero select previews
+   skins.
 4. **Webhooks.** One route per store (`/api/purchases/<store>/webhook`)
    that checks the signature, grants the entitlement and is idempotent on the
    transaction id.
-5. **Website first**, then CrazyGames (once invited), Steam, mobile, Discord.
+5. **Website first**, then Steam, mobile, Discord.
 6. **More cosmetics.** The pack has many characters for skins. Add hit
    effects, slash colors, dash trails and name colors (stat-free, so safe
    for leaderboards).

@@ -20,7 +20,7 @@ async function syncFromServer(): Promise<void> {
 /**
  * Makes sure every visitor has a session: signs in as a guest (Better Auth
  * anonymous plugin) when needed, then syncs settings and the server profile
- * (souls, unlocks) into the game's MetaState. On CrazyGames the session is a
+ * (souls, unlocks) into the game's MetaState. On CrazyGames and itch.io the session is a
  * bearer token instead of a cookie (see ApiService.ensureGuestSession).
  */
 export function GuestSession({ children }: { children: React.ReactNode }) {
@@ -28,7 +28,7 @@ export function GuestSession({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
   const [offline, setOffline] = useState(false);
   const signingIn = useRef(false);
-  const usesBearer = getPlatform().id === "crazygames";
+  const usesBearer = getPlatform().id !== "web";
   const userId = session?.user.id ?? null;
 
   useEffect(() => {

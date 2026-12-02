@@ -81,8 +81,8 @@ export class HeroSelectScene extends Phaser.Scene {
 
     const daily = this.mode === "daily";
     kit.title(daily ? "Daily Run" : "Choose your hero", `${meta.getSouls()} souls`, daily ? "今日  ·  ONE SEED FOR EVERYONE" : "選択  ·  CHOOSE YOUR BLADE");
-    // Daily runs are an equal start: no tiers, no gear. itch.io builds are offline, so no loot either.
-    if (this.mode === "standard" && getPlatform().id !== "itch") this.renderLoadout(kit, centerX, 190);
+    // Daily runs are an equal start: no tiers, no gear.
+    if (this.mode === "standard") this.renderLoadout(kit, centerX, 190);
 
     const selected = meta.getSelectedHeroId() ?? PLAYER_CHARACTER_ID;
     const gap = 40;
