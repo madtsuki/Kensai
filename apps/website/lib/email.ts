@@ -27,7 +27,7 @@ export async function sendEmail(message: EmailMessage): Promise<EmailDelivery> {
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        from: process.env.EMAIL_FROM ?? "Kensai <onboarding@resend.dev>",
+        from: process.env.EMAIL_FROM || "Kensai <notifications@madtsuki.com>",
         to: [message.to],
         subject: message.subject,
         text: message.text,
