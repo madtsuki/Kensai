@@ -1,6 +1,7 @@
 import type { PlatformAdapter } from "./PlatformAdapter";
 import { DemoAdProvider, ItchPlatform, WebPlatform } from "./WebPlatform";
 import { CrazyGamesPlatform } from "./CrazyGamesPlatform";
+import { MetaState } from "../state/MetaState";
 
 export type { PlatformAdapter } from "./PlatformAdapter";
 
@@ -33,7 +34,11 @@ function createPlatform(): PlatformAdapter {
 let platform: PlatformAdapter | null = null;
 
 export function getPlatform(): PlatformAdapter {
-  if (platform === null) platform = createPlatform();
+  if (platform === null) {
+    platform = createPlatform();
+    // Gear picked per hero follows the player to other devices.
+    MetaState.get().setLoadoutSync(platform);
+  }
   return platform;
 }
 

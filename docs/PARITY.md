@@ -26,7 +26,7 @@ When the API can't be reached (no network, the itch zip opened from disk), featu
 | Name, guest status, souls | `/kensai/profile` | Menu → Records | Done |
 | Rename | `/kensai/profile` | Menu → Records | Done |
 | Account security (sign-up, password, export, delete) | `/kensai/profile` | Records → "Manage account" opens the site (web only) | Exception |
-| Inventory: paper doll (6 slots), bag filter and sort dropdowns, drag-and-drop equip, stat comparison against the equipped item | `/kensai/profile` | Menu → Armory → Inventory; hero select shows the gear and links there | Done |
+| Inventory: paper doll (6 slots) per hero (hero switcher, which also selects the hero; items worn by another hero are marked and can't be salvaged), bag filter and sort dropdowns, drag-and-drop equip (saved to the account, so both sides and every device see the same gear), stat comparison against the equipped item | `/kensai/profile` (hero tabs) | Menu → Armory → Inventory (`<` `>` by the hero name); hero select shows the selected hero's gear and links there | Done |
 | Mythics on hold (serial, time left) | `/kensai/profile` (inventory card) | Armory (detail panel) and the game over screen | Done |
 | Item codex: named items, Mythic supply, holders, latest finds | `/kensai/items` | Menu → Armory → Codex; latest find on the main menu | Done |
 | Mythic holder badge (◆) on leaderboards | `/kensai/stats`, home high-score board | Menu leaderboard | Hidden (`LEADERBOARDS_ENABLED`) |

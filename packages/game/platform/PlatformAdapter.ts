@@ -1,5 +1,7 @@
 import type { RunEquipRequest } from "../shared/loot/runGear";
 import type { Loadout } from "../shared/loot/items";
+import type { ItemSlot } from "../shared/loot/catalog";
+import type { HeroLoadouts } from "../shared/loot/loadouts";
 import type {
   CompleteRunResponse,
   LeaderboardBoard,
@@ -55,6 +57,10 @@ export interface PlatformAdapter {
   getProfile(): Promise<Profile | null>;
   /** Turn an owned item into souls; null when offline or signed out. */
   salvageItem(itemId: string): Promise<{ readonly souls: number; readonly profile: Profile } | null>;
+  /** Save one slot of a hero's gear for its next run; every hero's loadout, null when offline or signed out. */
+  saveLoadoutSlot(heroId: string, slot: ItemSlot, itemId: string | null): Promise<HeroLoadouts | null>;
+  /** Fill an empty server copy of the loadouts with this device's; the server's copy, null when offline. */
+  seedLoadouts(loadouts: HeroLoadouts): Promise<HeroLoadouts | null>;
   /** Change one slot of a ranked run's gear (Armory in the pause menu); the run's loadout, null when offline. Throws ApiError when refused. */
   equipRunItem(runId: string, request: RunEquipRequest): Promise<Loadout | null>;
   /** Mythic supply, holders and latest finds; null when offline. */

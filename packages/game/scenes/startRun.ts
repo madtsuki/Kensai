@@ -25,11 +25,11 @@ export interface DungeonSceneData {
   spec?: string;
 }
 
-/** Tier, equipped items and talent spec for a run, from MetaState; daily runs never take gear. */
-export function runStartOptions(mode: RunMode, spec: string): RunStartOptions {
+/** Tier, the hero's equipped items and talent spec for a run, from MetaState; daily runs never take gear. */
+export function runStartOptions(mode: RunMode, heroId: string, spec: string): RunStartOptions {
   if (mode === "daily") return { ...DEFAULT_RUN_START, spec };
   const meta = MetaState.get();
-  return { tier: meta.getSelectedTier(), loadout: meta.getEquippedLoadoutIds(), spec };
+  return { tier: meta.getSelectedTier(), loadout: meta.getEquippedLoadoutIds(heroId), spec };
 }
 
 /**
@@ -45,7 +45,7 @@ export async function startRun(scene: Phaser.Scene, heroId?: string, mode: RunMo
   const spec = meta.getSpec(chosenHero);
   let data: DungeonSceneData = { runId: null, heroId: chosenHero, mode, spec };
   try {
-    const run = await getPlatform().startRun(chosenHero, mode, runStartOptions(mode, spec));
+    const run = await getPlatform().startRun(chosenHero, mode, runStartOptions(mode, chosenHero, spec));
     if (run !== null) {
       data = {
         runId: run.runId,

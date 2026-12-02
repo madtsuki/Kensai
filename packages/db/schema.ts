@@ -20,6 +20,7 @@ import type { SuspicionReport } from "@kensai/game/shared/validation/suspicion";
 import type { MedalCounts } from "@kensai/game/shared/medals";
 import type { ItemRarity, ItemRoll, Loadout } from "@kensai/game/shared/loot/items";
 import type { ItemSlot } from "@kensai/game/shared/loot/catalog";
+import type { HeroLoadouts } from "@kensai/game/shared/loot/loadouts";
 
 export const users = pgTable(
   "users",
@@ -188,6 +189,8 @@ export const playerProfiles = pgTable("player_profiles", {
   medalTotals: jsonb("medal_totals").$type<MedalCounts>().notNull().default(sql`'{}'::jsonb`),
   /** Highest difficulty tier unlocked: a victory on it unlocks the next (shared/loot/tiers.ts). */
   maxTier: integer("max_tier").notNull().default(1),
+  /** Gear per hero for its next standard run (heroId -> slot -> item id), synced from the Armory and profile page; `{}` until first synced. */
+  loadouts: jsonb("loadouts").$type<HeroLoadouts>().notNull().default(sql`'{}'::jsonb`),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

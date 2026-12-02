@@ -315,6 +315,10 @@ export const ARMORY_STYLE = {
   slotRowSpacing: 88,
   slotIconSize: 44,
   portraitScale: 3,
+  /** "<" and ">" either side of the doll's heading: switch hero (each hero keeps its own gear). */
+  heroSwitch: { offset: 170, width: 44 },
+  /** Dot in a bag cell's corner: another hero wears this item. */
+  wornElsewhere: { inset: 9, color: NEON.text.gold },
   totalsTop: 500,
   totalsWrap: 360,
   filtersY: 236,

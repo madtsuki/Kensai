@@ -188,9 +188,11 @@ export class HeroSelectScene extends Phaser.Scene {
     this.render();
   }
 
-  /** Tier for the next standard run (cycles on click), the equipped gear at a glance and a way to the Armory. */
+  /** Tier for the next standard run (cycles on click), the selected hero's gear at a glance and a way to the Armory. */
   private renderLoadout(kit: MenuScreenKit, centerX: number, y: number): void {
     const meta = MetaState.get();
+    const heroId = meta.getSelectedHeroId() ?? PLAYER_CHARACTER_ID;
+    const heroName = HERO_PROFILES[heroId]?.displayName ?? heroId;
     const tier = meta.getSelectedTier();
     const maxTier = meta.getMaxTier();
     kit.panel(centerX, y + 8, LOADOUT_WIDTH, 58);
@@ -206,7 +208,7 @@ export class HeroSelectScene extends Phaser.Scene {
     const firstSlotX = centerX - ((ITEM_SLOTS.length - 1) * GEAR_ICON_SPACING) / 2;
     ITEM_SLOTS.forEach((slot, index) => {
       const x = firstSlotX + index * GEAR_ICON_SPACING;
-      const item = meta.getEquippedItem(slot);
+      const item = meta.getEquippedItem(heroId, slot);
       kit.panel(x, y, GEAR_ICON_BOX, GEAR_ICON_BOX, item === null ? undefined : LOOT_STYLE.rarityColors[item.rarity]);
       if (item === null) {
         kit.label(x, y, ITEM_SLOT_LABELS[slot].charAt(0), "11px", NEON.text.faint);
@@ -215,8 +217,8 @@ export class HeroSelectScene extends Phaser.Scene {
         icon.setScale((GEAR_ICON_BOX - 8) / Math.max(icon.width, icon.height, 1));
       }
     });
-    const equipped = ITEM_SLOTS.filter((slot) => meta.getEquippedItem(slot) !== null).length;
-    kit.label(centerX, y + 28, `${equipped}/${ITEM_SLOTS.length} slots equipped`, "9px", HUD_LABEL_COLOR);
+    const equipped = ITEM_SLOTS.filter((slot) => meta.getEquippedItem(heroId, slot) !== null).length;
+    kit.label(centerX, y + 28, `${heroName}: ${equipped}/${ITEM_SLOTS.length} slots equipped (each hero keeps its own gear)`, "9px", HUD_LABEL_COLOR);
 
     kit.button(centerX + LOADOUT_WIDTH / 2 - 120, y + 8, 200, "CHANGE GEAR", true, () => {
       getAudioManager(this)?.playSfx("menuAccept");

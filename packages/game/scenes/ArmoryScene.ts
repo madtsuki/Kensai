@@ -9,7 +9,8 @@ import { bankedRunItems, isBankedItemId, runEquipRequest } from "../shared/loot/
 import { reportError } from "../services/errorReporting";
 import { ARMORY_STYLE, HUD_ACCENT_COLOR, HUD_FONT_FAMILY, HUD_LABEL_COLOR, HUD_VALUE_COLOR, LOOT_STYLE, MENU_SCREEN_STYLE, NEON } from "../config/ui";
 import { BALANCE } from "../content/balance";
-import { heroFacesetKey, PLAYER_CHARACTER_ID } from "../content/heroes";
+import { HERO_PROFILES, heroFacesetKey, PLAYER_CHARACTER_ID, V1_HERO_IDS } from "../content/heroes";
+import { isHeroUnlocked } from "../shared/meta";
 import { itemIconKey, ITEM_SLOT_LABELS, type ItemSlot } from "../shared/loot/catalog";
 import { itemLore } from "../shared/loot/dropTable";
 import { claimedText, codexEntries, findText, type CodexResponse } from "../shared/loot/codex";
@@ -92,6 +93,11 @@ export interface ArmoryData {
 
 function isDragPlace(value: unknown): value is DragPlace {
   return value === "bag" || (typeof value === "string" && isItemSlot(value));
+}
+
+/** "Hero" or "Hero, Shadow Ninja": display names of heroes. */
+function heroNames(heroIds: readonly string[]): string {
+  return heroIds.map((heroId) => HERO_PROFILES[heroId]?.displayName ?? heroId).join(", ");
 }
 
 function slotCenter(slot: ItemSlot): { readonly x: number; readonly y: number } {
@@ -290,7 +296,13 @@ export class ArmoryScene extends Phaser.Scene {
       const item = view.items[index];
       const selected = item !== undefined && item.id === this.selectedId;
       kit.panel(center.x, center.y, STYLE.grid.cell, STYLE.grid.cell, item === undefined ? undefined : LOOT_STYLE.rarityColors[item.rarity], selected);
-      if (item !== undefined) this.addItemIcon(kit, item, center.x, center.y, STYLE.cellIconSize, "bag");
+      if (item !== undefined) {
+        this.addItemIcon(kit, item, center.x, center.y, STYLE.cellIconSize, "bag");
+        if (this.otherWearers(item.id).length > 0) {
+          const corner = STYLE.grid.cell / 2 - STYLE.wornElsewhere.inset;
+          kit.label(center.x + corner, center.y - corner, "●", "9px", STYLE.wornElsewhere.color);
+        }
+      }
     }
     if (bag.length === 0) {
       const noLoot = this.inRun ? "No loot yet. Clear this floor's boss to bank its drops." : "No loot yet. Clear a floor's boss on a standard run.";
@@ -364,9 +376,46 @@ export class ArmoryScene extends Phaser.Scene {
     return [...items, ...loadoutItems(runState.loadout).filter((item) => !known.has(item.id))];
   }
 
-  /** Item id per slot: the run's gear in a run, else the gear chosen for the next run. */
+  /** Playable heroes the player has unlocked: the ones whose gear the Armory can set. */
+  private unlockedHeroes(): string[] {
+    const unlocks = MetaState.get().getUnlocks();
+    return V1_HERO_IDS.filter((heroId) => isHeroUnlocked(heroId, unlocks));
+  }
+
+  /** Whose gear the doll shows: the run's hero in a run, else the selected hero (when it's unlocked). */
+  private heroId(): string {
+    if (this.inRun) return RunState.get().hero.id;
+    const selected = MetaState.get().getSelectedHeroId() ?? PLAYER_CHARACTER_ID;
+    const heroes = this.unlockedHeroes();
+    return heroes.includes(selected) ? selected : (heroes[0] ?? PLAYER_CHARACTER_ID);
+  }
+
+  /** Step through the unlocked heroes; the one shown becomes the selected hero, as in hero select. */
+  private switchHero(step: number): void {
+    const heroes = this.unlockedHeroes();
+    const index = heroes.indexOf(this.heroId());
+    const next = heroes[(index + step + heroes.length) % heroes.length];
+    if (next === undefined) return;
+    MetaState.get().selectHero(next);
+    this.selectedId = null;
+    this.confirmingSalvage = null;
+    this.notice = "";
+    getAudioManager(this)?.playSfx("menuAccept");
+    this.render();
+  }
+
+  /** Other heroes (outside a run) that have an item in their loadout. */
+  private otherWearers(itemId: string): string[] {
+    if (this.inRun) return [];
+    const current = this.heroId();
+    return MetaState.get()
+      .heroesWearing(itemId)
+      .filter((heroId) => heroId !== current);
+  }
+
+  /** Item id per slot: the run's gear in a run, else the shown hero's gear for its next run. */
   private equippedIds(): Readonly<Record<ItemSlot, string | null>> {
-    if (!this.inRun) return MetaState.get().getEquipped();
+    if (!this.inRun) return MetaState.get().getEquipped(this.heroId());
     const loadout = RunState.get().loadout;
     return {
       weapon: loadout.weapon?.id ?? null,
@@ -392,7 +441,7 @@ export class ArmoryScene extends Phaser.Scene {
     this.notice = "";
     this.confirmingSalvage = null;
     if (!this.inRun) {
-      MetaState.get().equip(slot, item?.id ?? null);
+      MetaState.get().equip(this.heroId(), slot, item?.id ?? null);
       getAudioManager(this)?.playSfx(item === null ? "menuCancel" : "menuAccept");
       this.render();
       return;
@@ -431,9 +480,16 @@ export class ArmoryScene extends Phaser.Scene {
   private renderDoll(kit: MenuScreenKit, items: readonly ItemInstance[], equipped: Readonly<Record<ItemSlot, string | null>>): void {
     const doll = STYLE.doll;
     kit.panel(DOLL_CENTER_X, doll.top + doll.height / 2, doll.width, doll.height, NEON.purple);
-    kit.heading(DOLL_CENTER_X, STYLE.headerY, "Equipped");
     const meta = MetaState.get();
-    const heroId = meta.getSelectedHeroId() ?? PLAYER_CHARACTER_ID;
+    const heroId = this.heroId();
+    const heroName = HERO_PROFILES[heroId]?.displayName ?? heroId;
+    kit.heading(DOLL_CENTER_X, STYLE.headerY, this.inRun ? `Equipped · ${heroName}` : `${heroName}'s gear`);
+    // Each hero keeps its own gear; outside a run the arrows switch (and select) the hero.
+    if (!this.inRun && this.unlockedHeroes().length > 1) {
+      const arrow = STYLE.heroSwitch;
+      kit.button(DOLL_CENTER_X - arrow.offset, STYLE.headerY, arrow.width, "<", !this.busy, () => this.switchHero(-1));
+      kit.button(DOLL_CENTER_X + arrow.offset, STYLE.headerY, arrow.width, ">", !this.busy, () => this.switchHero(1));
+    }
     kit.add(this.add.image(DOLL_CENTER_X, STYLE.slotRowsTop + STYLE.slotRowSpacing, heroFacesetKey(meta.getSkin(heroId))).setScale(STYLE.portraitScale));
 
     for (const entry of paperDoll(items, equipped)) {
@@ -528,6 +584,8 @@ export class ArmoryScene extends Phaser.Scene {
     addLine(`${ITEM_SLOT_LABELS[item.slot]}  ·  ilvl ${item.itemLevel}`, "10px", NEON.text.label);
     for (const line of describeItem(item)) addLine(line, "11px", NEON.text.body);
     for (const line of itemLore(item)) addLine(line, "10px", NEON.text.purple);
+    const wearers = this.otherWearers(item.id);
+    if (wearers.length > 0) addLine(`Also worn by ${heroNames(wearers)}`, "10px", STYLE.wornElsewhere.color);
 
     addDivider();
     const equippedId = this.equippedIds()[item.slot];
@@ -600,6 +658,12 @@ export class ArmoryScene extends Phaser.Scene {
     // A banked drop is not owned yet: it is granted when the run is submitted.
     if (isBankedItemId(item.id)) {
       kit.label(right, centerY + 22, "BANKED · YOURS\nWHEN THE RUN ENDS", "10px", HUD_ACCENT_COLOR).setAlign("center");
+      return;
+    }
+    // Salvage takes the item off every hero, so it waits until no hero wears it.
+    const wearers = this.otherWearers(item.id);
+    if (!isEquipped && wearers.length > 0) {
+      kit.label(right, centerY + 22, `WORN BY\n${heroNames(wearers).toUpperCase()}`, "10px", STYLE.wornElsewhere.color).setAlign("center");
       return;
     }
     const confirming = this.confirmingSalvage === item.id;
