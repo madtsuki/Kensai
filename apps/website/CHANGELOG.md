@@ -1,5 +1,11 @@
 # @kensai/website
 
+## 0.9.1
+
+### Patch Changes
+
+- [#134](https://github.com/angelrdavila/Kensai/pull/134) [`44b4162`](https://github.com/angelrdavila/Kensai/commit/44b41620a466970b406b4ec6661ee933859965ae) Thanks [@angelrdavila](https://github.com/angelrdavila)! - Security sweep before wider play: Next.js 16.5 (fixes critical advisories), security headers on every page (clickjacking protection that still lets portals frame the game, nosniff, referrer and permissions policies, HSTS), a rate limit on settings saves with client-side debouncing, a short CDN cache on the public item codex, and `shadcn` moved to dev dependencies.
+
 ## 0.9.0
 
 ### Minor Changes
