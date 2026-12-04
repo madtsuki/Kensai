@@ -13,6 +13,7 @@ const eslintConfig = defineConfig([
       "app/**/global-error.tsx",
       "app/**/loading.tsx",
       "app/manifest.ts",
+      "app/**/opengraph-image.tsx",
       "middleware.ts",
     ],
     rules: {
