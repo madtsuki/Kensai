@@ -207,7 +207,19 @@ export function saveSettings(settings: GameSettings): void {
   } catch {
     // Storage can be full or disabled (private mode); the API copy still syncs.
   }
-  void syncSettingsToApi(settings);
+  scheduleSettingsSync(settings);
+}
+
+/** Slider drags and key rebinds save in bursts: send only the last change, once things settle (the API is rate limited). */
+const SETTINGS_SYNC_DELAY_MS = 500;
+let pendingSettingsSync: ReturnType<typeof setTimeout> | null = null;
+
+function scheduleSettingsSync(settings: GameSettings): void {
+  if (pendingSettingsSync !== null) clearTimeout(pendingSettingsSync);
+  pendingSettingsSync = setTimeout(() => {
+    pendingSettingsSync = null;
+    void syncSettingsToApi(settings);
+  }, SETTINGS_SYNC_DELAY_MS);
 }
 
 async function syncSettingsToApi(settings: GameSettings): Promise<void> {

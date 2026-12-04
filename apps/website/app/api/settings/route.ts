@@ -4,6 +4,7 @@ import { currentUser } from "@/lib/profiles";
 import { eq } from "drizzle-orm";
 import { DEFAULT_SETTINGS, gameSettingsSchema, parseSettingsLenient } from "@kensai/settings/settings";
 import { handleRoute, jsonError, readJson } from "@/lib/api";
+import { RATE_LIMITS, rateLimited } from "@/lib/rateLimit";
 
 export async function GET() {
   return handleRoute(async () => {
@@ -38,7 +39,11 @@ export async function PUT(request: Request) {
     }
     const settings = parsed.data;
 
-    await getDb()
+    const db = getDb();
+    const limited = await rateLimited(db, `settings:${userId}`, RATE_LIMITS.settings);
+    if (limited !== null) return limited;
+
+    await db
       .insert(userSettings)
       .values({ userId, settings })
       .onConflictDoUpdate({

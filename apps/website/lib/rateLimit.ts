@@ -21,6 +21,8 @@ export const RATE_LIMITS = {
   salvage: { capacity: 30, refillPerSecond: 30 / 60 },
   /** Gear saved per hero from the Armory and profile page (drag and drop, so bursts). */
   loadout: { capacity: 60, refillPerSecond: 1 },
+  /** Settings saves (volume sliders and key rebinds come in bursts). */
+  settings: { capacity: 30, refillPerSecond: 30 / 60 },
   signInEmail: { capacity: 5, refillPerSecond: 5 / 900 },
   passwordResetEmail: { capacity: 3, refillPerSecond: 3 / 3600 },
   accountUpdate: { capacity: 10, refillPerSecond: 10 / 600 },

@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { NextConfig } from "next";
 import { withSentryConfig } from "@sentry/nextjs/config";
+import { allowedOriginsFromEnv } from "./lib/cors";
+import { securityHeaders } from "./lib/securityHeaders";
 
 const release = process.env.VERCEL_GIT_COMMIT_SHA ?? "";
 const sentryAuthToken = process.env.SENTRY_AUTH_TOKEN;
@@ -26,6 +28,11 @@ const nextConfig: NextConfig = {
     // and drop the dev overlay (see game/main.ts).
     NEXT_PUBLIC_E2E: process.env.NEXT_PUBLIC_E2E ?? "",
     NEXT_PUBLIC_GAME_VERSION: gameVersion,
+  },
+  poweredByHeader: false,
+  // Read at build time: changing CORS_ALLOWED_ORIGINS (also the framing allowlist) needs a redeploy.
+  async headers() {
+    return [{ source: "/:path*", headers: [...securityHeaders(allowedOriginsFromEnv())] }];
   },
 };
 

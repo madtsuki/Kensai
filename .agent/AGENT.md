@@ -165,7 +165,7 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `apps/website/lib/auth.ts` | Better Auth server config (`getAuth()`, built lazily): email + password, guests (anonymous plugin), Google/Discord, bearer tokens, email links, rate limits; served by `apps/website/app/api/auth/[...all]` |
 | `apps/website/lib/authClient.ts`, `apps/website/lib/authLinks.ts`, `apps/website/lib/oauthProviders.ts` | Browser auth client; email-link callback paths, error messages and the sign-up terms header; configured OAuth providers |
 | `apps/website/lib/guestTransfer.ts` | Moves a guest's runs, souls, settings and events to the account they sign up or first sign in with |
-| `apps/website/lib/cors.ts`, `apps/website/middleware.ts` | CORS for portal origins (`CORS_ALLOWED_ORIGINS`) and a fast cookie/bearer check on protected APIs |
+| `apps/website/lib/cors.ts`, `apps/website/middleware.ts`, `apps/website/lib/securityHeaders.ts` | CORS for portal origins (`CORS_ALLOWED_ORIGINS`), a fast cookie/bearer check on protected APIs, and security headers on every response (`next.config.ts`; `CORS_ALLOWED_ORIGINS` is also the `frame-ancestors` allowlist, read at build time) |
 | `apps/website/lib/profiles.ts`, `apps/website/lib/runSchemas.ts` | Server helpers: `currentUser()` (session from cookie or bearer token), profiles and souls, run request schemas |
 | `apps/website/lib/displayName.ts`, `apps/website/lib/email.ts` | Account basics: display-name rules, profanity filter and generated names; email sending (Resend or console fallback) |
 | `apps/website/components/InventoryCard.tsx` | Profile page inventory, the same paper doll as the Armory (hero tabs: one loadout per hero, switching selects the hero): six slots (weapon, helmet, chest, gloves, boots, relic), bag with filters and sorting, drag and drop or double-click to equip for that hero's next standard run (MetaState), salvage items for souls. Hero select shows the tier and the equipped gear with a "Change gear" link to the Armory (`HeroSelectScene`, hidden for daily runs) |
@@ -409,7 +409,7 @@ Anything a player can do or see about their progress on the website, they can do
 | `mythic_events` | Each copy's history: found, granted, voided, released, salvaged, revoked |
 | `pending_rewards` | Exclusive unlocks earned with medals, on hold until `grant_at`; one per user and unlock |
 | `user_settings` | Game settings JSON |
-| `rate_limits` | Token buckets (`apps/website/lib/rateLimit.ts`) for run start/checkpoint/complete, per-email sign-in and password reset, unlocks, account changes and export |
+| `rate_limits` | Token buckets (`apps/website/lib/rateLimit.ts`) for run start/checkpoint/complete, per-email sign-in and password reset, unlocks, account changes and export, settings saves |
 
 The client never sends a score: `packages/game/shared/scoring.ts` (`computeScore`) is the single score formula, used for the HUD and recomputed by the server from the validated run log.
 

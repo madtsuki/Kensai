@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { EMPTY_LOADOUT } from "./items";
+import { EMPTY_LOADOUT, type ItemInstance } from "./items";
 import { bankedItemId, bankedRunItems, isBankedItemId, runEquipRequest, runEquipRequestSchema, withSlot } from "./runGear";
 
-const katana = { baseId: "katana", slot: "weapon", rarity: "rare", itemLevel: 50, quality: 0.5, extras: [] } as const;
+const katana: Omit<ItemInstance, "id"> = { baseId: "katana", slot: "weapon", rarity: "rare", itemLevel: 50, quality: 0.5, extras: [] };
 const ownedId = "6f1c1a52-8f3e-4c55-9d0e-2b8a4f6f1e01";
 
 describe("run gear", () => {
