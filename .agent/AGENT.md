@@ -108,6 +108,7 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `apps/website/components/PhaserGame.tsx` | Mounts Phaser in a div, manages lifecycle |
 | `apps/website/components/arcade/` | Arcade site chrome: header, game shell (`KensaiShell`: sidebar or phone top bar with `KensaiNav`, used by `/kensai/*` and `/admin/*`), CRT overlay, CSS `PixelSprite`, high-score board |
 | `apps/website/app/kensai/heroes`, `apps/website/components/heroes/` | Heroes page: each v1 hero's sprite, base stats, unlock cost and talent tree (`TalentTreeView`, same grid and arrows as the in-game tree; `?hero=Monk` opens a hero) |
+| `apps/website/lib/ogImage.tsx`, `apps/website/app/**/opengraph-image.tsx` | Link-preview images (1200×630, `next/og`): neon card with the game's sprites upscaled by `sharp`, Press Start 2P and VT323 fetched from Google Fonts at build (pack font fallback). One for the site (`app/`), `/kensai/game`, `/kensai/heroes` and `/kensai/items`; `metadataBase` in `app/layout.tsx` from `configuredBaseUrl()` |
 | `apps/website/app/globals.css` | Arcade theme tokens (neon palette, `font-display`/`font-arcade`) and utilities (`retro-grid`, `crt-overlay`, `sprite-strip`, …) |
 | `packages/game/main.ts` | Phaser config (size, physics, scenes) |
 | `packages/game/EventBus.ts` | Event emitter for cross-framework communication |
