@@ -1,5 +1,13 @@
 # @kensai/kensai
 
+## 0.10.2
+
+### Patch Changes
+
+- [#139](https://github.com/angelrdavila/Kensai/pull/139) [`f7610c6`](https://github.com/angelrdavila/Kensai/commit/f7610c6b4b40829a79d31c49f3c4095459874f21) Thanks [@angelrdavila](https://github.com/angelrdavila)! - Signed-in players no longer come back as a guest. A failed session check (slow server, dropped connection) used to sign the browser in as a new guest, replacing the account's session; now it is retried, the server refuses a guest sign-in on top of an account, and portal builds keep their saved session. Guests see "Sign in to your account" in the user menu instead of a Sign out that only made a new guest.
+
+- [#141](https://github.com/angelrdavila/Kensai/pull/141) [`a3040de`](https://github.com/angelrdavila/Kensai/commit/a3040de0b8527513d5e54103f2f76d81f5ece2e2) Thanks [@angelrdavila](https://github.com/angelrdavila)! - Security fixes. Dependencies are upgraded so every known advisory is closed (the shadcn CLI is no longer installed, vitest moves to v4). The server now refuses run logs that list a room twice, locks the player's profile while a run completes so a purchase made at the same moment is not refunded, gives no double souls on flagged runs, no longer names the failed check when it rejects a run, caps request body sizes and analytics props, and drops the run seed from the data export. Sign-in only returns to paths on this site, the dev admin is seeded only into a local database, and the debug error route is off in every production build. Checkpoints on floors 11 to 30 are accepted again, so deep endless runs stay ranked and bank their loot.
+
 ## 0.10.1
 
 ### Patch Changes
