@@ -10,6 +10,7 @@ These stay on the website, and the game links to them (an "Account" button that 
 
 - **Account security:** sign up, sign in, password reset, email verification, OAuth linking, signing other devices out, data export, account deletion. They need email links, real form fields and password managers.
 - **Consent and legal:** the consent banner, privacy policy, terms and credits.
+- **About page:** `/kensai/about` explains the game (runs, heroes, enemies, bosses, loot, uniques and Mythics). It shows no progress and offers no action; the game teaches the same through its tutorial, Controls screen, hero select and Codex.
 - **Purchases (real money):** the cosmetic store is on our site only, on the website and in the game played there (`/kensai/game`). The itch.io and CrazyGames builds hide it, never mention it and never link to it (CrazyGames bans sending players to a playable web version). Purchases stay cosmetic, so portal players lose nothing that matters for runs or leaderboards. See `docs/MONETIZATION.md`, principle 6.
 - **Admin:** `/admin/*` is for us, not players: website only, never in the game (overview, analytics, players, flags and bans, item drops).
 

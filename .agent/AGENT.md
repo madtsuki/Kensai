@@ -108,6 +108,7 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `apps/website/components/PhaserGame.tsx` | Mounts Phaser in a div, manages lifecycle |
 | `apps/website/components/arcade/` | Arcade site chrome: header, game shell (`KensaiShell`: sidebar or phone top bar with `KensaiNav`, used by `/kensai/*` and `/admin/*`), CRT overlay, CSS `PixelSprite`, high-score board |
 | `apps/website/app/kensai/heroes`, `apps/website/components/heroes/` | Heroes page: each v1 hero's sprite, base stats, unlock cost and talent tree (`TalentTreeView`, same grid and arrows as the in-game tree; `?hero=Monk` opens a hero) |
+| `apps/website/app/kensai/about`, `.agent/rules/about-page.md` | About page: what Kensai is, how a run works, heroes, enemies, bosses, loot and banking, tiers, named uniques and Mythics (supply, reservation, hold), progress. Lists and numbers come from game content (`BALANCE`, `MONSTER_PROFILES`, `BOSSES`, `MYTHIC_BASES`, …); the rule makes every gameplay or loot change update its prose in the same PR |
 | `apps/website/lib/ogImage.tsx`, `apps/website/app/**/opengraph-image.tsx` | Link-preview images (1200×630, `next/og`): neon card with the game's sprites upscaled by `sharp`, Press Start 2P and VT323 fetched from Google Fonts at build (pack font fallback). One for the site (`app/`), `/kensai/game`, `/kensai/heroes` and `/kensai/items`; `metadataBase` in `app/layout.tsx` from `configuredBaseUrl()` |
 | `apps/website/app/globals.css` | Arcade theme tokens (neon palette, `font-display`/`font-arcade`) and utilities (`retro-grid`, `crt-overlay`, `sprite-strip`, …) |
 | `packages/game/main.ts` | Phaser config (size, physics, scenes) |
@@ -171,7 +172,7 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `apps/website/lib/displayName.ts`, `apps/website/lib/email.ts` | Account basics: display-name rules, profanity filter and generated names; email sending (Resend or console fallback) |
 | `apps/website/components/InventoryCard.tsx` | Profile page inventory, the same paper doll as the Armory (hero tabs: one loadout per hero, switching selects the hero): six slots (weapon, helmet, chest, gloves, boots, relic), bag with filters and sorting, drag and drop or double-click to equip for that hero's next standard run (MetaState), salvage items for souls. Hero select shows the tier and the equipped gear with a "Change gear" link to the Armory (`HeroSelectScene`, hidden for daily runs) |
 | `apps/website/app/forgot-password`, `apps/website/app/reset-password`, `apps/website/app/verify-email`, `apps/website/components/AccountCard.tsx`, `apps/website/components/OAuthButtons.tsx` | Account pages: password reset, email-link landing pages, profile account card (rename, sign out other devices, export, delete), OAuth buttons |
-| `apps/website/components/GuestSession.tsx` | Guest sign-in (cookie on web, bearer token on CrazyGames), settings and profile sync for /kensai pages |
+| `apps/website/components/GuestSession.tsx`, `apps/website/lib/publicPages.ts` | Guest sign-in (cookie on web, bearer token on CrazyGames), settings and profile sync for /kensai pages; public pages (`PUBLIC_KENSAI_PATHS`: `/kensai/about`, `/kensai/heroes`, `/kensai/items`) render without waiting and start no guest session |
 | `packages/game/state/types.ts` | Run counters, initial talent ranks |
 | `packages/game/services/ApiService.ts`, `packages/api-client/apiFetch.ts` | All API calls go through here; `apiFetch` adds the API base URL (`NEXT_PUBLIC_API_BASE_URL`) and the bearer token |
 | `packages/game/ui/` | HUD (HP, level/XP, shield, gold), Minimap, TalentTreeOverlay (the hero's two paths side by side, tiers as rows with their point gates, split slots for choice nodes, the capstone ability, rank badges and a detail panel, `TALENT_TREE_STYLE`; also the floor-complete screen with the floor's banked loot, and a read-only preview from hero select), AbilitySlot (the learned capstone ability, its key and cooldown, `ABILITY_SLOT_STYLE`; touch devices get the SKILL button instead), PauseOverlay (resume, Armory over the paused run, settings, fullscreen, quit), DamageNumbers, MedalToast, ItemToast (loot picked up or banked), ItemTooltip (stats of gear on the ground, `LOOT_STYLE.tooltip`), OverlayKit (neon modal cards, headings, buttons, chips), MenuScreenKit (full-screen menus on a calm neon backdrop), `neon.ts` (panel, corner, glow-text and slash primitives), NeonBackdrop (grid floor, embers and vignette (static layers baked into textures once) behind the main menu, menu screens and game over screen; palette `NEON` and styles `MAIN_MENU_STYLE`, `MENU_SCREEN_STYLE`, `OVERLAY_STYLE`, `HUD_STYLE`, `GAME_OVER_STYLE` in `config/ui.ts`) |
@@ -365,6 +366,10 @@ Rule: `.agent/rules/ui-style.md`. How-to and skeletons: the `ui-style` skill (`.
 
 Anything a player can do or see about their progress on the website, they can do or see in the game, and the reverse. The website may add depth (longer history, bigger tables), never a player action of its own. Exceptions: account security (sign-in, passwords, email links, export, delete), consent and legal; the game links to the site for those. Real-money purchases exist only on our site (website and `/kensai/game`); the itch.io and CrazyGames builds hide the store and never link to it. Admin pages (`/admin/*`) are website only and need no parity at all. The feature matrix lives in `docs/PARITY.md`: update it in the same PR when either side changes.
 
+### About page
+
+`/kensai/about` (`apps/website/app/kensai/about/page.tsx`) explains the game to players. It is public: no sign-in and no guest session (`PUBLIC_KENSAI_PATHS` in `apps/website/lib/publicPages.ts`). Any change to heroes, enemies, bosses, loot, drops, tiers, Mythics, medals or run rules updates that page in the same PR (`.agent/rules/about-page.md`).
+
 ---
 
 ## 6. API Call Rules
@@ -375,7 +380,7 @@ Anything a player can do or see about their progress on the website, they can do
 - No raw `fetch` in scenes or other game code.
 - Report caught errors with `reportError()` (`packages/game/services/errorReporting.ts`); never import Sentry in game code.
 - Use `ApiService.startRun()`, `completeRun()`, `getProfile()`, `purchaseUnlock()`, `getLeaderboard()`.
-- Every visitor has a session: `apps/website/components/GuestSession.tsx` signs in as a guest (Better Auth anonymous plugin, 1-year session cookie). Signing up or a first OAuth sign-in moves the guest's progress to the account (`apps/website/lib/guestTransfer.ts`) and deletes the guest. CrazyGames and itch.io builds use a bearer token instead (`ApiService.ensureGuestSession()`).
+- Every visitor has a session: `apps/website/components/GuestSession.tsx` signs in as a guest (except on public pages, `apps/website/lib/publicPages.ts`, which anyone can read with no session) (Better Auth anonymous plugin, 1-year session cookie). Signing up or a first OAuth sign-in moves the guest's progress to the account (`apps/website/lib/guestTransfer.ts`) and deletes the guest. CrazyGames and itch.io builds use a bearer token instead (`ApiService.ensureGuestSession()`).
 - Server code reads the user with `currentUser()` (`apps/website/lib/profiles.ts`).
 
 ### When to Call APIs
