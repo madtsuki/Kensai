@@ -1,5 +1,13 @@
 # @kensai/website
 
+## 0.10.0
+
+### Minor Changes
+
+- [#138](https://github.com/angelrdavila/Kensai/pull/138) [`1355c3b`](https://github.com/angelrdavila/Kensai/commit/1355c3bc1c8e61cdb7d5880c532efaafe77a7e23) Thanks [@angelrdavila](https://github.com/angelrdavila)! - New About page (`/kensai/about`), open to everyone without signing in: what Kensai is, how a run works, the heroes, enemies and bosses, how loot drops and banks, and what makes named uniques and numbered Mythics exclusive. The Heroes and Items pages now open straight away too, with no sign-in or loading screen.
+
+- [#136](https://github.com/angelrdavila/Kensai/pull/136) [`9b9dd54`](https://github.com/angelrdavila/Kensai/commit/9b9dd5489e001cf35978274ace4c270696d2fef9) Thanks [@angelrdavila](https://github.com/angelrdavila)! - Links to Kensai now unfurl with neon preview cards on Discord, X, Slack and friends: one for the site, the game, the heroes page and the item codex, drawn with the game's own sprites.
+
 ## 0.9.1
 
 ### Patch Changes
