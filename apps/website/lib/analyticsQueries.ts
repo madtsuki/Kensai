@@ -114,7 +114,7 @@ export async function loadDashboard(db: Database): Promise<Dashboard> {
     GROUP BY 1 ORDER BY 1`);
   const deathRows = await db.execute(sql`
     SELECT (props->>'floor')::int AS floor, count(*) AS deaths
-    FROM events WHERE name = 'death' AND created_at > now() - interval '30 days'
+    FROM events WHERE name = 'death' AND props->>'floor' ~ '^[0-9]{1,3}$' AND created_at > now() - interval '30 days'
     GROUP BY 1 ORDER BY 1`);
 
   const adSchema = z.object({ placement: z.string().nullable(), shown: z.coerce.number(), completed: z.coerce.number() });

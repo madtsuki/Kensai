@@ -23,8 +23,14 @@
   },
   "devDependencies": {
     "@changesets/changelog-github": "^1.0.1",
-    "@changesets/cli": "^3.0.3",
+    "@changesets/cli": "^3.1.0",
     "turbo": "^2.11.13"
   },
-  "packageManager": "pnpm@9.14.2"
+  "packageManager": "pnpm@9.14.2",
+  "pnpm": {
+    "overrides": {
+      "@sentry/bundler-plugins>glob": "^14.0.7",
+      "@esbuild-kit/core-utils>esbuild": "^0.25.12"
+    }
+  }
 }

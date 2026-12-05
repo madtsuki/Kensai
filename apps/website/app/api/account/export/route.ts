@@ -53,7 +53,11 @@ export async function GET() {
       linkedAccounts,
       profile: profile[0] ?? null,
       settings: settings[0]?.settings ?? null,
-      runs: runRows,
+      // The run seed stays on the server: with it, an active run's floors and drops could be worked out ahead.
+      runs: runRows.map(({ seed: serverSeed, ...run }) => {
+        void serverSeed;
+        return run;
+      }),
       items: itemRows,
       events: eventRows,
     };

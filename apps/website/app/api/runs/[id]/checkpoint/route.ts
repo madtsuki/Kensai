@@ -143,7 +143,9 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
         .update(runs)
         .set({ status: "rejected", endedAt: new Date(), checkpoints: [...history, recorded] })
         .where(and(eq(runs.id, id), eq(runs.status, "active")));
-      return jsonError(422, `Run rejected: ${result.reason}`);
+      // Logged, not returned: naming the failed check would help tune forged checkpoints.
+      console.warn(`run ${id} rejected at checkpoint ${checkpoint.seq}: ${result.reason}`);
+      return jsonError(422, "Run rejected");
     }
 
     // Append only if nobody else appended first (two tabs, or a retry racing the original).

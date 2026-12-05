@@ -8,8 +8,8 @@ import { EMPTY_LOADOUT, type ItemInstance, type ItemRoll, type Loadout } from "@
 import { gearPower, nextMaxTier } from "@kensai/game/shared/loot/tiers";
 import { grantDrops, lootEligibility } from "@/lib/loot";
 import { resolveFloors, runReservations, settleRunMythics } from "@/lib/mythics";
-import { handleRoute, jsonError, readJson } from "@/lib/api";
-import { addRunToTotals, currentUser, EMPTY_TOTALS, ensureProfile } from "@/lib/profiles";
+import { handleRoute, jsonError, readJson, RUN_LOG_MAX_JSON_BYTES } from "@/lib/api";
+import { addRunToTotals, currentUser, EMPTY_TOTALS, ensureProfile, lockProfile } from "@/lib/profiles";
 import { completeRunSchema } from "@/lib/runSchemas";
 import { RATE_LIMITS, rateLimited } from "@/lib/rateLimit";
 import { soulsForRun } from "@kensai/game/shared/meta";
@@ -91,7 +91,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const { id } = await context.params;
     if (!idSchema.safeParse(id).success) return jsonError(400, "Invalid run id");
 
-    const json = await readJson(request);
+    const json = await readJson(request, RUN_LOG_MAX_JSON_BYTES);
     if (!json.ok) return jsonError(400, "Invalid JSON");
     const parsed = completeRunSchema.safeParse(json.body);
     if (!parsed.success) return jsonError(400, "Invalid body: a run log is required");
@@ -128,7 +128,8 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
         .update(runs)
         .set({ status: "rejected", endedAt: new Date(), result: { ...log, rejectionReason: validation.reason } })
         .where(and(eq(runs.id, id), eq(runs.status, "active")));
-      return jsonError(422, `Run rejected: ${validation.reason}`);
+      // The reason stays in runs.result: naming the failed check would help tune a forged log.
+      return jsonError(422, "Run rejected");
     }
 
     const score = validation.score;
@@ -152,7 +153,8 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
         .where(and(eq(runs.id, id), eq(runs.userId, user.id), eq(runs.status, "active")))
         .returning({ id: runs.id });
       if (!claimed) return null;
-      const current = await ensureProfile(transaction, user.id);
+      // Locked until commit: the update below is computed from this row.
+      const current = await lockProfile(transaction, user.id);
       // Mythic candidates resolve to the copies this run reserved (none for guests): banked ones are held, the rest released.
       const banked = earnsLoot
         ? resolveFloors(
@@ -183,7 +185,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       await transaction
         .update(playerProfiles)
         .set({
-          souls: current.souls + soulsEarned + loot.salvageSouls,
+          souls: sql`${playerProfiles.souls} + ${soulsEarned + loot.salvageSouls}`,
           medalTotals,
           maxTier,
           statsTotals: addRunToTotals(current.statsTotals ?? EMPTY_TOTALS, {

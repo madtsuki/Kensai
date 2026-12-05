@@ -43,6 +43,22 @@ export async function ensureProfile(db: Database, userId: string): Promise<Playe
   return profile;
 }
 
+/**
+ * Inside a transaction: read the player's profile and lock its row until the transaction ends,
+ * so an update computed from it can't overwrite a concurrent change (an unlock bought, items
+ * salvaged, another run completed). The profile must exist (ensureProfile first).
+ */
+export async function lockProfile(transaction: Database, userId: string): Promise<PlayerProfile> {
+  const [profile] = await transaction
+    .select()
+    .from(playerProfiles)
+    .where(eq(playerProfiles.userId, userId))
+    .limit(1)
+    .for("update");
+  if (!profile) throw new Error("Profile not found");
+  return profile;
+}
+
 export interface ProfileView {
   readonly displayName: string;
   readonly isGuest: boolean;

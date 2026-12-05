@@ -12,7 +12,8 @@ const CLAIM_WINDOW_MS = 10 * 60 * 1000;
 
 /**
  * Double a submitted run's souls after a rewarded ad. Once per run, only for
- * the owner, only shortly after the run ended.
+ * the owner, only shortly after the run ended, never for a flagged run. The ad is
+ * watched on the client: no provider here offers server-side proof of a view.
  */
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
   return handleRoute(async () => {
@@ -38,6 +39,8 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
             eq(runs.userId, user.id),
             eq(runs.status, "submitted"),
             eq(runs.soulsDoubled, false),
+            // Flagged runs keep their souls but get no bonus on top.
+            eq(runs.flagged, false),
             gt(runs.endedAt, new Date(Date.now() - CLAIM_WINDOW_MS))
           )
         )

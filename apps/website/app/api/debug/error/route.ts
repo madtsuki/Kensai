@@ -9,7 +9,8 @@ export const dynamic = "force-dynamic";
  * unless ENABLE_DEBUG_ERRORS=1.
  */
 export async function GET(request: Request) {
-  if (process.env.VERCEL_ENV === "production" && process.env.ENABLE_DEBUG_ERRORS !== "1") {
+  // Production builds (Vercel production and previews, `next start`) refuse it unless asked for.
+  if (process.env.NODE_ENV === "production" && process.env.ENABLE_DEBUG_ERRORS !== "1") {
     return jsonError(404, "Not found");
   }
   const mode = new URL(request.url).searchParams.get("mode");

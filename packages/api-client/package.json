@@ -10,9 +10,9 @@
   },
   "devDependencies": {
     "@kensai/config": "workspace:*",
-    "@types/node": "^20",
-    "eslint": "^9.39.3",
-    "typescript": "^5",
-    "vitest": "^3"
+    "@types/node": "^20.19.43",
+    "eslint": "^9.39.5",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
   }
 }
