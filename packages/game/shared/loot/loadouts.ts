@@ -10,7 +10,8 @@ import type { ItemInstance } from "./items";
  * One item can sit in several heroes' loadouts: a run copies its items.
  */
 
-const equippedId = z.string().nullable().default(null);
+/** Item ids are uuids; the bound keeps a forged body from carrying huge strings. */
+const equippedId = z.string().max(64).nullable().default(null);
 
 export const equippedIdsSchema = z.object({
   weapon: equippedId,
@@ -73,6 +74,11 @@ export const loadoutSlotRequestSchema = z.object({
 export type LoadoutSlotRequest = z.infer<typeof loadoutSlotRequestSchema>;
 
 /** The device's loadouts, sent once to fill an empty server copy (PUT /api/profile/loadout). */
-export const loadoutSeedRequestSchema = z.object({ loadouts: heroLoadoutsSchema });
+/** A device has a loadout for at most a few heroes; more keys than this is not a real client. */
+const MAX_SEEDED_LOADOUTS = 16;
+
+export const loadoutSeedRequestSchema = z.object({
+  loadouts: heroLoadoutsSchema.refine((loadouts) => Object.keys(loadouts).length <= MAX_SEEDED_LOADOUTS, "Too many loadouts"),
+});
 
 export const loadoutsResponseSchema = z.object({ loadouts: heroLoadoutsSchema });

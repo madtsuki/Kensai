@@ -7,9 +7,43 @@ export function jsonError(status: number, error: string): Response {
 
 export type JsonReadResult = { ok: true; body: unknown } | { ok: false };
 
-export async function readJson(request: Request): Promise<JsonReadResult> {
+/** Request bodies above this are refused unread. Every JSON body the game sends is far smaller. */
+export const DEFAULT_MAX_JSON_BYTES = 64 * 1024;
+/** A full run log (30 floors of rooms, medals and talent spends) stays well under this. */
+export const RUN_LOG_MAX_JSON_BYTES = 2 * 1024 * 1024;
+
+/** Reads the body as text, giving up as soon as it passes `maxBytes` (a client can lie about Content-Length). */
+async function readTextWithin(request: Request, maxBytes: number): Promise<string | null> {
+  const declared = Number(request.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > maxBytes) return null;
+  if (request.body === null) return "";
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
+}
+
+export async function readJson(request: Request, maxBytes: number = DEFAULT_MAX_JSON_BYTES): Promise<JsonReadResult> {
   try {
-    const body: unknown = await request.json();
+    const text = await readTextWithin(request, maxBytes);
+    if (text === null) return { ok: false };
+    const body: unknown = JSON.parse(text);
     return { ok: true, body };
   } catch {
     return { ok: false };

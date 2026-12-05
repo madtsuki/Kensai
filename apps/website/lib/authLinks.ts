@@ -20,3 +20,19 @@ export function emailLinkError(code: string): string {
       return "Could not use this link.";
   }
 }
+
+/** Where players land after signing in when no (safe) callback was given. */
+export const DEFAULT_SIGN_IN_CALLBACK = "/kensai";
+
+/** One path segment start, then no backslash, whitespace or control character anywhere. */
+const SAFE_CALLBACK_PATH = /^\/(?![/\\])[^\\\s\p{Cc}]*$/u;
+
+/**
+ * A same-site path to send a player to after sign-in, or the default. Refuses anything a
+ * browser could read as another host: `//evil`, `/\evil` (browsers treat a backslash as a
+ * slash), and whitespace or control characters, which browsers strip from URLs (`/<tab>/evil`).
+ */
+export function safeCallbackPath(requested: string | null): string {
+  if (requested === null) return DEFAULT_SIGN_IN_CALLBACK;
+  return SAFE_CALLBACK_PATH.test(requested) ? requested : DEFAULT_SIGN_IN_CALLBACK;
+}

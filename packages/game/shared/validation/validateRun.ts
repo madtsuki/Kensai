@@ -84,12 +84,17 @@ export function validateRun(floorSeed: (floor: number) => string, log: RunLog, b
   let eliteKills = 0;
   let minimumDuration = 0;
   const clearedRoomKeys = new Set<string>();
+  const loggedRoomKeys = new Set<string>();
 
   for (const entry of log.rooms) {
     if (entry.floor > log.floorReached) return reject("room on a floor that was never reached");
     const plan = planFor(entry.floor);
     const room = findRoom(plan, entry.roomId);
     if (room === undefined) return reject(`room ${entry.roomId} does not exist on floor ${entry.floor}`);
+    // The game logs each room once (its first visit); repeats would add the room's kills again.
+    const roomKey = `${entry.floor}:${entry.roomId}`;
+    if (loggedRoomKeys.has(roomKey)) return reject(`room ${entry.roomId} logged twice`);
+    loggedRoomKeys.add(roomKey);
 
     const seen = visited.get(entry.floor) ?? [];
     const start = findRoom(plan, plan.startRoomId);
@@ -107,9 +112,8 @@ export function validateRun(floorSeed: (floor: number) => string, log: RunLog, b
     eliteKills += entry.eliteKills;
 
     if (entry.clearedAtMs !== null) {
-      const key = `${entry.floor}:${entry.roomId}`;
-      if (clearedRoomKeys.has(key)) return reject(`room ${entry.roomId} cleared twice`);
-      clearedRoomKeys.add(key);
+      if (clearedRoomKeys.has(roomKey)) return reject(`room ${entry.roomId} cleared twice`);
+      clearedRoomKeys.add(roomKey);
       if (room.waves.length > 0) {
         const clearTime = entry.clearedAtMs - entry.enteredAtMs;
         const needed = minClearMs(room);

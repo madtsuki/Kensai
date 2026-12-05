@@ -18,7 +18,7 @@ export const checkpointRequestSchema = z.object({
   /** 0-based position in the run's checkpoint list; makes retries idempotent. */
   seq: z.number().int().min(0).max(1000),
   kind: z.enum(CHECKPOINT_KINDS),
-  floor: z.number().int().min(1).max(10),
+  floor: z.number().int().min(1).max(MAX_FLOOR),
   roomId: z.string().min(1).max(20),
   /** Medals earned in the room, sent with its clear so they carry the server's time. */
   medals: medalCountsSchema.optional(),

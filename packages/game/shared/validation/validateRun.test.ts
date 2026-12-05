@@ -96,6 +96,19 @@ describe("validateRun", () => {
     expect(check(SEEDS, { ...log, rooms }).ok).toBe(false);
   });
 
+  it("rejects a room logged twice, which would count its kills again", () => {
+    const log = honestLog();
+    const plan = generateFloor(SEED, 1);
+    const fighting = log.rooms.find((room) => (findPlanned(plan, room.roomId)?.waves.length ?? 0) > 0);
+    if (fighting === undefined) throw new Error("no fighting room");
+    const last = log.rooms[log.rooms.length - 1];
+    const repeat = { ...fighting, enteredAtMs: last?.enteredAtMs ?? 0, clearedAtMs: null };
+    expect(check(SEEDS, { ...log, rooms: [...log.rooms, repeat, repeat] })).toEqual({
+      ok: false,
+      reason: `room ${fighting.roomId} logged twice`,
+    });
+  });
+
   it("rejects impossibly fast clears", () => {
     const log = honestLog();
     const rooms = log.rooms.map((room) => ({ ...room, clearedAtMs: room.clearedAtMs === null ? null : room.enteredAtMs + 1 }));

@@ -17,15 +17,15 @@ import { Label } from "@/components/ui/label";
 import { Icons } from "@/components/ui/icons";
 import { OAuthButtons } from "@/components/OAuthButtons";
 import { authClient, authErrorMessage } from "@/lib/authClient";
+import { safeCallbackPath } from "@/lib/authLinks";
 import type { OAuthProviderOption } from "@/lib/oauthProviders";
 
 export function SignInForm({ oauthProviders }: { readonly oauthProviders: readonly OAuthProviderOption[] }) {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const searchParams = useSearchParams();
-  const requested = searchParams.get("callbackUrl") ?? "/kensai";
   // Only same-site paths, so the link can't send players elsewhere after sign-in.
-  const callbackUrl = requested.startsWith("/") && !requested.startsWith("//") ? requested : "/kensai";
+  const callbackUrl = safeCallbackPath(searchParams.get("callbackUrl"));
   const errorParam = searchParams.get("error");
 
   const errorMessage =
