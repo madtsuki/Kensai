@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { authClient } from "@/lib/authClient";
+import { usePathname } from "next/navigation";
+import { authClient, signOutAndLeave } from "@/lib/authClient";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -12,12 +13,13 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { LogOut, Save, Shield, User } from "lucide-react";
+import { LogIn, LogOut, Save, Shield, User } from "lucide-react";
 import { useIsAdmin } from "@/components/useIsAdmin";
 
 export function UserMenu() {
   const { data: session } = authClient.useSession();
   const isAdmin = useIsAdmin();
+  const pathname = usePathname();
 
   if (!session?.user) {
     return null;
@@ -65,23 +67,37 @@ export function UserMenu() {
             </Link>
           </DropdownMenuItem>
         )}
-        {isGuest && (
-          <DropdownMenuItem asChild>
-            <Link href="/sign-up" className="flex items-center gap-2">
-              <Save className="size-4" />
-              Create account (keep progress)
-            </Link>
-          </DropdownMenuItem>
+        {isGuest ? (
+          // A guest has nothing to sign out of (the /kensai pages would make a new guest at once):
+          // signing in to an account or creating one is the way out.
+          <>
+            <DropdownMenuItem asChild>
+              <Link href="/sign-up" className="flex items-center gap-2">
+                <Save className="size-4" />
+                Create account (keep progress)
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild>
+              <Link href={`/sign-in?callbackUrl=${encodeURIComponent(pathname)}`} className="flex items-center gap-2">
+                <LogIn className="size-4" />
+                Sign in to your account
+              </Link>
+            </DropdownMenuItem>
+          </>
+        ) : (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              variant="destructive"
+              onClick={() => void signOutAndLeave("/")}
+              className="flex items-center gap-2"
+            >
+              <LogOut className="size-4" />
+              Sign out
+            </DropdownMenuItem>
+          </>
         )}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          variant="destructive"
-          onClick={() => void authClient.signOut().then(() => window.location.assign("/"))}
-          className="flex items-center gap-2"
-        >
-          <LogOut className="size-4" />
-          Sign out
-        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

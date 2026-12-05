@@ -1,6 +1,6 @@
 import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { APIError, createAuthMiddleware } from "better-auth/api";
+import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { anonymous, bearer } from "better-auth/plugins";
 import { eq } from "drizzle-orm";
@@ -12,6 +12,7 @@ import { displayNameFromProvider, guestDisplayName, validateDisplayName } from "
 import { configuredBaseUrl, sendEmail } from "@/lib/email";
 import { transferGuestData } from "@/lib/guestTransfer";
 import { ACCEPT_TERMS_HEADER } from "@/lib/authLinks";
+import { ALREADY_SIGNED_IN, isGuestUser } from "@/lib/guestSession";
 import { MINIMUM_AGE } from "@/lib/legal";
 import { configuredOAuthProviders } from "@/lib/oauthProviders";
 import { consumeToken, RATE_LIMITS } from "@/lib/rateLimit";
@@ -151,6 +152,15 @@ function createAuth(db: Database) {
     },
     hooks: {
       before: createAuthMiddleware(async (context) => {
+        // A guest sign-in from a browser that already holds an account session would
+        // replace the account's cookie with a new guest: refuse it.
+        if (context.path === "/sign-in/anonymous") {
+          const current = await getSessionFromCtx(context, { disableRefresh: true });
+          if (current !== null && !isGuestUser(current.user)) {
+            throw new APIError("BAD_REQUEST", { message: "Already signed in", code: ALREADY_SIGNED_IN });
+          }
+          return;
+        }
         if (context.path === "/sign-up/email") {
           if (context.headers?.get(ACCEPT_TERMS_HEADER) !== "1") {
             throw badRequest(`Please confirm you are ${MINIMUM_AGE} or older and accept the terms`);
