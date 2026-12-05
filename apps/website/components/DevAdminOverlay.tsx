@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { authClient, authErrorMessage } from "@/lib/authClient";
+import { authClient, authErrorMessage, signOutAndLeave } from "@/lib/authClient";
 
 interface DevAdminOverlayProps {
   readonly email: string;
@@ -60,7 +60,7 @@ export function DevAdminOverlay({ email, password }: DevAdminOverlayProps) {
           </Link>
           <button
             type="button"
-            onClick={() => void authClient.signOut().then(() => window.location.reload())}
+            onClick={() => void signOutAndLeave(window.location.href)}
             className="rounded border border-zinc-600 px-2 py-1 hover:bg-zinc-800"
           >
             Sign out

@@ -217,7 +217,10 @@ export class ApiService {
     try {
       if (readAuthToken() !== null) {
         const current = await apiFetch("/api/auth/get-session");
-        const body: unknown = current.ok ? await current.json() : null;
+        // A failed check (cold database, rate limit) says nothing about the token: keep it and play offline,
+        // since a new guest would replace the player's session for good.
+        if (!current.ok) return false;
+        const body: unknown = await current.json();
         if (sessionSchema.safeParse(body).success) return true;
         clearAuthToken();
       }
