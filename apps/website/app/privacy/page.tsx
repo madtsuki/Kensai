@@ -91,7 +91,7 @@ export default function PrivacyPage() {
           <li>
             <strong>Download</strong> everything we store about you as a file, or <strong>delete</strong> your account and all
             its runs, scores, souls and settings, from your{" "}
-            <Link href="/kensai/profile" className="underline">
+            <Link href="/profile" className="underline">
               profile
             </Link>
             . Deleting is immediate and permanent; analytics events stay only without any link to you.

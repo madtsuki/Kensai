@@ -3,8 +3,8 @@ import { DEFAULT_SIGN_IN_CALLBACK, safeCallbackPath } from "@/lib/authLinks";
 
 describe("safeCallbackPath", () => {
   it("keeps same-site paths", () => {
-    expect(safeCallbackPath("/kensai/heroes")).toBe("/kensai/heroes");
-    expect(safeCallbackPath("/kensai/heroes?hero=Monk#tree")).toBe("/kensai/heroes?hero=Monk#tree");
+    expect(safeCallbackPath("/heroes")).toBe("/heroes");
+    expect(safeCallbackPath("/heroes?hero=Monk#tree")).toBe("/heroes?hero=Monk#tree");
     expect(safeCallbackPath("/")).toBe("/");
   });
 

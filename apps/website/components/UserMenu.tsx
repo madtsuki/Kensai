@@ -54,7 +54,7 @@ export function UserMenu() {
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
-          <Link href="/kensai/profile" className="flex items-center gap-2">
+          <Link href="/profile" className="flex items-center gap-2">
             <User className="size-4" />
             Profile
           </Link>
@@ -68,7 +68,7 @@ export function UserMenu() {
           </DropdownMenuItem>
         )}
         {isGuest ? (
-          // A guest has nothing to sign out of (the /kensai pages would make a new guest at once):
+          // A guest has nothing to sign out of (the game-shell pages would make a new guest at once):
           // signing in to an account or creating one is the way out.
           <>
             <DropdownMenuItem asChild>

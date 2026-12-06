@@ -17,7 +17,7 @@ function VerifyEmailResult() {
       {error !== null && <p className="text-destructive">{emailLinkError(error)} You can send a new link from your profile.</p>}
       {error === null && verified && <p>Your email is verified. Your name now shows on the leaderboards.</p>}
       {error === null && !verified && <p>Open the link in the email we sent you to verify your address.</p>}
-      <Link href="/kensai/profile" className="underline">
+      <Link href="/profile" className="underline">
         Go to your profile
       </Link>
     </CardContent>

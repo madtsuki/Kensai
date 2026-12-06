@@ -30,6 +30,13 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_GAME_VERSION: gameVersion,
   },
   poweredByHeader: false,
+  // The game shell used to live under /kensai; old links and installed home-screen apps still point there.
+  async redirects() {
+    return [
+      { source: "/kensai", destination: "/game", permanent: true },
+      { source: "/kensai/:path*", destination: "/:path*", permanent: true },
+    ];
+  },
   // Read at build time: changing CORS_ALLOWED_ORIGINS (also the framing allowlist) needs a redeploy.
   async headers() {
     return [{ source: "/:path*", headers: [...securityHeaders(allowedOriginsFromEnv())] }];

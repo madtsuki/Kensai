@@ -54,7 +54,7 @@ export function ArcadeHeader() {
           {isSignedIn ? (
             <>
               <Button size="sm" asChild>
-                <Link href="/kensai/game">Play</Link>
+                <Link href="/game">Play</Link>
               </Button>
               <UserMenu />
             </>

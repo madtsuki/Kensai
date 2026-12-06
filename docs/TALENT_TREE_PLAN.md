@@ -142,7 +142,7 @@ Delete the augment content, `DraftOverlay`, `builds/draft.ts`, the augment unloc
 
 ## Website ↔ game parity
 
-- **Hero select (game) and `/kensai/heroes` (website):** both paths side by side, the capstone ability, and the tier gates.
+- **Hero select (game) and `/heroes` (website):** both paths side by side, the capstone ability, and the tier gates.
 - **Tree overlay (in run) and the heroes page:** the same two-column grid, 5 rows, split slots for choice nodes.
 - Update `docs/PARITY.md` in the same PRs.
 

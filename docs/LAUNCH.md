@@ -29,7 +29,7 @@ preparation is done in the repo; each item says what is already in place.
 ## CrazyGames
 
 1. Host the web build (Vercel) and submit the URL
-   `https://<domain>/kensai/game?platform=crazygames`, or upload
+   `https://<domain>/game?platform=crazygames`, or upload
    `KENSAI_PLATFORM=crazygames KENSAI_API_BASE_URL=https://<domain> pnpm build:game`.
 2. Test in their QA tool: rewarded ads (revive, reroll, double souls),
    midgame ads between runs, `gameplayStart/Stop`.

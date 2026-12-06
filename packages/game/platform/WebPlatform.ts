@@ -147,7 +147,7 @@ export class WebPlatform implements PlatformAdapter {
   }
 
   accountPageUrl(): string | null {
-    return `${apiBaseUrl()}/kensai/profile`;
+    return `${apiBaseUrl()}/profile`;
   }
 
   async track(events: readonly AnalyticsEvent[]): Promise<void> {

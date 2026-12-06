@@ -7,13 +7,13 @@ import { useIsAdmin } from "@/components/useIsAdmin";
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
-  { href: "/kensai/game", label: "Game", icon: Gamepad2 },
-  { href: "/kensai/about", label: "About", icon: Info },
-  { href: "/kensai/heroes", label: "Heroes", icon: Swords },
-  { href: "/kensai/items", label: "Items", icon: Gem },
-  { href: "/kensai/profile", label: "Profile", icon: User },
-  { href: "/kensai/stats", label: "Stats", icon: BarChart3 },
-  { href: "/kensai/settings", label: "Settings", icon: Settings },
+  { href: "/game", label: "Game", icon: Gamepad2 },
+  { href: "/about", label: "About", icon: Info },
+  { href: "/heroes", label: "Heroes", icon: Swords },
+  { href: "/items", label: "Items", icon: Gem },
+  { href: "/profile", label: "Profile", icon: User },
+  { href: "/stats", label: "Stats", icon: BarChart3 },
+  { href: "/settings", label: "Settings", icon: Settings },
 ] as const;
 
 /** Shown to admins only (useIsAdmin). */

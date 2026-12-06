@@ -123,7 +123,7 @@ Mythics never count toward the inventory cap and are never auto-salvaged by `pla
 
 ## PR 3: Showing it off
 
-- **Item codex:** every curated item, where it drops, and for Mythics the copies left ("7 / 10 claimed") and their holders with serials. Website page `/kensai/items` and an in-game Armory tab (parity).
+- **Item codex:** every curated item, where it drops, and for Mythics the copies left ("7 / 10 claimed") and their holders with serials. Website page `/items` and an in-game Armory tab (parity).
 - **Holder badge:** a Mythic marker next to the name on leaderboards and in the profile.
 - **Announcements:** "Kensai_42 found Kagemaru #4 / 10" when a copy is granted (after the hold, so voided finds never appear). Shown as a feed on the website and as a ticker on the main menu, built from `mythic_events`.
 - Names only show for verified accounts, like leaderboards.
