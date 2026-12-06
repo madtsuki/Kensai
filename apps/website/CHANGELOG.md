@@ -1,5 +1,13 @@
 # @kensai/website
 
+## 0.10.2
+
+### Patch Changes
+
+- [#143](https://github.com/angelrdavila/Kensai/pull/143) [`5608a7c`](https://github.com/angelrdavila/Kensai/commit/5608a7c56e0621a6f967e627b17c05abfea1be2f) Thanks [@angelrdavila](https://github.com/angelrdavila)! - The About page is now easy to find from the home page: an "About" link in the site header, a "How it works" button under "Press start" and a link to the full guide below the stages.
+
+- [#142](https://github.com/angelrdavila/Kensai/pull/142) [`99c87d3`](https://github.com/angelrdavila/Kensai/commit/99c87d33bb5410bec0db7121b0ed4d99e2232a00) Thanks [@angelrdavila](https://github.com/angelrdavila)! - The game and its pages moved out from under `/kensai`: play at `/game`, and the About, Heroes, Items, Profile, Stats and Settings pages live at `/about`, `/heroes`, `/items`, `/profile`, `/stats` and `/settings`. Old `/kensai/...` links (and home-screen installs) redirect to the new addresses. The game's "Manage account" link opens `/profile`.
+
 ## 0.10.1
 
 ### Patch Changes
