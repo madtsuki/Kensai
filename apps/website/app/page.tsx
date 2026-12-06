@@ -141,6 +141,9 @@ export default function Home() {
                 <span className="animate-blink">▶</span> Press start
               </Link>
             </Button>
+            <Button variant="outline" size="lg" asChild className="text-sm">
+              <Link href="/kensai/about">How it works</Link>
+            </Button>
             {!isSignedIn && (
               <p className="font-arcade text-xl text-muted-foreground">
                 No account needed.{" "}
@@ -178,6 +181,13 @@ export default function Home() {
               </article>
             ))}
           </div>
+          <p className="mt-10 text-center font-arcade text-xl text-muted-foreground">
+            Heroes, enemies, loot, tiers and Mythics:{" "}
+            <Link href="/kensai/about" className="text-neon-cyan underline underline-offset-4 hover:text-neon-yellow">
+              read the full guide
+            </Link>
+            .
+          </p>
         </section>
 
         {/* ---------- Hero select ---------- */}
