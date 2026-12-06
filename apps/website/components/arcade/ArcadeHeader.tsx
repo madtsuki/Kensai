@@ -46,6 +46,12 @@ export function ArcadeHeader() {
           >
             Bosses
           </Link>
+          <Link
+            href="/kensai/about"
+            className="mr-1 font-display text-[10px] text-muted-foreground transition-colors hover:text-neon-cyan sm:mr-2"
+          >
+            About
+          </Link>
           {isAdmin && (
             <Link href="/admin" className="mr-2 font-display text-[10px] text-neon-yellow transition-colors hover:text-neon-cyan">
               Admin
