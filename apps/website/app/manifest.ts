@@ -11,7 +11,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Kensai",
     short_name: "Kensai",
     description: "Hack-and-slash action. Build your hero. Master the arena.",
-    start_url: "/kensai/game",
+    start_url: "/game",
     scope: "/",
     display: "fullscreen",
     display_override: ["fullscreen", "standalone"],

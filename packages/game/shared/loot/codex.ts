@@ -7,7 +7,7 @@ import { describeItem, type ItemRarity } from "./items";
  * The item codex: every named item (uniques and Mythics), where it drops and
  * what it does; for Mythics, how many copies are claimed and who holds them.
  * The static part comes from the catalog; the server adds supply and holders
- * (`GET /api/codex`). Shown in the Armory (Codex tab) and on /kensai/items.
+ * (`GET /api/codex`). Shown in the Armory (Codex tab) and on /items.
  */
 export interface CodexEntry {
   readonly id: string;

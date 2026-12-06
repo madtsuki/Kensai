@@ -22,7 +22,7 @@ export function emailLinkError(code: string): string {
 }
 
 /** Where players land after signing in when no (safe) callback was given. */
-export const DEFAULT_SIGN_IN_CALLBACK = "/kensai";
+export const DEFAULT_SIGN_IN_CALLBACK = "/game";
 
 /** One path segment start, then no backslash, whitespace or control character anywhere. */
 const SAFE_CALLBACK_PATH = /^\/(?![/\\])[^\\\s\p{Cc}]*$/u;

@@ -50,7 +50,7 @@ function unlockText(heroId: string): string {
 export function HeroesBrowser({ initialHeroId }: { readonly initialHeroId: V1HeroId }) {
   const [heroId, setHeroId] = useState<V1HeroId>(initialHeroId);
 
-  // Keep the URL shareable: /kensai/heroes?hero=Monk opens that hero.
+  // Keep the URL shareable: /heroes?hero=Monk opens that hero.
   const choose = (id: V1HeroId): void => {
     setHeroId(id);
     window.history.replaceState(null, "", `?hero=${id}`);
@@ -131,11 +131,11 @@ export function HeroesBrowser({ initialHeroId }: { readonly initialHeroId: V1Her
 
         <p className="font-arcade text-lg text-muted-foreground">
           Unlock heroes with souls in the game&apos;s Armory or on your{" "}
-          <Link href="/kensai/profile" className="text-neon-cyan underline-offset-4 hover:underline">
+          <Link href="/profile" className="text-neon-cyan underline-offset-4 hover:underline">
             profile
           </Link>
           , then pick one in hero select.{" "}
-          <Link href="/kensai/game" className="text-neon-cyan underline-offset-4 hover:underline">
+          <Link href="/game" className="text-neon-cyan underline-offset-4 hover:underline">
             Play now ▶
           </Link>
         </p>

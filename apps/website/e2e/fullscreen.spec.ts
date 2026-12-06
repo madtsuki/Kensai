@@ -8,7 +8,7 @@ async function gamePoint(page: Page, x: number, y: number): Promise<{ readonly x
 }
 
 test("the corner button on the main menu toggles fullscreen", async ({ page }) => {
-  await page.goto("/kensai/game?mute=1");
+  await page.goto("/game?mute=1");
   await page.getByRole("button", { name: "Reject all" }).click();
   await page.waitForFunction(() => window.__TEST__?.ready === true, undefined, { timeout: 60_000 });
   // FULLSCREEN_BUTTON_STYLE: 30 game units in from the top-right corner.
@@ -24,5 +24,5 @@ test("the manifest lets phones install the game fullscreen", async ({ request })
   const response = await request.get("/manifest.webmanifest");
   expect(response.ok()).toBe(true);
   const manifest: unknown = await response.json();
-  expect(manifest).toMatchObject({ start_url: "/kensai/game", display: "fullscreen", orientation: "landscape" });
+  expect(manifest).toMatchObject({ start_url: "/game", display: "fullscreen", orientation: "landscape" });
 });

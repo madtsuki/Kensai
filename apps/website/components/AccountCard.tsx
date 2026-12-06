@@ -54,7 +54,7 @@ export function AccountCard({ profile, onRenamed }: AccountCardProps) {
       if (await ApiService.deleteAccount()) {
         // The sessions are gone with the account; this clears the cookies.
         await authClient.signOut();
-        window.location.href = "/kensai";
+        window.location.href = "/game";
       }
     } catch {
       setNotice("Could not delete the account. Please try again.");

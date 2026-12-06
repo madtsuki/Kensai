@@ -6,7 +6,7 @@ test("music loads on demand: the menu track at boot, a floor's track when the ru
     const url = decodeURIComponent(request.url());
     if (url.includes("/assets/Audio/Musics/")) musicRequests.push(url.slice(url.lastIndexOf("/") + 1));
   });
-  await page.goto("/kensai/game?mute=1");
+  await page.goto("/game?mute=1");
   await page.getByRole("button", { name: "Reject all" }).click();
   await page.waitForFunction(() => window.__TEST__?.ready === true, undefined, { timeout: 60_000 });
   // The boss track is never part of the boot download.

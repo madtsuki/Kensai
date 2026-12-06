@@ -59,7 +59,7 @@ export function SignUpForm({ oauthProviders }: { readonly oauthProviders: readon
         setError(authErrorMessage(result.error, "Registration failed"));
         return;
       }
-      window.location.href = "/kensai";
+      window.location.href = "/game";
     } catch {
       setError("Something went wrong. Please try again.");
     } finally {
@@ -78,7 +78,7 @@ export function SignUpForm({ oauthProviders }: { readonly oauthProviders: readon
         </CardHeader>
         <form onSubmit={handleSubmit}>
           <CardContent className="grid gap-y-4">
-            <OAuthButtons providers={oauthProviders} callbackUrl="/kensai" />
+            <OAuthButtons providers={oauthProviders} callbackUrl="/game" />
             {error && <p className="text-sm text-destructive">{error}</p>}
             <div className="space-y-2">
               <Label htmlFor="email">Email address</Label>

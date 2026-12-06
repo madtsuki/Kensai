@@ -2,7 +2,7 @@ import { getSessionCookie } from "better-auth/cookies";
 import { NextResponse, type NextRequest } from "next/server";
 import { allowedOriginsFromEnv, corsHeaders } from "@/lib/cors";
 
-// Pages under /kensai are open: visitors get a guest session on the client.
+// Game-shell pages (/game, /profile, ...) are open: visitors get a guest session on the client.
 // These APIs need a session (account or guest). This is only a fast first
 // check on the cookie or bearer token; routes verify the session themselves.
 const PROTECTED_ROUTES = [

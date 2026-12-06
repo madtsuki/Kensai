@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { openConsentSettings } from "@kensai/settings/consent";
+import { isGameShellPath } from "@/lib/publicPages";
 
 /** Privacy, terms, credits and a way back into the consent choices. */
 export function LegalLinks({ className }: { readonly className?: string }) {
@@ -29,7 +30,7 @@ export function LegalLinks({ className }: { readonly className?: string }) {
  * and the game shell and admin pages have their own navigation.
  */
 export function showsSiteChrome(pathname: string): boolean {
-  return !(pathname === "/" || pathname.startsWith("/kensai") || pathname.startsWith("/admin"));
+  return !(pathname === "/" || isGameShellPath(pathname) || pathname.startsWith("/admin"));
 }
 
 /** Footer for every other page. */

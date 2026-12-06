@@ -137,7 +137,7 @@ export default function Home() {
 
           <div className="mt-10 flex flex-col items-center gap-4">
             <Button size="lg" asChild className="text-sm">
-              <Link href="/kensai/game">
+              <Link href="/game">
                 <span className="animate-blink">▶</span> Press start
               </Link>
             </Button>
@@ -307,7 +307,7 @@ export default function Home() {
           </p>
           <p className="mt-4 font-arcade text-2xl text-muted-foreground">Or don&apos;t. It&apos;s free.</p>
           <Button size="lg" asChild className="mt-10">
-            <Link href="/kensai/game">Play now</Link>
+            <Link href="/game">Play now</Link>
           </Button>
         </section>
       </main>

@@ -18,7 +18,7 @@ const PhaserGame = dynamic(
   }
 );
 
-export const GAME_PATH = "/kensai/game";
+export const GAME_PATH = "/game";
 
 function Key({ children }: { readonly children: React.ReactNode }) {
   return <span className="text-neon-cyan">{children}</span>;
@@ -56,7 +56,7 @@ function ControlsHint() {
 }
 
 /**
- * The game lives in the /kensai layout, not in the game page, so it survives
+ * The game lives in the game-shell layout, not in the game page, so it survives
  * site navigation: opening Heroes or Items hides it (a run pauses, audio stops)
  * and coming back to the game page shows it again where the player left it.
  * Mounted on the first visit to the game page.

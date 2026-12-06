@@ -170,7 +170,7 @@ export default function AboutPage() {
           <p>
             Each hero has one attack and a talent tree with two paths. In hero select you pick a <strong>spec</strong>: that path opens all the way to its
             capstone ability on the secondary button, the other path only partly. Full trees on the{" "}
-            <Link href="/kensai/heroes" className="text-neon-cyan underline">
+            <Link href="/heroes" className="text-neon-cyan underline">
               Heroes page
             </Link>
             .
@@ -361,7 +361,7 @@ export default function AboutPage() {
           <p>
             Mythics need an <strong>account</strong>: guests never find them. Runs are checked on the server, and a flagged run loses its items and its
             Mythics go back to the supply. The{" "}
-            <Link href="/kensai/items" className="text-neon-cyan underline">
+            <Link href="/items" className="text-neon-cyan underline">
               Item codex
             </Link>{" "}
             shows every unique and Mythic, how many copies are claimed, who holds them and the latest finds.
@@ -374,7 +374,7 @@ export default function AboutPage() {
           <p>
             Between runs you keep your <strong>souls</strong>, <strong>unlocks</strong>, <strong>gear</strong>, highest <strong>tier</strong>, lifetime{" "}
             <strong>medals</strong> and stats, and your account level from lifetime XP. Spend souls on heroes and skins in hero select, the Armory or your{" "}
-            <Link href="/kensai/profile" className="text-neon-cyan underline">
+            <Link href="/profile" className="text-neon-cyan underline">
               profile
             </Link>
             .
@@ -392,7 +392,7 @@ export default function AboutPage() {
           )}
           <p>
             Ready?{" "}
-            <Link href="/kensai/game" className="text-neon-pink underline">
+            <Link href="/game" className="text-neon-pink underline">
               Play Kensai
             </Link>
             .

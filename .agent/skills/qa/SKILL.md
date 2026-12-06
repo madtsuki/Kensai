@@ -1,6 +1,6 @@
 ---
 name: qa
-description: Start Kensai in a browser and play-test it with all audio muted. Use when asked to QA, play-test, smoke-test, verify a gameplay/UI change in the running game, screenshot the game, or drive /kensai/game in a browser (built-in browser pane, Chrome, or Playwright).
+description: Start Kensai in a browser and play-test it with all audio muted. Use when asked to QA, play-test, smoke-test, verify a gameplay/UI change in the running game, screenshot the game, or drive /game in a browser (built-in browser pane, Chrome, or Playwright).
 ---
 
 # Kensai QA (muted)
@@ -19,7 +19,7 @@ Debug tools and `window.__TEST__` exist only in `pnpm dev` and e2e builds (`NEXT
 Always open the game page with `?mute=1`:
 
 ```
-http://localhost:3000/kensai/game?mute=1
+http://localhost:3000/game?mute=1
 ```
 
 `?mute=1` sets `game.sound.mute = true` when the game boots, before any scene plays music. It does not change saved settings.
@@ -65,4 +65,4 @@ Read state with `read_page` / `get_page_text` / JS first; take screenshots for v
 
 ## Playwright
 
-Navigate tests to `/kensai/game?mute=1` (or call `window.__TEST__.setMuted(true)` after `ready`) when running headed. Headless runs are silent anyway.
+Navigate tests to `/game?mute=1` (or call `window.__TEST__.setMuted(true)` after `ready`) when running headed. Headless runs are silent anyway.

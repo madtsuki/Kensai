@@ -27,7 +27,7 @@ often, so check each platform's current terms before signing up. Lines marked
 6. **No purchases on itch.io or CrazyGames** (decided 2026-12-01). Those
    builds earn from pay-what-you-want (itch) and ads (CrazyGames) only. The
    store exists on our site: the website and the game played there
-   (`/kensai/game`). The itch and CrazyGames builds hide the store, never
+   (`/game`). The itch and CrazyGames builds hide the store, never
    mention it and never link to it. This is a parity exception
    (`docs/PARITY.md`). Items bought on our site show wherever that account
    plays; portal players are separate guests, so they never see them. That

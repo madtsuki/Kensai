@@ -11,7 +11,7 @@ function Logo({ className }: { readonly className?: string }) {
   );
 }
 
-/** Game-shell frame: the menu sidebar (top bar on phones) beside the page. Used by `/kensai/*` and `/admin/*`. */
+/** Game-shell frame: the menu sidebar (top bar on phones) beside the page. Used by the game-shell pages (`app/(kensai)`) and `/admin/*`. */
 export function KensaiShell({ children }: { readonly children: React.ReactNode }) {
   return (
     <div className="group/kensai h-dvh flex flex-col lg:flex-row overflow-hidden">

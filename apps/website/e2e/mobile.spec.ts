@@ -3,7 +3,7 @@ import { devices, expect, test, type Page } from "@playwright/test";
 test.use({ ...devices["Pixel 7 landscape"] });
 
 async function startSeededRun(page: Page): Promise<void> {
-  await page.goto("/kensai/game");
+  await page.goto("/game");
   await page.getByRole("button", { name: "Reject all" }).click();
   await page.waitForFunction(() => window.__TEST__?.ready === true, undefined, { timeout: 60_000 });
   await page.evaluate(() => window.__TEST__?.startRunWithSeed("MOBILESEED"));
@@ -53,7 +53,7 @@ test("touch buttons still work after the screen resizes", async ({ page }) => {
 });
 
 test("phone in landscape: the game gets the whole height", async ({ page }) => {
-  await page.goto("/kensai/game");
+  await page.goto("/game");
   await page.getByRole("button", { name: "Reject all" }).click();
   await page.waitForFunction(() => window.__TEST__?.ready === true, undefined, { timeout: 60_000 });
   // The site bar is hidden over the game, so the canvas spans the viewport's short side.
@@ -64,6 +64,6 @@ test("phone in landscape: the game gets the whole height", async ({ page }) => {
 
 test("phone in portrait asks to rotate", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
-  await page.goto("/kensai/game");
+  await page.goto("/game");
   await expect(page.getByText("Rotate your device")).toBeVisible();
 });

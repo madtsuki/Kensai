@@ -38,7 +38,7 @@ test("health reports database status as JSON", async ({ request }) => {
 });
 
 test("the game boots for a visitor without an account", async ({ page }) => {
-  await page.goto("/kensai/game");
+  await page.goto("/game");
   await page.waitForFunction(() => window.__TEST__?.ready === true, undefined, { timeout: 60_000 });
   expect(await page.evaluate(() => window.__TEST__?.getActiveSceneKeys())).toContain("MenuScene");
 });
@@ -55,7 +55,7 @@ test("declining consent sends no analytics or ad requests", async ({ page }) => 
   page.on("request", (request) => {
     if (request.url().includes("/api/events")) optionalRequests.push(request.url());
   });
-  await page.goto("/kensai/game");
+  await page.goto("/game");
   await page.getByRole("button", { name: "Reject all" }).click();
   await page.waitForFunction(() => window.__TEST__?.ready === true, undefined, { timeout: 60_000 });
   await page.evaluate(() => {
@@ -75,7 +75,7 @@ test("terms page renders and legal links are on the landing page", async ({ page
 });
 
 test("fixed-seed run: boot, start, die, see the summary", async ({ page }) => {
-  await page.goto("/kensai/game");
+  await page.goto("/game");
   await page.getByRole("button", { name: "Reject all" }).click();
   await page.waitForFunction(() => window.__TEST__?.ready === true, undefined, { timeout: 60_000 });
 
