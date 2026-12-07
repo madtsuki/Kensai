@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/@changesets/config@4.0.1/schema.json",
-  "changelog": ["@changesets/changelog-github", { "repo": "adavila0703/Kensai" }],
+  "changelog": ["@changesets/changelog-github", { "repo": "madtsuki/Kensai" }],
   "commit": false,
   "access": "restricted",
   "baseBranch": "main",

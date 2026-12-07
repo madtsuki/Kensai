@@ -2,6 +2,7 @@
   "name": "kensai",
   "version": "0.1.0",
   "private": true,
+  "license": "AGPL-3.0-only",
   "scripts": {
     "dev": "pnpm --filter @kensai/db migrate:dev && turbo run dev --filter=@kensai/website --env-mode=loose",
     "build": "turbo run build --filter=@kensai/website",
