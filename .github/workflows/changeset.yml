@@ -30,6 +30,8 @@ jobs:
         run: |
           # the Release PR consumes changesets; it never adds one
           case "$HEAD_REF" in changeset-release/*) echo "release PR"; exit 0 ;; esac
+          # Dependabot only bumps the pinned actions (.github/dependabot.yml), nothing that ships
+          case "$HEAD_REF" in dependabot/*) echo "dependabot PR"; exit 0 ;; esac
           added=$(git diff --name-only --diff-filter=A "$BASE"...HEAD -- .changeset)
           if printf '%s\n' "$added" | grep -E '^\.changeset/.+\.md$' | grep -vqx '.changeset/README.md'; then
             echo "changeset found"; exit 0
