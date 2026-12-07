@@ -1,0 +1,44 @@
+{
+  "$schema": "https://raw.githubusercontent.com/madtsuki/madtsuki/main/schema/v1/madtsuki.schema.json",
+  "schemaVersion": 1,
+  "slug": "kensai",
+  "defaultLocale": "en",
+  "title": "Kensai",
+  "tagline": "A hack-and-slash dungeon game for the browser. Pick a hero, fight through generated floors, beat the boss and bank your loot.",
+  "description": "Pick a hero and a talent path, then cut through procedurally generated dungeon floors: rooms of monsters and elites, treasure and shop rooms, and a boss at the end of each floor — the Giant Slime, the Red Samurai and the Demon Cyclop.\n\nBeat floor 3 to win the campaign, or keep going into the endless floors down to floor 30. Victories open harder tiers with better loot.\n\n- **Heroes and talents:** each hero has two talent paths and a capstone ability; level up during the run to spend points.\n- **Loot that stays:** gear for six slots drops from enemies, chests and bosses, and is banked when you clear a floor's boss. Named uniques have their own effects, and **Mythics** come in a fixed supply of numbered copies.\n- **Medals:** multi-kills, rampages, flawless rooms and more, some unlocking exclusive skins.\n\nPlays with keyboard and mouse, gamepad, or touch on phones.",
+  "type": "game",
+  "status": "alpha",
+  "tags": ["roguelite", "loot", "procedural-generation", "phaser", "nextjs", "typescript", "pixel-art", "open-source"],
+  "genres": ["hack-and-slash", "action", "dungeon-crawler"],
+  "platforms": ["web"],
+  "languages": ["en"],
+  "players": {
+    "min": 1,
+    "max": 1,
+    "modes": ["single-player"]
+  },
+  "controls": ["keyboard", "mouse", "gamepad", "touch"],
+  "license": "AGPL-3.0-only",
+  "links": [
+    { "kind": "play", "url": "https://kensai.madtsuki.com/game" },
+    { "kind": "homepage", "url": "https://kensai.madtsuki.com" },
+    { "kind": "docs", "url": "https://kensai.madtsuki.com/about", "label": "How to play" },
+    { "kind": "changelog", "url": "https://github.com/madtsuki/Kensai/blob/main/apps/kensai/CHANGELOG.md" },
+    { "kind": "issues", "url": "https://github.com/madtsuki/Kensai/issues" }
+  ],
+  "logos": {
+    "icon": { "src": "apps/website/public/icons/icon-512.png", "alt": "Kensai icon", "width": 512, "height": 512 }
+  },
+  "images": [
+    { "kind": "og", "src": "https://kensai.madtsuki.com/opengraph-image", "alt": "Kensai", "width": 1200, "height": 630 }
+  ],
+  "colors": {
+    "primary": "#ff2e88",
+    "accent": "#22e3ff",
+    "background": "#0a0614",
+    "foreground": "#f4eefe"
+  },
+  "credits": [
+    { "name": "Pixel-boy and AAA", "roles": ["Art and sound (Ninja Adventure, CC0)"], "url": "https://pixel-boy.itch.io/ninja-adventure-asset-pack" }
+  ]
+}
