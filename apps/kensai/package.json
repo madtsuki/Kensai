@@ -2,6 +2,7 @@
   "name": "@kensai/kensai",
   "version": "0.10.3",
   "private": true,
+  "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
     "build": "vite build --configLoader runner",

@@ -3,7 +3,7 @@
 > **Project:** Kensai — A hack-and-slash web game built with Phaser 3 and Next.js 16.  
 > **Tile size:** 16 × 16  
 > **Tech stack:** TypeScript, Phaser 3 (Arcade physics), Next.js 16, Better Auth, Neon (PostgreSQL), Drizzle ORM.  
-> **Repo:** Turborepo + pnpm workspace (`apps/*`, `packages/*`).
+> **Repo:** Turborepo + pnpm workspace (`apps/*`, `packages/*`). Open source on GitHub at `madtsuki/Kensai`, AGPL-3.0-only, contributions under a CLA.
 
 ---
 
@@ -215,6 +215,8 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `.github/workflows/ci.yml` | CI: `turbo run lint typecheck test build`, standalone build, e2e (turbo cache in `.turbo/cache`). Manual only for now (`workflow_dispatch`) |
 | `.changeset/`, `.github/workflows/changeset.yml` | Changesets: every PR adds one (`pnpm changeset`; `--empty` for internal changes) naming the game (`@kensai/kensai`, gameplay) and/or the website (`@kensai/website`, the site); other packages are ignored. `changeset.yml` refuses a PR without one |
 | `.github/workflows/version.yml`, `.github/workflows/release.yml`, `scripts/release-tag.sh`, `scripts/release-notes.mjs`, `docs/RELEASING.md` | Release flow: the game and the website each have a version and `CHANGELOG.md` in their app folder. A "Release" PR bumps them; merging it tags `game-vX.Y.Z` / `website-vX.Y.Z`, and a game tag makes `release.yml` zip the itch and CrazyGames builds into a GitHub release |
+| `LICENSE`, `CLA.md`, `.github/workflows/cla.yml` | AGPL-3.0-only (every `package.json` says `"license": "AGPL-3.0-only"`); Contributor License Agreement, checked on every PR by the CLA bot (signatures in `signatures/cla.json` on the `cla-signatures` branch; maintainers and bots allowlisted). The name "Kensai" is not covered by the license (trademark note in `readme.md`) |
+| `CONTRIBUTING.md`, `SECURITY.md`, `readme.md` | Contributor setup and PR steps; private vulnerability reporting and what counts; project intro, license and trademark |
 | `docs/ROADMAP.md` | v1 phases, stacked PR branches, glossary |
 | `docs/LOOT_PLAN.md` | Loot v2 plan: curated drops and named uniques, Mythics (fixed supply, serials, accounts only), codex and announcements |
 | `docs/TALENT_TREE_PLAN.md` | Talent trees v2 design (built): two paths per hero (spec picked in hero select), capstone abilities on the secondary button, point cap and tier gates, either/or nodes taking over the augments |

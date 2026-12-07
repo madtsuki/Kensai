@@ -1,8 +1,23 @@
 # Kensai
 
+A hack-and-slash dungeon game for the browser, built with Phaser 3 and Next.js. Pick a hero, fight through generated floors, beat the boss and bank your loot.
+
+- **Develop:** setup and pull request steps in [CONTRIBUTING.md](CONTRIBUTING.md); architecture and code rules in [AGENTS.md](AGENTS.md) and [docs/](docs).
+- **Security:** report problems privately, see [SECURITY.md](SECURITY.md).
+
+## License
+
+Kensai's code is licensed under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only). If you run a modified version as a network service, you must offer its source to its users. Contributions are accepted under the [Contributor License Agreement](CLA.md).
+
+The Ninja Adventure art and sound pack by Pixel-boy and AAA is [CC0](https://pixel-boy.itch.io/ninja-adventure-asset-pack); see the site's credits page.
+
+**Trademark:** the AGPL covers the code, not the name. "Kensai" and its logo identify the official game; forks and hosted copies must use a different name and logo.
+
+## Assets
+
 Tile size: 16 × 16
 
-## Asset flow
+### Asset flow
 
 Assets are split into two folders:
 
