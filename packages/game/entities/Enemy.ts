@@ -86,6 +86,15 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     return now < this.staggeredUntil;
   }
 
+  /**
+   * The game was frozen (pause, talents, revive) for `ms`: move every timer on by
+   * that much so the enemy carries on where it stopped. Subclasses shift their AI too.
+   */
+  shiftTime(ms: number): void {
+    this.knockbackUntil += ms;
+    this.staggeredUntil += ms;
+  }
+
   isDead(): boolean {
     return this.currentHp <= 0;
   }

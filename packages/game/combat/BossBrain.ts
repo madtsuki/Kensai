@@ -162,6 +162,11 @@ export class BossBrain {
     return now - this.enteredAt;
   }
 
+  /** The game was frozen (pause, talents) for `ms`: carry on where it stopped instead of skipping ahead. */
+  shiftTime(ms: number): void {
+    this.enteredAt += ms;
+  }
+
   private enter(state: BossState, now: number): void {
     this.current = state;
     this.enteredAt = now;

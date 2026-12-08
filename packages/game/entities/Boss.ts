@@ -61,10 +61,18 @@ export class Boss extends Enemy {
     return this.currentHp / Math.max(1, this.maxHp);
   }
 
+  override shiftTime(ms: number): void {
+    super.shiftTime(ms);
+    this.brain.shiftTime(ms);
+    this.nextSpiralShotAt += ms;
+  }
+
   preUpdate(time: number, delta: number): void {
+    const scene = this.scene;
+    // Frozen (pause, talents): no attacks and no animation until the game resumes.
+    if (isCombatScene(scene) && scene.isGameplayFrozen()) return;
     super.preUpdate(time, delta);
     if (!this.active) return;
-    const scene = this.scene;
     if (!isCombatScene(scene) || !scene.player.active) return;
     const player = scene.player;
 

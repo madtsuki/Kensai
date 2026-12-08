@@ -116,6 +116,12 @@ export class EnemyBrain {
     this.alert(now);
   }
 
+  /** The game was frozen (pause, talents) for `ms`: timers carry on where they stopped. */
+  shiftTime(ms: number): void {
+    this.enteredAt += ms;
+    this.cooldownReadyAt += ms;
+  }
+
   private enter(state: BrainState, now: number): void {
     this.current = state;
     this.enteredAt = now;

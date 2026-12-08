@@ -171,4 +171,12 @@ describe("EnemyBrain", () => {
     brain.alert(0);
     expect(brain.state).toBe("notice");
   });
+
+  it("does not skip ahead after the game was frozen", () => {
+    const brain = new EnemyBrain(chaser);
+    brain.alert(0);
+    brain.shiftTime(10_000);
+    expect(brain.update({ now: 10_000 + NOTICE_DURATION_MS - 1, distanceToPlayer: 10 }).state).toBe("notice");
+    expect(brain.update({ now: 10_000 + NOTICE_DURATION_MS, distanceToPlayer: 10 }).state).not.toBe("notice");
+  });
 });
