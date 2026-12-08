@@ -149,7 +149,7 @@ jobs:
           merge-multiple: true
       - run: ls -la out
 
-      # `gh attestation verify kensai-<version>-itch.zip --owner adavila0703` proves a zip came
+      # `gh attestation verify kensai-<version>-itch.zip --owner madtsuki` proves a zip came
       # from this workflow in this repository
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:

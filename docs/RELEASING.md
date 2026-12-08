@@ -41,7 +41,7 @@ Nothing is published to npm (every package is `"private": true`). The other pack
    for each version that has no tag yet. A `game-v*` tag runs `release.yml`: it builds the
    standalone game for `itch` and `crazygames` (`pnpm build:game`), zips each
    (`kensai-X.Y.Z-itch.zip`, `kensai-X.Y.Z-crazygames.zip`), attests them
-   (`gh attestation verify <zip> --owner adavila0703`) and publishes the GitHub release. The notes
+   (`gh attestation verify <zip> --owner madtsuki`) and publishes the GitHub release. The notes
    are the game's changelog section (`scripts/release-notes.mjs kensai X.Y.Z`; maintainers'
    "Thanks @…!" credits are dropped, outside contributors' stay).
 4. Upload the zips to itch.io and CrazyGames (`docs/LAUNCH.md`).
