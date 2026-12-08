@@ -1,5 +1,11 @@
 # @kensai/website
 
+## 0.10.3
+
+### Patch Changes
+
+- [#150](https://github.com/madtsuki/Kensai/pull/150) [`d120b88`](https://github.com/madtsuki/Kensai/commit/d120b888a68692c6f4a1427d923388da3dfc85ba) Thanks [@angelrdavila](https://github.com/angelrdavila)! - Site footers and the game-shell sidebar link to the madtsuki GitHub org, madtsuki.com and the Discord server; the readme links the Discord too.
+
 ## 0.10.2
 
 ### Patch Changes
