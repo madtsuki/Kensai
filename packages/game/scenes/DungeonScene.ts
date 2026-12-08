@@ -197,6 +197,8 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
   private gameOverTriggered = false;
   private floorOverlayVisible = false;
   private paused = false;
+  /** When the world froze for the pause menu or a modal (game loop time); null while it runs. */
+  private frozenAt: number | null = null;
   private runId: string | null = null;
   private seed: string | undefined = undefined;
   private floorSeed: string | undefined = undefined;
@@ -275,6 +277,10 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     this.gameOverTriggered = false;
     this.floorOverlayVisible = false;
     this.paused = false;
+    // Quitting from the pause menu leaves the clock and tweens frozen; a new run starts them again.
+    this.frozenAt = null;
+    this.time.paused = false;
+    this.tweens.resumeAll();
     this.encounter = null;
     this.interactables = [];
     this.interactPrompt = null;
@@ -1387,13 +1393,44 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
   private openModal(): void {
     this.modalOpen = true;
     this.player.setVelocity(0, 0);
-    this.physics.pause();
+    this.syncFreeze();
   }
 
   private onModalClosed = (): void => {
     this.modalOpen = false;
-    this.physics.resume();
+    this.syncFreeze();
   };
+
+  isGameplayFrozen(): boolean {
+    return this.frozenAt !== null;
+  }
+
+  /**
+   * Freeze the world while the pause menu or a modal (talents, revive) is open, and thaw it once
+   * none is: physics, tweens (boss slams), timers (delayed explosions) and enemy AI. On thaw every
+   * enemy's timers move on by the time spent frozen, so attacks carry on where they stopped.
+   */
+  private syncFreeze(): void {
+    const shouldFreeze = this.paused || this.modalOpen;
+    if (shouldFreeze === (this.frozenAt !== null)) return;
+    const now = this.game.loop.time;
+    if (shouldFreeze) {
+      this.frozenAt = now;
+      this.physics.pause();
+      this.tweens.pauseAll();
+      this.time.paused = true;
+      return;
+    }
+    const frozenFor = now - (this.frozenAt ?? now);
+    this.frozenAt = null;
+    this.physics.resume();
+    this.tweens.resumeAll();
+    this.time.paused = false;
+    for (const child of this.enemies.getChildren()) {
+      if (child instanceof Enemy) child.shiftTime(frozenFor);
+    }
+    if (this.encounter !== null) this.encounter.nextReinforcementAt += frozenFor;
+  }
 
   /** A talent point was spent: resubscribe effect talents, and put a newly learned ability on its button. */
   private onTalentsChanged = (): void => {
@@ -1710,7 +1747,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
     const runState = RunState.get();
     EventBus.emit("revive-resolved");
     this.modalOpen = false;
-    this.physics.resume();
+    this.syncFreeze();
     runState.incrementCounter("deaths", 1);
     this.gameOverTriggered = true;
     this.player.setVelocity(0, 0);
@@ -1974,7 +2011,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
 
   private pauseRun(): void {
     this.paused = true;
-    this.physics.pause();
+    this.syncFreeze();
     EventBus.emit("pause-requested");
   }
 
@@ -1986,7 +2023,7 @@ export class DungeonScene extends Phaser.Scene implements CombatScene {
 
   private onPauseResume = (): void => {
     this.paused = false;
-    this.physics.resume();
+    this.syncFreeze();
   };
 
   private onPauseQuit = (): void => {

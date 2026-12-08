@@ -55,10 +55,17 @@ export class Monster extends Enemy {
     this.setTelegraph(false);
   }
 
+  override shiftTime(ms: number): void {
+    super.shiftTime(ms);
+    this.brain.shiftTime(ms);
+  }
+
   preUpdate(time: number, delta: number): void {
+    const scene = this.scene;
+    // Frozen (pause, talents): no AI and no animation until the game resumes.
+    if (isCombatScene(scene) && scene.isGameplayFrozen()) return;
     super.preUpdate(time, delta);
     if (!this.active) return;
-    const scene = this.scene;
     if (!isCombatScene(scene)) return;
     const player = scene.player;
     if (!player.active) return;

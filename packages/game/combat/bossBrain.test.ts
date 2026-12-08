@@ -51,6 +51,16 @@ describe("BossBrain", () => {
     const brain = new BossBrain(PHASES);
     expect(brain.update(0, 0.1).enteredPhase).toBe(1);
   });
+
+  it("picks up a windup where it stopped after the game was frozen", () => {
+    const brain = new BossBrain(PHASES);
+    brain.update(0, 1);
+    expect(brain.update(100, 1).telegraphStarted).toBe(true);
+    // Paused 10 s, 20 ms into a 100 ms windup.
+    brain.shiftTime(10_000);
+    expect(brain.update(10_120, 1).state).toBe("telegraph");
+    expect(brain.update(10_200, 1).activeStarted).toBe(true);
+  });
 });
 
 describe("boss content", () => {
