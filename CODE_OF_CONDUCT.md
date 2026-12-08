@@ -34,7 +34,7 @@ Community leaders have the right and responsibility to remove, edit, or reject c
 
 This Code of Conduct applies within all community spaces (this repository's issues, pull requests, discussions and reviews) and also applies when an individual is officially representing the community in public spaces.
 
-In-game behavior (player names, leaderboards) is covered by the site's [terms of service](https://kensai.vercel.app/terms), not this document.
+In-game behavior (player names, leaderboards) is covered by the site's [terms of service](https://kensai.madtsuki.com/terms), not this document.
 
 ## Enforcement
 

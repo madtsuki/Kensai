@@ -4,7 +4,7 @@
   "private": true,
   "license": "AGPL-3.0-only",
   "description": "Kensai: a hack-and-slash dungeon game for the browser, built with Phaser 3 and Next.js",
-  "homepage": "https://kensai.vercel.app",
+  "homepage": "https://kensai.madtsuki.com",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/madtsuki/Kensai.git"
