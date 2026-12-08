@@ -3,6 +3,10 @@
 # signatures/cla.json on the `cla-signatures` branch (create it before the
 # first run). Runs with pull_request_target so it works on fork PRs; it never
 # checks out or runs PR code.
+# GitHub blocks pull_request_target on public repositories unless an Actions
+# policy allows it: the repo policy "Allow pull_request_target for the CLA
+# check" (Settings > Actions > Policies) allows it for this file only. Without
+# it every run ends in startup_failure.
 name: CLA
 
 on:
