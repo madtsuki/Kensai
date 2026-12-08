@@ -179,4 +179,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.version.outputs.tag }}
           LATEST: ${{ needs.version.outputs.latest }}
-        run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest="$LATEST"
+        # two edits: GitHub refuses to mark a release latest while it is still a draft, even in
+        # the same request that publishes it ("Latest release cannot be draft or prerelease")
+        run: |
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --latest="$LATEST"
