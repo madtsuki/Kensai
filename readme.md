@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://kensai.madtsuki.com">
-    <img src=".github/assets/kensai-banner.png" alt="Kensai: a neon hack-and-slash dungeon crawler" width="800">
+    <img src=".github/assets/kensai-ninja.png" alt="Kensai's Shadow Ninja" width="128">
   </a>
 </p>
 
@@ -86,5 +86,3 @@ Assets are split into two folders:
 - **Tilesets**: Copy tileset images used by your maps to `apps/website/public/assets/tilesets/`.
 
 Keeping source and runtime separate means you only deploy what the game actually uses.
-
-The banner at the top is the site's link-preview image (`apps/website/app/opengraph-image.tsx`). If that changes, save a fresh copy from `http://localhost:3000/opengraph-image` during `pnpm dev` over `.github/assets/kensai-banner.png`.
