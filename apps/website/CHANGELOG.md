@@ -1,5 +1,11 @@
 # @kensai/website
 
+## 0.10.4
+
+### Patch Changes
+
+- [#155](https://github.com/madtsuki/Kensai/pull/155) [`9561355`](https://github.com/madtsuki/Kensai/commit/95613551c5f541de4eb693d4f075ac2713e9a72d) Thanks [@angelrdavila](https://github.com/angelrdavila)! - Bosses no longer attack while the game is paused or the talent tree is open. Everything in the room now freezes with the pause menu, the talent tree and the revive prompt: boss slams, delayed explosions and enemy attack timers included. Closing them picks every attack up where it stopped instead of firing it at once.
+
 ## 0.10.3
 
 ### Patch Changes
