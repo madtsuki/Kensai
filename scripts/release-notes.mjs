@@ -7,7 +7,8 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const MAINTAINERS = new Set(["adavila0703"]);
+// angelrdavila was adavila0703 before the account was renamed; older entries still credit the old login
+const MAINTAINERS = new Set(["angelrdavila", "adavila0703"]);
 
 const APPS = new Set(["kensai", "website"]);
 
