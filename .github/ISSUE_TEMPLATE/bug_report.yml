@@ -28,7 +28,7 @@ body:
     attributes:
       label: Where
       options:
-        - Website (kensai.vercel.app)
+        - Website (kensai.madtsuki.com)
         - itch.io
         - CrazyGames
         - Local dev (pnpm dev)

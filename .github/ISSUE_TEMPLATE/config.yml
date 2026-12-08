@@ -4,5 +4,5 @@ contact_links:
     url: https://github.com/madtsuki/Kensai/security/advisories/new
     about: Report vulnerabilities privately, not in a public issue (see SECURITY.md).
   - name: Account, data or privacy request
-    url: https://kensai.vercel.app/privacy
+    url: https://kensai.madtsuki.com/privacy
     about: Export or delete your account from the profile page; the privacy policy explains the rest.

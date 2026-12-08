@@ -1,13 +1,13 @@
 <p align="center">
-  <a href="https://kensai.vercel.app">
-    <img src=".github/assets/kensai-banner.png" alt="Kensai: a neon hack-and-slash dungeon crawler" width="800">
+  <a href="https://kensai.madtsuki.com">
+    <img src=".github/assets/kensai-ninja.png" alt="Kensai's Shadow Ninja" width="128">
   </a>
 </p>
 
 <p align="center">
-  <a href="https://kensai.vercel.app/game"><b>Play Kensai</b></a>
+  <a href="https://kensai.madtsuki.com/game"><b>Play Kensai</b></a>
   ·
-  <a href="https://kensai.vercel.app/about">How it plays</a>
+  <a href="https://kensai.madtsuki.com/about">How it plays</a>
   ·
   <a href="CONTRIBUTING.md">Contribute</a>
   ·
@@ -24,7 +24,7 @@
 
 A hack-and-slash dungeon game for the browser, built with Phaser 3 and Next.js. Pick a hero, fight through generated floors, beat the boss and bank your loot.
 
-- **Play:** [kensai.vercel.app/game](https://kensai.vercel.app/game). No install; a guest session starts on its own.
+- **Play:** [kensai.madtsuki.com/game](https://kensai.madtsuki.com/game). No install; a guest session starts on its own.
 - **Develop:** setup and pull request steps in [CONTRIBUTING.md](CONTRIBUTING.md); architecture and code rules in [AGENTS.md](AGENTS.md) and [docs/](docs).
 - **Community:** be kind, see the [Code of Conduct](CODE_OF_CONDUCT.md). Bugs and ideas go in [issues](https://github.com/madtsuki/Kensai/issues).
 - **Security:** report problems privately, see [SECURITY.md](SECURITY.md).
@@ -56,7 +56,7 @@ Details, checks and the pull request steps are in [CONTRIBUTING.md](CONTRIBUTING
 
 Kensai's code is licensed under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only). If you run a modified version as a network service, you must offer its source to its users. Contributions are accepted under the [Contributor License Agreement](CLA.md).
 
-The Ninja Adventure art and sound pack by Pixel-boy and AAA is [CC0](https://pixel-boy.itch.io/ninja-adventure-asset-pack); see the site's [credits page](https://kensai.vercel.app/credits).
+The Ninja Adventure art and sound pack by Pixel-boy and AAA is [CC0](https://pixel-boy.itch.io/ninja-adventure-asset-pack); see the site's [credits page](https://kensai.madtsuki.com/credits).
 
 **Trademark:** the AGPL covers the code, not the name. "Kensai" and its logo identify the official game; forks and hosted copies must use a different name and logo.
 
@@ -86,5 +86,3 @@ Assets are split into two folders:
 - **Tilesets**: Copy tileset images used by your maps to `apps/website/public/assets/tilesets/`.
 
 Keeping source and runtime separate means you only deploy what the game actually uses.
-
-The banner at the top is the site's link-preview image (`apps/website/app/opengraph-image.tsx`). If that changes, save a fresh copy from `http://localhost:3000/opengraph-image` during `pnpm dev` over `.github/assets/kensai-banner.png`.
