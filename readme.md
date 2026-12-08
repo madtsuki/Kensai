@@ -12,6 +12,8 @@
   <a href="CONTRIBUTING.md">Contribute</a>
   ·
   <a href="https://github.com/madtsuki/Kensai/issues">Issues</a>
+  ·
+  <a href="https://discord.gg/H2deENaYxz">Discord</a>
 </p>
 
 <p align="center">
@@ -26,7 +28,7 @@ A hack-and-slash dungeon game for the browser, built with Phaser 3 and Next.js. 
 
 - **Play:** [kensai.madtsuki.com/game](https://kensai.madtsuki.com/game). No install; a guest session starts on its own.
 - **Develop:** setup and pull request steps in [CONTRIBUTING.md](CONTRIBUTING.md); architecture and code rules in [AGENTS.md](AGENTS.md) and [docs/](docs).
-- **Community:** be kind, see the [Code of Conduct](CODE_OF_CONDUCT.md). Bugs and ideas go in [issues](https://github.com/madtsuki/Kensai/issues).
+- **Community:** chat with us on [Discord](https://discord.gg/H2deENaYxz). Be kind, see the [Code of Conduct](CODE_OF_CONDUCT.md). Bugs and ideas go in [issues](https://github.com/madtsuki/Kensai/issues).
 - **Security:** report problems privately, see [SECURITY.md](SECURITY.md).
 
 ## Quick start

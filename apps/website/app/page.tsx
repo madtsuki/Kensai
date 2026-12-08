@@ -4,6 +4,7 @@ import Link from "next/link";
 import { authClient } from "@/lib/authClient";
 import { Button } from "@/components/ui/button";
 import { LegalLinks } from "@/components/LegalLinks";
+import { CommunityLinks } from "@/components/CommunityLinks";
 import { ArcadeHeader } from "@/components/arcade/ArcadeHeader";
 import { HighScoreBoard } from "@/components/arcade/HighScoreBoard";
 import { PixelSprite } from "@/components/arcade/PixelSprite";
@@ -325,6 +326,7 @@ export default function Home() {
       <footer className="border-t-2 border-border bg-background/80 px-6 py-6">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 sm:flex-row">
           <span className="font-display text-[10px] text-neon-pink">© KENSAI</span>
+          <CommunityLinks />
           <LegalLinks className="flex flex-wrap justify-center gap-x-4 gap-y-1 font-arcade text-lg text-muted-foreground [&_a:hover]:text-neon-cyan [&_button:hover]:text-neon-cyan" />
         </div>
       </footer>

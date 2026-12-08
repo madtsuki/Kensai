@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { openConsentSettings } from "@kensai/settings/consent";
 import { isGameShellPath } from "@/lib/publicPages";
+import { CommunityLinks } from "@/components/CommunityLinks";
 
 /** Privacy, terms, credits and a way back into the consent choices. */
 export function LegalLinks({ className }: { readonly className?: string }) {
@@ -44,6 +45,7 @@ export function SiteFooter() {
         <Link href="/" className="font-display text-[10px] text-neon-pink hover:text-neon-yellow">
           © KENSAI
         </Link>
+        <CommunityLinks />
         <LegalLinks />
       </div>
     </footer>

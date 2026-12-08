@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { UserMenu } from "@/components/UserMenu";
 import { LegalLinks } from "@/components/LegalLinks";
+import { CommunityLinks } from "@/components/CommunityLinks";
 import { KensaiNav } from "@/components/arcade/KensaiNav";
 
 function Logo({ className }: { readonly className?: string }) {
@@ -33,6 +34,7 @@ export function KensaiShell({ children }: { readonly children: React.ReactNode }
           <p className="mb-3 font-display text-[8px] text-muted-foreground">
             FREE PLAY <span className="animate-blink text-neon-yellow">●</span>
           </p>
+          <CommunityLinks className="mb-3 flex items-center gap-3" />
           <LegalLinks className="flex flex-wrap gap-x-3 gap-y-1 font-arcade text-base text-muted-foreground [&_a:hover]:text-neon-cyan [&_button:hover]:text-neon-cyan" />
         </div>
       </aside>
