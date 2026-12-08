@@ -1,6 +1,8 @@
 # Contributing to Kensai
 
-Thanks for helping. Bug fixes, balance ideas, new content and docs are all welcome. For a bigger change, open an issue first so we can agree on the approach.
+Thanks for helping. Bug fixes, balance ideas, new content and docs are all welcome. For a bigger change, open an issue first (bug report or idea template) so we can agree on the approach.
+
+Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Contributor License Agreement
 
@@ -8,7 +10,7 @@ Before we can merge your first pull request you need to sign the [CLA](CLA.md). 
 
 ## Setup
 
-You need Node 22, pnpm 9 (`corepack enable`) and Docker.
+You need Node 22 (`.nvmrc`), pnpm 9 (`corepack enable`) and Docker.
 
 ```bash
 pnpm install

@@ -1,0 +1,36 @@
+name: Idea or balance change
+description: A new feature, content idea or balance tweak.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+      description: What should change, and why it would make the game better.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Heroes and talents
+        - Enemies and bosses
+        - Loot and Mythics
+        - Balance
+        - Menus and UI
+        - Website
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details
+      description: Optional. Numbers, examples, mockups, other games that do it well.
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contributing
+      options:
+        - label: I'd like to build this myself (see CONTRIBUTING.md)
