@@ -65,10 +65,10 @@ describe("profile summary", () => {
     expect(cells.map((cell) => cell.value)).toEqual([5, 1, 300, 4200, 3, 600, 3]);
   });
 
-  it("describes guests, unverified and verified accounts", () => {
-    expect(accountSummary({ isGuest: true, email: null, emailVerified: false })).toMatch(/guest/);
-    expect(accountSummary({ isGuest: false, email: "a@b.test", emailVerified: false })).toMatch(/verify/);
-    expect(accountSummary({ isGuest: false, email: "a@b.test", emailVerified: true })).toBe("a@b.test");
+  it("describes guests and madtsuki accounts", () => {
+    expect(accountSummary({ isGuest: true, email: null })).toMatch(/guest/);
+    expect(accountSummary({ isGuest: false, email: "a@b.test" })).toBe("Signed in with madtsuki · a@b.test");
+    expect(accountSummary({ isGuest: false, email: null })).toBe("Signed in with madtsuki");
   });
 });
 

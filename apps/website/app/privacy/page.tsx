@@ -23,9 +23,9 @@ export default function PrivacyPage() {
             A sign-in cookie and a token in your browser&apos;s local storage let you come back to the same guest.
           </li>
           <li>
-            <strong>Accounts:</strong> your email address, the name you choose and a hashed password (we never store your
-            password itself), plus everything a guest has. If you sign in with Google or Discord we store which provider and
-            its account id, and your email if the provider has verified it.
+            <strong>Accounts:</strong> you sign in with your madtsuki account (madtsuki.com). We store your madtsuki account
+            id, the email and name madtsuki shares with us, the sign-in tokens it issues, the display name you choose, plus
+            everything a guest has. We never see your madtsuki password.
           </li>
           <li>
             <strong>Runs:</strong> seed, hero, choices, score and outcome of each run, so the server can check scores and
@@ -69,8 +69,7 @@ export default function PrivacyPage() {
       <section className="space-y-2">
         <h2 className="text-xl font-semibold">What others see</h2>
         <p>
-          Leaderboards show your display name, hero and score. An account&apos;s chosen name appears only after its email is
-          verified; until then it shows as &quot;Player-XXXX&quot;. Your email address is never shown.
+          Leaderboards show your display name, hero and score. Your email address is never shown.
         </p>
       </section>
 
@@ -79,7 +78,7 @@ export default function PrivacyPage() {
         <ul className="list-disc pl-6 space-y-1">
           <li>Account, guest, runs, profile and settings: until you delete the account.</li>
           <li>Analytics events: at most {RETENTION.analyticsEventsMonths} months, then deleted automatically.</li>
-          <li>Email links (verification, password reset): single use, expire after 24 hours or 1 hour.</li>
+          <li>Pending device sign-ins (a code shown in the game): deleted once used, and expire after 30 minutes.</li>
           <li>Error reports: kept by our monitoring service for up to 90 days.</li>
         </ul>
       </section>
@@ -111,8 +110,8 @@ export default function PrivacyPage() {
       <section className="space-y-2">
         <h2 className="text-xl font-semibold">Who processes data for us</h2>
         <p>
-          Hosting (Vercel), database (Neon), transactional email (Resend), error monitoring (Sentry), and, if you sign in
-          with them, Google or Discord. They only process data to run the game for us.
+          Hosting (Vercel), database (Neon), error monitoring (Sentry), and madtsuki.com, which runs madtsuki accounts and
+          sign-in. They only process data to run the game for us.
         </p>
       </section>
 

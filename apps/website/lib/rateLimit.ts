@@ -23,8 +23,10 @@ export const RATE_LIMITS = {
   loadout: { capacity: 60, refillPerSecond: 1 },
   /** Settings saves (volume sliders and key rebinds come in bursts). */
   settings: { capacity: 30, refillPerSecond: 30 / 60 },
-  signInEmail: { capacity: 5, refillPerSecond: 5 / 900 },
-  passwordResetEmail: { capacity: 3, refillPerSecond: 3 / 3600 },
+  /** Device sign-ins started with madtsuki, per IP (each one asks madtsuki for a code). */
+  madtsukiDeviceStart: { capacity: 10, refillPerSecond: 10 / 600 },
+  /** Device sign-in polls per IP; a client polls every few seconds while the player approves. */
+  madtsukiDevicePoll: { capacity: 60, refillPerSecond: 1 },
   accountUpdate: { capacity: 10, refillPerSecond: 10 / 600 },
   accountExport: { capacity: 5, refillPerSecond: 5 / 3600 },
 } as const satisfies Record<string, RateLimitRule>;

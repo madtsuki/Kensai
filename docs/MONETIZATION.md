@@ -122,8 +122,8 @@ Each needs a small adapter (SDK for ads and gameplay events) like
 - **Earns from:** Premium Apps: durable SKUs (skins) and consumables, sold
   through Discord's checkout. Prices are set in USD and localized by Discord. Fee
   reported as 15% up to $1M then 30% **(verify)**.
-- **Accounts:** link the Discord user to our account (we already support
-  Discord OAuth).
+- **Accounts:** link the Discord user to their madtsuki account (madtsuki is
+  Kensai's only account system).
 
 ### 7. Steam (PC)
 

@@ -75,21 +75,40 @@ Validate every request body with zod. Rate-limit write endpoints with `apps/webs
 
 ## Authentication
 
-[Better Auth](https://www.better-auth.com), configured in `apps/website/lib/auth.ts` and served at `/api/auth/*` (`apps/website/app/api/auth/[...all]/route.ts`). Sessions are rows in `sessions` (1 year, refreshed daily, no cookie cache), so signing out, resetting a password or deleting an account takes effect immediately.
+[Better Auth](https://www.better-auth.com), configured in `apps/website/lib/auth.ts` and served at `/api/auth/*` (`apps/website/app/api/auth/[...all]/route.ts`). Sessions are rows in `sessions` (1 year, refreshed daily, no cookie cache), so signing out or deleting an account takes effect immediately.
 
-- **Email and password** (`/sign-up`, `/sign-in`): scrypt hashes in `accounts` (`provider_id = credential`). Sign-up requires the age and terms header (`ACCEPT_TERMS_HEADER` in `apps/website/lib/authLinks.ts`) and a valid display name.
-- **Guests:** every visitor gets an anonymous user (`apps/website/components/GuestSession.tsx`). Signing up, or a first Google/Discord sign-in, moves the guest's runs, souls, unlocks, settings and events to the account (`apps/website/lib/guestTransfer.ts`, called from the anonymous plugin's `onLinkAccount`) and deletes the guest. Signing in to an account that already has progress keeps that progress.
-- **Google, Discord:** enabled when `AUTH_GOOGLE_ID`/`AUTH_GOOGLE_SECRET` or `AUTH_DISCORD_ID`/`AUTH_DISCORD_SECRET` are set. A sign-in links to an existing account only when the provider says the email is verified. Provider names that break the name rules become `Player-XXXX`.
-- **Bearer tokens (CrazyGames, itch.io):** portal builds sign in as a guest with `ApiService.ensureGuestSession()`, keep the token from the `set-auth-token` header and send `Authorization: Bearer`. `CORS_ALLOWED_ORIGINS` lists the origins allowed to call the API (`*.` matches subdomains).
+madtsuki.com is the only account system. Kensai has no passwords, no email sign-up and no other OAuth providers; besides madtsuki accounts there are only guests.
 
-Routes call `currentUser()` from `apps/website/lib/profiles.ts` (cookie or bearer token). `apps/website/middleware.ts` only checks that a credential is present on protected APIs and answers CORS preflights. Better Auth's `/update-user`, `/delete-user` and `/change-email` are disabled: renames and deletion go through `/api/account`.
+- **Guests:** every visitor gets an anonymous user (`apps/website/components/GuestSession.tsx`). A first madtsuki sign-in moves the guest's runs, souls, unlocks, settings and events to the new account (`apps/website/lib/guestTransfer.ts`, called from the anonymous plugin's `onLinkAccount`, and by the device flow below) and deletes the guest. Signing in to an account that already has progress keeps that progress.
+- **madtsuki, redirect** (`apps/website/lib/madtsukiOAuth.ts`): Kensai's server is a confidential OpenID Connect client of madtsuki through Better Auth's `genericOAuth` plugin (authorization code + PKCE, scopes `openid profile email offline_access`, ID tokens checked against the issuer's JWKS). Enabled when `MADTSUKI_CLIENT_ID`/`MADTSUKI_CLIENT_SECRET` are set; `MADTSUKI_ISSUER` (default `https://madtsuki.com/api/auth`) points it at another issuer, found through `<issuer>/.well-known/openid-configuration`. The redirect URI is `<AUTH_URL>/api/auth/callback/madtsuki`. The site's "Sign in with madtsuki" button (`components/MadtsukiSignInButton.tsx`) and the in-game button on our own site use it. The browser never sees madtsuki's session or tokens, only Kensai's session cookie.
+- **madtsuki, device code** (`apps/website/lib/madtsukiDevice.ts`, `apps/website/lib/madtsukiDeviceRequests.ts`): builds hosted elsewhere (itch.io, CrazyGames) can't use the redirect, so Kensai's server runs the RFC 8628 device grant for them with the same client (client_secret_basic):
+  - `POST /api/madtsuki/device` → `{ requestId, userCode, verificationUri, verificationUriComplete, interval, expiresIn }`. The device code stays on the server in `madtsuki_device_requests` with its expiry; `requestId` is an opaque id.
+  - `POST /api/madtsuki/device/poll` `{ requestId }` → `{ status: "pending" | "slow_down" (with interval) | "denied" | "expired" | "error" (account_not_linked, email_not_found) }` or `{ status: "approved", token }`. Polling faster than the interval answers `slow_down` without asking madtsuki. On approval the server verifies the ID token (issuer, audience, JWKS), reads the profile from userinfo when the ID token has only the subject (madtsuki's do; userinfo must name the same `sub`), finds the user by the `accounts` row (`provider_id = madtsuki`, `account_id` = madtsuki's `sub`) or creates it, creates a Kensai session and returns its token (the bearer token). A guest bearer sent with the poll has its data moved to that account and is deleted.
+  - Same shape as Blockbro's device routes. The game shows the code, opens `verificationUriComplete` (madtsuki.com/device) and polls (`packages/game/services/deviceSignIn.ts`).
+- **Never by email:** accounts are keyed on madtsuki's user id, never joined by email (`accountLinking` off). madtsuki's `email_verified` is often false and is stored only for information. A madtsuki sign-in whose email already belongs to another Kensai user fails with `account_not_linked`.
+- **Profile:** a new account takes madtsuki's name (cleaned up by the display-name rules) and picture once; later sign-ins don't overwrite them. Renames go through `/api/account`.
+- **Bearer tokens (CrazyGames, itch.io):** portal builds sign in as a guest with `ApiService.ensureGuestSession()`, keep the token from the `set-auth-token` header and send `Authorization: Bearer`; a device sign-in replaces it with the account's token. `CORS_ALLOWED_ORIGINS` lists the origins allowed to call the API (`*.` matches subdomains).
+
+Routes call `currentUser()` from `apps/website/lib/profiles.ts` (cookie or bearer token). `apps/website/middleware.ts` only checks that a credential is present on protected APIs and answers CORS preflights. Better Auth's `/update-user`, `/delete-user`, `/change-email`, `/link-social` and `/unlink-account` are disabled: renames and deletion go through `/api/account`.
+
+### Register Kensai on madtsuki
+
+From the madtsuki-website repo, against its production database:
+
+```bash
+pnpm oauth:client --owner <owner email> --name "Kensai" --first-party --secret --device \
+  --redirect https://kensai.madtsuki.com/api/auth/callback/madtsuki --resource https://kensai.madtsuki.com
+```
+
+Put the printed `client_id` and `client_secret` in `MADTSUKI_CLIENT_ID` and `MADTSUKI_CLIENT_SECRET` on the server. madtsuki refuses `http://` redirect URIs for web clients, so a local Kensai can only use the device grant against a local madtsuki unless madtsuki allows insecure local redirects in development.
+
+### Admins
+
+`users.is_admin` opens `/admin`. There is no seeded admin: sign in with madtsuki once, then run `pnpm admin:grant` (`packages/db/grant-admin.mjs`), which marks the first madtsuki account in the local `DATABASE_URL` database as admin. `--email <address>` picks one, `--revoke` clears the flag, and `--remote --email <address>` is needed for a database that isn't on this machine.
 
 ### Account basics
 
-- **Email:** `apps/website/lib/email.ts` sends through Resend when `RESEND_API_KEY` is set (`EMAIL_FROM` as sender; verify the sender domain in Resend). Without a key, local and preview servers print the email, including its link, to the server console. Production refuses to send.
-- **Verification:** sign-up sends a link (24 h) to `/api/auth/verify-email`, which redirects to `/verify-email`. Until verified, leaderboards show `Player-XXXX` instead of the chosen name. Resend from the profile page. Guests' placeholder emails are never mailed.
-- **Password reset:** `/forgot-password` emails a link (1 h) that lands on `/reset-password?token=`. The endpoint answers the same for unknown emails. Resetting signs out every session and also verifies the email.
 - **Devices:** the profile page can sign out every other session.
-- **Delete and export:** the profile page deletes the user (runs, profile, settings, sessions and sign-in accounts cascade; analytics events keep no user id) and downloads all stored data as JSON (no password hashes or OAuth tokens).
-- **Display names:** 3-20 characters, letters, numbers, spaces, `_` and `-`, no reserved prefixes (`Guest`, `Player-`, `Admin`...), basic profanity filter (`apps/website/lib/displayName.ts`).
-- **Rate limits:** Better Auth limits each `/api/auth/*` path per IP (`auth_rate_limits`, rules in `apps/website/lib/auth.ts`); sign-in and password reset are also limited per email (`rate_limits`).
+- **Delete and export:** the profile page deletes the Kensai user (runs, profile, settings, sessions and sign-in accounts cascade; analytics events keep no user id; the madtsuki account stays) and downloads all stored data as JSON (no OAuth tokens).
+- **Display names:** 3-20 characters, letters, numbers, spaces, `_` and `-`, no reserved prefixes (`Guest`, `Player-`, `Admin`...), basic profanity filter (`apps/website/lib/displayName.ts`). Leaderboards show the display name of every account.
+- **Rate limits:** Better Auth limits `/sign-in/anonymous` and `/sign-in/social` per IP (`auth_rate_limits`, rules in `apps/website/lib/auth.ts`); the device routes have their own per-IP buckets (`rate_limits`).

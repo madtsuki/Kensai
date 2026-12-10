@@ -8,7 +8,7 @@ Why: most players reach Kensai through a portal (itch.io, CrazyGames) or straigh
 
 These stay on the website, and the game links to them (an "Account" button that opens the site):
 
-- **Account security:** sign up, sign in, password reset, email verification, OAuth linking, signing other devices out, data export, account deletion. They need email links, real form fields and password managers.
+- **Account security:** signing other devices out, data export, account deletion. Accounts are madtsuki accounts, so passwords and email live on madtsuki.com. Signing in is in both: the game's Records screen has "Sign in with madtsuki" (a redirect on our site, a device code in the itch.io and CrazyGames builds).
 - **Consent and legal:** the consent banner, privacy policy, terms and credits.
 - **About page:** `/about` explains the game (runs, heroes, enemies, bosses, loot, uniques and Mythics). It shows no progress and offers no action; the game teaches the same through its tutorial, Controls screen, hero select and Codex.
 - **Purchases (real money):** the cosmetic store is on our site only, on the website and in the game played there (`/game`). The itch.io and CrazyGames builds hide it, never mention it and never link to it (CrazyGames bans sending players to a playable web version). Purchases stay cosmetic, so portal players lose nothing that matters for runs or leaderboards. See `docs/MONETIZATION.md`, principle 6.
@@ -26,7 +26,9 @@ When the API can't be reached (no network, the itch zip opened from disk), featu
 | Lifetime totals (runs, victories, kills, best score, deepest floor, lifetime XP, account level) | `/profile` | Menu → Records | Done |
 | Name, guest status, souls | `/profile` | Menu → Records | Done |
 | Rename | `/profile` | Menu → Records | Done |
-| Account security (sign-up, password, export, delete) | `/profile` | Records → "Manage account" opens the site (web only) | Exception |
+| Sign in with madtsuki (guest progress kept) | `/sign-in`, `/profile`, user menu | Menu → Records: redirect on our site, device code (madtsuki.com/device) in portal builds | Done |
+| Sign out | User menu | Records → "Sign out" (portal builds; on our site through the site's menu) | Done |
+| Account security (sign out other devices, export, delete) | `/profile` | Records → "Manage account" opens the site (web only) | Exception |
 | Inventory: paper doll (6 slots) per hero (hero switcher, which also selects the hero; items worn by another hero are marked and can't be salvaged), bag filter and sort dropdowns, drag-and-drop equip (saved to the account, so both sides and every device see the same gear), stat comparison against the equipped item | `/profile` (hero tabs) | Menu → Armory → Inventory (`<` `>` by the hero name); hero select shows the selected hero's gear and links there | Done |
 | Mythics on hold (serial, time left) | `/profile` (inventory card) | Armory (detail panel) and the game over screen | Done |
 | Item codex: named items, Mythic supply, holders, latest finds | `/items` | Menu → Armory → Codex; latest find on the main menu | Done |

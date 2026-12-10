@@ -12,6 +12,7 @@
     "migrate": "node migrate.mjs",
     "migrate:dev": "node migrate.mjs --dev",
     "reset": "node reset.mjs",
+    "grant-admin": "node grant-admin.mjs",
     "generate": "drizzle-kit generate",
     "studio": "drizzle-kit studio"
   },

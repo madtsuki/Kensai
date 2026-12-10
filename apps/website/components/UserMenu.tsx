@@ -13,7 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { LogIn, LogOut, Save, Shield, User } from "lucide-react";
+import { LogIn, LogOut, Shield, User } from "lucide-react";
 import { useIsAdmin } from "@/components/useIsAdmin";
 
 export function UserMenu() {
@@ -69,19 +69,13 @@ export function UserMenu() {
         )}
         {isGuest ? (
           // A guest has nothing to sign out of (the game-shell pages would make a new guest at once):
-          // signing in to an account or creating one is the way out.
+          // signing in with madtsuki (which keeps the guest's progress) is the way out.
           <>
-            <DropdownMenuItem asChild>
-              <Link href="/sign-up" className="flex items-center gap-2">
-                <Save className="size-4" />
-                Create account (keep progress)
-              </Link>
-            </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
               <Link href={`/sign-in?callbackUrl=${encodeURIComponent(pathname)}`} className="flex items-center gap-2">
                 <LogIn className="size-4" />
-                Sign in to your account
+                Sign in with madtsuki (keep progress)
               </Link>
             </DropdownMenuItem>
           </>

@@ -66,11 +66,8 @@ export function ArcadeHeader() {
             </>
           ) : (
             <>
-              <Button variant="ghost" size="sm" asChild>
-                <Link href="/sign-in">Log in</Link>
-              </Button>
               <Button size="sm" asChild>
-                <Link href="/sign-up">Sign up</Link>
+                <Link href="/sign-in">Sign in</Link>
               </Button>
             </>
           )}

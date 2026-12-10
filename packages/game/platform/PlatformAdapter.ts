@@ -4,6 +4,8 @@ import type { ItemSlot } from "../shared/loot/catalog";
 import type { HeroLoadouts } from "../shared/loot/loadouts";
 import type {
   CompleteRunResponse,
+  DeviceSignInPoll,
+  DeviceSignInStart,
   LeaderboardBoard,
   LeaderboardEntry,
   Profile,
@@ -21,6 +23,13 @@ export const AD_PLACEMENTS = ["revive", "rerollDraft", "doubleSouls"] as const;
 export type AdPlacement = (typeof AD_PLACEMENTS)[number];
 
 export type AdResult = "completed" | "skipped" | "unavailable";
+
+/**
+ * How a player signs in to a madtsuki account from inside the game: `redirect` through our site's
+ * sign-in (the page goes to madtsuki.com and back), `device` with a code approved at
+ * madtsuki.com/device (builds hosted elsewhere, where our cookies don't work).
+ */
+export type AccountSignInMethod = "redirect" | "device";
 
 export interface AnalyticsEvent {
   readonly name: string;
@@ -69,8 +78,18 @@ export interface PlatformAdapter {
   getRunHistory(): Promise<RunHistoryEntry[] | null>;
   /** Change the display name (accounts only); throws ApiError with the reason when refused. */
   renameAccount(displayName: string): Promise<string | null>;
-  /** Our website's account page, for what stays on the site (sign-up, password, export, delete); null where there is none. */
+  /** Our website's account page, for what stays on the site (other devices, export, delete); null where there is none. */
   accountPageUrl(): string | null;
+  /** How this build signs in with madtsuki. */
+  readonly accountSignIn: AccountSignInMethod;
+  /** `redirect` builds: sends the page to madtsuki and back to `returnPath`; false when it could not start. */
+  startRedirectSignIn(returnPath: string): Promise<boolean>;
+  /** `device` builds: a code for the player to approve; throws ApiError when refused, null when offline. */
+  startDeviceSignIn(): Promise<DeviceSignInStart | null>;
+  /** `device` builds: one poll; on approval the session is the account's from now on. Null when offline. */
+  pollDeviceSignIn(requestId: string): Promise<DeviceSignInPoll | null>;
+  /** `device` builds: signs out of the account and goes on as a new guest; false where the site handles it. */
+  signOut(): Promise<boolean>;
   track(events: readonly AnalyticsEvent[]): Promise<void>;
 }
 

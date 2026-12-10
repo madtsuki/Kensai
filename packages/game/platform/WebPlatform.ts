@@ -7,7 +7,15 @@ import type { CheckpointRequest } from "../shared/validation/checkpoints";
 import { consentAllows } from "@kensai/settings/consent";
 import { apiBaseUrl } from "@kensai/api-client/apiFetch";
 import { MetaState } from "../state/MetaState";
-import { AD_PLACEMENTS, InterstitialPacer, type AdPlacement, type AdResult, type AnalyticsEvent, type PlatformAdapter } from "./PlatformAdapter";
+import {
+  AD_PLACEMENTS,
+  InterstitialPacer,
+  type AccountSignInMethod,
+  type AdPlacement,
+  type AdResult,
+  type AnalyticsEvent,
+  type PlatformAdapter,
+} from "./PlatformAdapter";
 
 /**
  * Something that can play a video ad. The web build has no ad network yet:
@@ -37,6 +45,8 @@ export class DemoAdProvider implements AdProvider {
  */
 export class WebPlatform implements PlatformAdapter {
   readonly id: "web" | "itch" = "web";
+  /** Our site shares the cookie session with the game, so sign-in is the site's redirect. */
+  readonly accountSignIn: AccountSignInMethod = "redirect";
   private readonly pacer = new InterstitialPacer();
 
   constructor(
@@ -150,6 +160,27 @@ export class WebPlatform implements PlatformAdapter {
     return `${apiBaseUrl()}/profile`;
   }
 
+  async startRedirectSignIn(returnPath: string): Promise<boolean> {
+    if (!(await this.online())) return false;
+    const url = await ApiService.startRedirectSignIn(returnPath).catch(() => null);
+    if (url === null || typeof window === "undefined") return false;
+    window.location.assign(url);
+    return true;
+  }
+
+  async startDeviceSignIn() {
+    return (await this.online()) ? ApiService.startDeviceSignIn() : null;
+  }
+
+  async pollDeviceSignIn(requestId: string) {
+    return (await this.online()) ? ApiService.pollDeviceSignIn(requestId) : null;
+  }
+
+  /** On our site the site's user menu signs out (it must not leave a new guest behind). */
+  async signOut(): Promise<boolean> {
+    return false;
+  }
+
   async track(events: readonly AnalyticsEvent[]): Promise<void> {
     if (events.length === 0 || !(await this.online())) return;
     await ApiService.trackEvents(events, this.id);
@@ -165,6 +196,8 @@ export class WebPlatform implements PlatformAdapter {
  */
 export class ItchPlatform extends WebPlatform {
   override readonly id = "itch";
+  /** itch's iframe can't use our cookies or leave the page: a device code instead. */
+  override readonly accountSignIn: AccountSignInMethod = "device";
   private session: Promise<boolean> | null = null;
 
   constructor(
@@ -190,8 +223,20 @@ export class ItchPlatform extends WebPlatform {
     if (profile !== null) MetaState.get().applyServerProfile(profile);
   }
 
-  /** itch players are bearer-token guests; the site's cookie session would be someone else. */
+  /** itch players sign in on a bearer token; the site's cookie session would be someone else. */
   override accountPageUrl(): string | null {
     return null;
+  }
+
+  override async startRedirectSignIn(): Promise<boolean> {
+    return false;
+  }
+
+  /** Ends the account's session; the next API call signs in as a new guest. */
+  override async signOut(): Promise<boolean> {
+    await ApiService.signOutBearer().catch(() => undefined);
+    this.session = null;
+    await this.init();
+    return true;
   }
 }

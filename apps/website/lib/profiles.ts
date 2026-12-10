@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { getAuth, isGuestEmail } from "@/lib/auth";
 import { loadHeldMythics, settleHeldMythics, type HeldMythicView } from "@/lib/mythics";
 import type { Database } from "@kensai/db";
-import { accounts, playerProfiles, users, type PlayerProfile, type StatsTotals } from "@kensai/db/schema";
+import { playerProfiles, users, type PlayerProfile, type StatsTotals } from "@kensai/db/schema";
 import type { MedalCounts } from "@kensai/game/shared/medals";
 import { loadPendingRewards, settleDueRewards, type PendingRewardView } from "@/lib/rewards";
 import { loadItems } from "@/lib/loot";
@@ -18,7 +18,6 @@ export interface SessionUser {
   readonly isGuest: boolean;
   /** Null for guests (their stored email is a placeholder). */
   readonly email: string | null;
-  readonly emailVerified: boolean;
 }
 
 /** The signed-in user (account or guest) from the session cookie or bearer token, or null. */
@@ -31,7 +30,6 @@ export async function currentUser(): Promise<SessionUser | null> {
     id: user.id,
     isGuest,
     email: isGuest || isGuestEmail(user.email) ? null : user.email,
-    emailVerified: user.emailVerified,
   };
 }
 
@@ -62,10 +60,8 @@ export async function lockProfile(transaction: Database, userId: string): Promis
 export interface ProfileView {
   readonly displayName: string;
   readonly isGuest: boolean;
+  /** The email madtsuki shared; null for guests. */
   readonly email: string | null;
-  readonly emailVerified: boolean;
-  readonly hasPassword: boolean;
-  readonly linkedProviders: readonly string[];
   readonly souls: number;
   readonly unlocks: readonly string[];
   readonly totals: StatsTotals;
@@ -89,7 +85,6 @@ export async function loadProfileView(db: Database, userId: string): Promise<Pro
       displayName: users.displayName,
       isGuest: users.isGuest,
       email: users.email,
-      emailVerified: users.emailVerified,
     })
     .from(users)
     .where(eq(users.id, userId))
@@ -100,15 +95,11 @@ export async function loadProfileView(db: Database, userId: string): Promise<Pro
   await settleHeldMythics(db, userId);
   await refundRetiredUnlocks(db, userId);
   const profile = await ensureProfile(db, userId);
-  const signInMethods = await db.select({ providerId: accounts.providerId }).from(accounts).where(eq(accounts.userId, userId));
   const items = await loadItems(db, userId);
   return {
     displayName: user.displayName,
     isGuest: user.isGuest,
     email: user.isGuest || isGuestEmail(user.email) ? null : user.email,
-    emailVerified: user.emailVerified,
-    hasPassword: signInMethods.some((row) => row.providerId === "credential"),
-    linkedProviders: signInMethods.map((row) => row.providerId).filter((providerId) => providerId !== "credential"),
     souls: profile.souls,
     unlocks: profile.unlocks,
     totals: profile.statsTotals ?? EMPTY_TOTALS,

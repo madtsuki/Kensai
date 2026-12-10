@@ -117,7 +117,7 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `packages/game/phaserExtensions.ts` | Registers `this.add.enemy()` factory extension |
 | `packages/game/scenes/` | BootScene, MenuScene, HeroSelectScene, ArmoryScene, RecordsScene, SettingsScene, DungeonScene, UIScene, GameOverScene |
 | `packages/game/scenes/ArmoryScene.ts`, `packages/game/ui/armoryModel.ts`, `packages/game/ui/MenuScreenKit.ts` | Armory (menu, or Pause → Armory in a run: `ArmoryData.inRun`, equipping changes the run's gear including banked drops, no unlock shop): Codex tab (named items, Mythic supply and holders), paper-doll inventory (one loadout per hero: `<` `>` by the hero name switch between unlocked heroes and select the one shown; equipped slots around the hero, bag grid with filter and sort dropdowns (`MenuScreenKit.dropdown`), a hover card comparing an item with the equipped one (`compareItems` in `shared/loot/items.ts`), drag and drop to equip or unequip, salvage; layout in `ARMORY_STYLE`) and unlock shop, the profile page's features in game; Phaser-free view model shared with `InventoryCard` (`paperDoll`, `inventoryView`, `filterCounts`); shared layout for full-screen menu scenes |
-| `packages/game/scenes/RecordsScene.ts`, `packages/game/ui/recordsModel.ts`, `packages/game/ui/TextEntry.ts` | Records (menu): lifetime totals, account summary, rename, link to the site's account page (`PlatformAdapter.accountPageUrl()`), medals and exclusives, run history; keyboard text entry for menu scenes |
+| `packages/game/scenes/RecordsScene.ts`, `packages/game/ui/recordsModel.ts`, `packages/game/ui/TextEntry.ts` | Records (menu): lifetime totals, account summary, "Sign in with madtsuki" for guests (redirect on our site, device code in portal builds: `PlatformAdapter.accountSignIn`, `packages/game/services/deviceSignIn.ts`), rename, sign out (portal builds) or a link to the site's account page (`PlatformAdapter.accountPageUrl()`), medals and exclusives, run history; keyboard text entry for menu scenes |
 | `packages/game/scenes/SettingsScene.ts` | Settings (menu): audio, screen shake, high-contrast warnings, aim mode, key bindings (touch devices: a Touch controls tab instead, `touchButtonSize` and `touchLeftHanded`); labels and helpers shared with the settings page (`KEYBINDING_LABELS`, `AIM_MODE_TEXT`, `stepVolume`, `defaultSettings` in `packages/settings/settings.ts`) |
 | `packages/game/config/` | Config/constants |
 | `packages/game/config/features.ts` | Feature switches: `LEADERBOARDS_ENABLED` (off) hides the menu Leaderboard, the game-over rank card, the home page high scores and the stats page boards; the leaderboard code, API and data stay |
@@ -155,7 +155,7 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `apps/website/lib/legal.ts`, `apps/website/lib/retention.ts` | Minimum age; data retention (analytics events pruned after 13 months) |
 | `docs/LAUNCH.md` | Manual launch checklist (itch.io, CrazyGames, domain, balance pass) |
 | `docs/MONETIZATION.md` | Monetization plan: platforms (web, itch, CrazyGames, portals, YouTube Playables, Discord, Steam, mobile), revenue streams, cosmetic store and entitlements design, rollout |
-| `apps/website/lib/devAdmin.ts`, `apps/website/lib/devSeed.ts`, `apps/website/components/DevAdminOverlay.tsx` | Dev admin (`next dev` only): `instrumentation.ts` seeds a verified email + password account on start (`admin@kensai.test` / `kensai-dev-admin`; `DEV_ADMIN_EMAIL`, `DEV_ADMIN_PASSWORD`, `DEV_ADMIN=0` turns it off; only when `DATABASE_URL` points at this machine, since its password is public) with `users.is_admin` set, and a panel in the bottom-right corner of every page signs in with it. Dev also trusts any localhost port as an auth origin (`lib/auth.ts`) |
+| `packages/db/grant-admin.mjs` | Admin flag without passwords: `pnpm admin:grant` marks the first madtsuki account in the local `DATABASE_URL` database as admin (`--email`, `--revoke`; `--remote --email` for a database not on this machine). Dev also trusts any localhost port as an auth origin (`lib/auth.ts`) |
 | `apps/website/app/admin/layout.tsx`, `apps/website/app/admin/page.tsx`, `apps/website/lib/adminOverview.ts`, `apps/website/app/admin/AdminToggle.tsx` | Admin menu (Overview, Analytics, Players, Flags & bans, Item drops, Heroes) inside the game shell's sidebar (back to the game in one click) and the admin home: player, run and flag counts, deepest floor, latest runs; one-button forms for the admin server actions. Admin pages are website only (no game parity) |
 | `apps/website/app/admin/users`, `apps/website/lib/adminUsers.ts` | Players: search by name, email or id, filters (accounts, guests, shadowbanned, with flagged runs), paging, shadowban; a player page (`users/[id]`) with account, sign-in methods, sessions, profile, latest runs (flag or unflag) and owned items |
 | `apps/website/app/admin/items`, `apps/website/lib/adminItems.ts`, `packages/game/shared/loot/dropOdds.ts` | Item drops: every version that can drop per slot (weapons first): each rarity of a regular base (Common to Legendary Katana), each named unique and Mythic, with stats at item level 100, the bonus lines it can roll, where it drops, its drop rate per kill on every tier (`dropOdds.ts`: exact odds of `rollItem`), how many players own it, each Mythic copy and its holder; rarity odds and item levels per tier, the `BALANCE.loot` knobs |
@@ -165,14 +165,15 @@ API routes (e.g. /api/health, /api/runs, /api/profile, /api/leaderboard)
 | `apps/website/app/admin/flags`, `apps/website/lib/shadowban.ts`, `apps/website/lib/admin.ts` | Shadowbans: suspicious runs are flagged on submit, players with 3 flagged runs are shadowbanned; both are hidden from everyone else's leaderboards but still shown to the player. Admin review page (flag/unflag, ban/unban, medal outliers) via server actions; `currentAdmin()` guards admin pages |
 | `apps/website/lib/rewards.ts`, `apps/website/lib/medalSignals.ts` | Medal persistence: unflagged runs add their cleared rooms' medals to `player_profiles.medal_totals`; exclusive unlocks they earn go to `pending_rewards` and are granted (or voided if the run or player got flagged) on the first profile load after a 24h hold. Lifetime medal rates per fighting room list players for review on `admin/flags` |
 | `packages/game/shared/meta.ts`, `apps/website/lib/retiredUnlocks.ts` | Souls formula and unlock catalog (heroes, skins), shared with the API; `RETIRED_UNLOCKS` (the augment drafts and pools removed with talent trees v2) are refunded in souls on the next profile load |
-| `apps/website/lib/auth.ts` | Better Auth server config (`getAuth()`, built lazily): email + password, guests (anonymous plugin), Google/Discord, bearer tokens, email links, rate limits; served by `apps/website/app/api/auth/[...all]` |
-| `apps/website/lib/authClient.ts`, `apps/website/lib/authLinks.ts`, `apps/website/lib/oauthProviders.ts` | Browser auth client; email-link callback paths, error messages and the sign-up terms header; configured OAuth providers |
-| `apps/website/lib/guestTransfer.ts` | Moves a guest's runs, souls, settings and events to the account they sign up or first sign in with |
+| `apps/website/lib/auth.ts` | Better Auth server config (`getAuth()`, built lazily): madtsuki is the only account system (OpenID Connect through `genericOAuth`, `apps/website/lib/madtsukiOAuth.ts`; never linked by email), guests (anonymous plugin), bearer tokens, rate limits; served by `apps/website/app/api/auth/[...all]` |
+| `apps/website/lib/madtsukiDevice.ts`, `apps/website/lib/madtsukiDeviceRequests.ts`, `apps/website/app/api/madtsuki/device` | madtsuki device sign-in for builds hosted elsewhere: Kensai's server runs the device grant (client_secret_basic), keeps the device code in `madtsuki_device_requests`, verifies the ID token, finds or creates the user by the `madtsuki` account row, moves a guest's data and returns a Kensai session token |
+| `apps/website/lib/authClient.ts`, `apps/website/lib/authLinks.ts`, `apps/website/lib/siteUrl.ts` | Browser auth client; callback paths and OAuth error messages; the site's configured base URL |
+| `apps/website/lib/guestTransfer.ts` | Moves a guest's runs, souls, settings and events to the account they first sign in with (redirect or device code) |
 | `apps/website/lib/cors.ts`, `apps/website/middleware.ts`, `apps/website/lib/securityHeaders.ts` | CORS for portal origins (`CORS_ALLOWED_ORIGINS`), a fast cookie/bearer check on protected APIs, and security headers on every response (`next.config.ts`; `CORS_ALLOWED_ORIGINS` is also the `frame-ancestors` allowlist, read at build time) |
 | `apps/website/lib/profiles.ts`, `apps/website/lib/runSchemas.ts` | Server helpers: `currentUser()` (session from cookie or bearer token), profiles and souls, run request schemas |
-| `apps/website/lib/displayName.ts`, `apps/website/lib/email.ts` | Account basics: display-name rules, profanity filter and generated names; email sending (Resend or console fallback) |
+| `apps/website/lib/displayName.ts` | Account basics: display-name rules, profanity filter and generated names |
 | `apps/website/components/InventoryCard.tsx` | Profile page inventory, the same paper doll as the Armory (hero tabs: one loadout per hero, switching selects the hero): six slots (weapon, helmet, chest, gloves, boots, relic), bag with filters and sorting, drag and drop or double-click to equip for that hero's next standard run (MetaState), salvage items for souls. Hero select shows the tier and the equipped gear with a "Change gear" link to the Armory (`HeroSelectScene`, hidden for daily runs) |
-| `apps/website/app/forgot-password`, `apps/website/app/reset-password`, `apps/website/app/verify-email`, `apps/website/components/AccountCard.tsx`, `apps/website/components/OAuthButtons.tsx` | Account pages: password reset, email-link landing pages, profile account card (rename, sign out other devices, export, delete), OAuth buttons |
+| `apps/website/app/sign-in`, `apps/website/components/AccountCard.tsx`, `apps/website/components/MadtsukiSignInButton.tsx` | Sign-in page (madtsuki only; `/sign-up` redirects there), profile account card (rename, sign in with madtsuki for guests, sign out other devices, export, delete), the madtsuki button |
 | `apps/website/components/GuestSession.tsx`, `apps/website/lib/guestSession.ts`, `apps/website/lib/publicPages.ts` (also `GAME_SHELL_PATHS`) | Guest sign-in (cookie on web, bearer token on CrazyGames), settings and profile sync for game-shell pages. A guest is made only when the server answered "no session": a failed session check is retried, then the game plays offline (`nextGuestSessionStep`), and `/sign-in/anonymous` refuses a browser that holds an account session (`ALREADY_SIGNED_IN`, `lib/auth.ts`). Guests get "Sign in" in the user menu, no Sign out; `signOutAndLeave` (`lib/authClient.ts`) signs out without making a new guest. Public pages (`PUBLIC_KENSAI_PATHS`: `/about`, `/heroes`, `/items`) render without waiting and start no guest session |
 | `packages/game/state/types.ts` | Run counters, initial talent ranks |
 | `packages/game/services/ApiService.ts`, `packages/api-client/apiFetch.ts` | All API calls go through here; `apiFetch` adds the API base URL (`NEXT_PUBLIC_API_BASE_URL`) and the bearer token |
@@ -369,7 +370,7 @@ Rule: `.agent/rules/ui-style.md`. How-to and skeletons: the `ui-style` skill (`.
 
 ### Website ↔ game parity
 
-Anything a player can do or see about their progress on the website, they can do or see in the game, and the reverse. The website may add depth (longer history, bigger tables), never a player action of its own. Exceptions: account security (sign-in, passwords, email links, export, delete), consent and legal; the game links to the site for those. Real-money purchases exist only on our site (website and `/game`); the itch.io and CrazyGames builds hide the store and never link to it. Admin pages (`/admin/*`) are website only and need no parity at all. The feature matrix lives in `docs/PARITY.md`: update it in the same PR when either side changes.
+Anything a player can do or see about their progress on the website, they can do or see in the game, and the reverse. The website may add depth (longer history, bigger tables), never a player action of its own. Exceptions: account security (other devices, export, delete; passwords and email live on madtsuki.com), consent and legal; the game links to the site for those. Real-money purchases exist only on our site (website and `/game`); the itch.io and CrazyGames builds hide the store and never link to it. Admin pages (`/admin/*`) are website only and need no parity at all. The feature matrix lives in `docs/PARITY.md`: update it in the same PR when either side changes.
 
 ### About page
 
@@ -400,7 +401,8 @@ Anything a player can do or see about their progress on the website, they can do
 | Item salvaged (profile page, Armory) | `POST /api/profile/salvage` `{ itemId }` → souls (`BALANCE.loot.salvageSouls`) |
 | Gear equipped outside a run (Armory, profile page) | `PATCH /api/profile/loadout` `{ heroId, slot, itemId: uuid | null }` → `{ loadouts }` (owned item of that slot, playable hero; one slot changes per request). First sync of a device: `PUT /api/profile/loadout` `{ loadouts }` fills the stored copy only while it is `{}` and returns the stored one (`apps/website/lib/loadouts.ts`, `shared/loot/loadouts.ts`) |
 | Unlock bought (hero select, Armory or profile page) | `POST /api/profile/unlock` (exclusives with a medal `requirement` are refused: they are earned, never bought) |
-| Account (auth pages, profile page) | Better Auth through `authClient`: `signUp.email`, `signIn.email`, `signIn.social`, `signIn.anonymous`, `requestPasswordReset`, `resetPassword`, `sendVerificationEmail`, `revokeOtherSessions`, `signOut`. Ours: `PATCH /api/account` (rename, also in Records), `DELETE /api/account` (`{ confirm: "DELETE" }`), `GET /api/account/export` |
+| Account (sign-in page, profile page) | Better Auth through `authClient`: `signIn.social({ provider: "madtsuki" })`, `signIn.anonymous`, `revokeOtherSessions`, `signOut`. Ours: `PATCH /api/account` (rename, also in Records), `DELETE /api/account` (`{ confirm: "DELETE" }`), `GET /api/account/export` |
+| Sign in with madtsuki in a portal build (Records) | `POST /api/madtsuki/device` → `{ requestId, userCode, verificationUri, verificationUriComplete, interval, expiresIn }`; `POST /api/madtsuki/device/poll` `{ requestId }` (with the guest's bearer token) → `{ status: pending | slow_down | denied | expired | error }` or `{ status: "approved", token }` (the account's bearer token; the guest's data moves to it). On our site the game uses the redirect (`POST /api/auth/sign-in/social`) |
 | Armory Codex tab, main menu, `/items` | `GET /api/codex` → Mythic supply, holders and the latest finds (`getPlatform().getCodex()`) |
 | Stats page, Records, menu leaderboard | `GET /api/runs` (history, `ApiService.getRunHistory()`), `GET /api/leaderboard?board=daily|weekly|alltime&mode=standard|daily&tier=1-5&date=&limit=` (best per player per tier, with `mythics` owned; flagged runs and shadowbanned players only show to themselves) |
 
@@ -408,10 +410,11 @@ Anything a player can do or see about their progress on the website, they can do
 
 | Table | Purpose |
 |-------|---------|
-| `users` | Accounts and guests. Better Auth's user: `display_name` is its `name`, `is_guest` its `isAnonymous`. Guests have a placeholder email on `guest.kensai.invalid`. Names show on boards only once `email_verified`. `shadowbanned` hides all their runs from others. `is_admin` (with a verified email) opens `/admin` (`currentAdmin()` in `lib/admin.ts`); set it by hand in SQL |
+| `users` | Accounts and guests. Better Auth's user: `display_name` is its `name`, `is_guest` its `isAnonymous`. Guests have a placeholder email on `guest.kensai.invalid`. `email_verified` is madtsuki's claim, informational only. `shadowbanned` hides all their runs from others. `is_admin` opens `/admin` for non-guests (`currentAdmin()` in `lib/admin.ts`); set it with `pnpm admin:grant` |
 | `sessions` | Better Auth sessions (1 year); deleting a row signs that device out |
-| `accounts` | Sign-in methods per user: `credential` (scrypt password hash), `google`, `discord` |
-| `verifications` | Email verification and password reset values |
+| `accounts` | Sign-in methods per user: `madtsuki` only (`account_id` = madtsuki's `sub`) |
+| `madtsuki_device_requests` | Pending device sign-ins: the device code (server only), poll interval and expiry behind the opaque `requestId` |
+| `verifications` | Better Auth's short-lived values (OAuth state) |
 | `auth_rate_limits` | Better Auth's per-IP limits on `/api/auth/*` |
 | `runs` | One row per run: seed (server only), mode, hero, `spec` (talent path), `tier`, `loadout` (items equipped, changed mid-run by the equip route), `peak_gear_power`, status (active → submitted/rejected), result, score, souls, server-timestamped `checkpoints`, `suspicion` report, `flagged` (hidden from others' boards) |
 | `player_profiles` | Souls, unlocks, stat totals (incl. fighting rooms cleared and lifetime XP), lifetime medal totals, `max_tier`, `loadouts` (gear per hero for its next standard run; items no longer owned are dropped on read) per user |
@@ -420,7 +423,7 @@ Anything a player can do or see about their progress on the website, they can do
 | `mythic_events` | Each copy's history: found, granted, voided, released, salvaged, revoked |
 | `pending_rewards` | Exclusive unlocks earned with medals, on hold until `grant_at`; one per user and unlock |
 | `user_settings` | Game settings JSON |
-| `rate_limits` | Token buckets (`apps/website/lib/rateLimit.ts`) for run start/checkpoint/complete, per-email sign-in and password reset, unlocks, account changes and export, settings saves |
+| `rate_limits` | Token buckets (`apps/website/lib/rateLimit.ts`) for run start/checkpoint/complete, device sign-in start and poll, unlocks, account changes and export, settings saves |
 
 The client never sends a score: `packages/game/shared/scoring.ts` (`computeScore`) is the single score formula, used for the HUD and recomputed by the server from the validated run log.
 
@@ -455,7 +458,7 @@ Run everything from the repo root. Root scripts call `turbo run <task>` (cached 
 
 ```bash
 pnpm install
-pnpm dev          # Applies pending migrations (warns if the DB is down), then web app at http://localhost:3000; seeds the dev admin (admin@kensai.test / kensai-dev-admin, "Sign in as admin" panel)
+pnpm dev          # Applies pending migrations (warns if the DB is down), then web app at http://localhost:3000
 pnpm build        # Web app; uses webpack (Turbopack build has known issues with /game)
 pnpm start        # Production server
 pnpm lint         # ESLint in every package (no default exports outside Next.js files)
@@ -463,6 +466,7 @@ pnpm typecheck    # tsc --noEmit in every package, strict flags in section 3
 pnpm test         # Vitest unit tests in every package
 pnpm test:e2e     # Playwright smoke tests (builds the web app first)
 pnpm build:game   # Standalone game for itch.io/portals → apps/kensai/dist/ (KENSAI_PLATFORM=itch|crazygames|web)
+pnpm admin:grant  # Mark the first local madtsuki account as admin (sign in once first; --email, --revoke)
 pnpm db:migrate   # Also db:create (generate a migration), db:studio, db:reset (wipe the local DATABASE_URL database and migrate again; refuses non-local hosts)
 pnpm changeset    # Add a changeset to every PR (`--empty` for docs-only or internal); see docs/RELEASING.md
 ```

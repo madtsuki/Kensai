@@ -324,10 +324,8 @@ export async function claimedCounts(db: Database): Promise<Map<string, number>> 
 }
 
 
-/** A player's name as boards show it: the chosen name once verified, masked before; shadowbanned players stay anonymous. */
-const publicName = sql<string>`CASE WHEN ${users.shadowbanned} THEN 'A player'
-  WHEN ${users.isGuest} OR ${users.emailVerified} THEN ${users.displayName}
-  ELSE 'Player-' || upper(substr(${users.id}::text, 1, 4)) END`;
+/** A player's name as boards show it; shadowbanned players stay anonymous. */
+const publicName = sql<string>`CASE WHEN ${users.shadowbanned} THEN 'A player' ELSE ${users.displayName} END`;
 
 const FEED_LENGTH = 10;
 

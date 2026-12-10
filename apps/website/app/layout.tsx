@@ -1,7 +1,5 @@
 import { ConsentBanner } from "@/components/ConsentBanner";
-import { DevAdminOverlay } from "@/components/DevAdminOverlay";
-import { devAdminCredentials, devAdminEnabled } from "@/lib/devAdmin";
-import { configuredBaseUrl } from "@/lib/email";
+import { configuredBaseUrl } from "@/lib/siteUrl";
 import { SiteFooter } from "@/components/LegalLinks";
 import { CrtOverlay } from "@/components/arcade/CrtOverlay";
 import { SiteHeader } from "@/components/arcade/ArcadeHeader";
@@ -59,7 +57,6 @@ export default function RootLayout({
         <SiteFooter />
         <ConsentBanner />
         <CrtOverlay />
-        {devAdminEnabled() && <DevAdminOverlay {...devAdminCredentials()} />}
       </body>
     </html>
   );

@@ -61,11 +61,6 @@ export function sanitizeDisplayName(raw: string): string | null {
   return result.ok ? result.name : null;
 }
 
-/** Name shown on public boards for accounts that have not verified their email yet. */
-export function maskedDisplayName(userId: string): string {
-  return `Player-${userId.slice(0, 4).toUpperCase()}`;
-}
-
 function randomHexSuffix(): string {
   const bytes = new Uint8Array(2);
   crypto.getRandomValues(bytes);
