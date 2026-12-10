@@ -2,7 +2,7 @@ import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
-import { anonymous, bearer } from "better-auth/plugins";
+import { anonymous, bearer, genericOAuth } from "better-auth/plugins";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, type Database } from "@kensai/db";
@@ -14,7 +14,8 @@ import { transferGuestData } from "@/lib/guestTransfer";
 import { ACCEPT_TERMS_HEADER } from "@/lib/authLinks";
 import { ALREADY_SIGNED_IN, isGuestUser } from "@/lib/guestSession";
 import { MINIMUM_AGE } from "@/lib/legal";
-import { configuredOAuthProviders } from "@/lib/oauthProviders";
+import { madtsukiOAuthConfig } from "@/lib/madtsukiOAuth";
+import { ACCOUNT_LINKING, configuredOAuthProviders } from "@/lib/oauthProviders";
 import { consumeToken, RATE_LIMITS } from "@/lib/rateLimit";
 
 /** Guests get a placeholder email on this reserved domain; it is never shown, exported or mailed. */
@@ -55,6 +56,16 @@ function socialProviders(): BetterAuthOptions["socialProviders"] {
   return { ...(google ? { google } : {}), ...(discord ? { discord } : {}) };
 }
 
+/**
+ * OpenID Connect providers (genericOAuth), also only when configured. They share the social
+ * providers' routes (`/sign-in/social`, `/callback/:id`, `/link-social`), so guest transfer,
+ * account linking and the hooks below treat them like Google and Discord.
+ */
+function oidcPlugins() {
+  const { madtsuki } = configuredOAuthProviders();
+  return madtsuki ? [genericOAuth({ config: [madtsukiOAuthConfig(madtsuki)] })] : [];
+}
+
 async function mail(to: string, subject: string, text: string): Promise<void> {
   if (isGuestEmail(to)) return;
   const delivery = await sendEmail({ to, subject, text });
@@ -89,7 +100,7 @@ function createAuth(db: Database) {
     account: {
       modelName: "accounts",
       // Links an OAuth sign-in to an existing account only when the provider says the email is verified.
-      accountLinking: { enabled: true },
+      accountLinking: ACCOUNT_LINKING,
     },
     verification: { modelName: "verifications" },
     rateLimit: {
@@ -195,6 +206,7 @@ function createAuth(db: Database) {
         },
       }),
       bearer(),
+      ...oidcPlugins(),
       nextCookies(),
     ],
   });

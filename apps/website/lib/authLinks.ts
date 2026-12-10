@@ -36,3 +36,23 @@ export function safeCallbackPath(requested: string | null): string {
   if (requested === null) return DEFAULT_SIGN_IN_CALLBACK;
   return SAFE_CALLBACK_PATH.test(requested) ? requested : DEFAULT_SIGN_IN_CALLBACK;
 }
+
+/** Messages for the `?error=` codes Better Auth adds when an OAuth sign-in or link fails. */
+export function oauthErrorMessage(code: string): string {
+  switch (code) {
+    case "account_not_linked":
+      return "An account with this email already exists. Sign in to it another way, then link this sign-in method from your profile.";
+    case "email_does_not_match":
+      return "That account uses a different email than your Kensai account, so it can't be linked.";
+    case "unable_to_link_account":
+      return "Could not link that account. Its email must be verified with the provider and match your Kensai email.";
+    case "account_already_linked_to_different_user":
+      return "That account is already linked to another Kensai account.";
+    case "email_not_found":
+      return "That account has no email address. Allow email access and try again.";
+    case "access_denied":
+      return "Sign-in was cancelled.";
+    default:
+      return "Sign in failed. Please try again.";
+  }
+}

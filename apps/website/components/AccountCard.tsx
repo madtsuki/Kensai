@@ -1,24 +1,32 @@
 "use client";
 
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ApiError, ApiService, type Profile } from "@kensai/game/services/ApiService";
 import { authClient, authErrorMessage } from "@/lib/authClient";
-import { VERIFY_EMAIL_CALLBACK } from "@/lib/authLinks";
+import { oauthErrorMessage, VERIFY_EMAIL_CALLBACK } from "@/lib/authLinks";
+import type { OAuthProviderOption } from "@/lib/oauthProviders";
 
 const DELETE_CONFIRMATION = "DELETE";
 
+/** Where a link-provider redirect comes back to (Better Auth appends `?error=<code>` on failure). */
+const PROFILE_PATH = "/profile";
+
 interface AccountCardProps {
   readonly profile: Profile;
+  /** Sign-in methods the server has configured, for the "Link" buttons. */
+  readonly oauthProviders: readonly OAuthProviderOption[];
   readonly onRenamed: (displayName: string) => void;
 }
 
-/** Email verification, display name, other devices, data export and account deletion. */
-export function AccountCard({ profile, onRenamed }: AccountCardProps) {
-  const [notice, setNotice] = useState<string | null>(null);
+/** Email verification, display name, linked sign-in methods, other devices, data export and account deletion. */
+export function AccountCard({ profile, oauthProviders, onRenamed }: AccountCardProps) {
+  const linkError = useSearchParams().get("error");
+  const [notice, setNotice] = useState<string | null>(linkError ? oauthErrorMessage(linkError) : null);
   const [nameError, setNameError] = useState<string | null>(null);
   const [confirmText, setConfirmText] = useState("");
   const [deleting, setDeleting] = useState(false);
@@ -28,6 +36,15 @@ export function AccountCard({ profile, onRenamed }: AccountCardProps) {
     if (profile.email === null) return;
     const result = await authClient.sendVerificationEmail({ email: profile.email, callbackURL: VERIFY_EMAIL_CALLBACK });
     setNotice(result.error ? authErrorMessage(result.error, "Could not send the email.") : "Verification email sent. Check your inbox.");
+  };
+
+  const unlinkedProviders = oauthProviders.filter((provider) => !profile.linkedProviders.includes(provider.id));
+
+  // Same-email accounts only: Better Auth links when the provider says the email is verified and it matches.
+  const linkProvider = async (provider: OAuthProviderOption) => {
+    setNotice(null);
+    const result = await authClient.linkSocial({ provider: provider.id, callbackURL: PROFILE_PATH, errorCallbackURL: PROFILE_PATH });
+    if (result.error) setNotice(authErrorMessage(result.error, `Could not start linking ${provider.name}.`));
   };
 
   const signOutOtherDevices = async () => {
@@ -94,6 +111,20 @@ export function AccountCard({ profile, onRenamed }: AccountCardProps) {
             </div>
             {nameError && <p className="text-destructive">{nameError}</p>}
           </form>
+        )}
+
+        {!profile.isGuest && unlinkedProviders.length > 0 && (
+          <div className="space-y-2">
+            <p className="font-medium">Sign-in methods</p>
+            <p className="text-muted-foreground">Link another way to sign in. Its email must be verified and match this account&apos;s.</p>
+            <div className="flex flex-wrap gap-2">
+              {unlinkedProviders.map((provider) => (
+                <Button key={provider.id} variant="outline" size="sm" onClick={() => void linkProvider(provider)}>
+                  Link {provider.name}
+                </Button>
+              ))}
+            </div>
+          </div>
         )}
 
         {!profile.isGuest && (

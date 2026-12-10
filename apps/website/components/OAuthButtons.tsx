@@ -8,9 +8,10 @@ import { MINIMUM_AGE } from "@/lib/legal";
 import type { OAuthProviderOption } from "@/lib/oauthProviders";
 
 /**
- * "Continue with Google/Discord" buttons for the providers the server has
- * configured (none renders nothing). When the visitor is a guest, Better Auth
- * moves the guest's progress to the account after the OAuth callback.
+ * "Continue with madtsuki/Google/Discord" buttons for the providers the server
+ * has configured (none renders nothing). When the visitor is a guest, Better Auth
+ * moves the guest's progress to the account after the OAuth callback (madtsuki
+ * too: genericOAuth providers use the same `/sign-in/social` and `/callback/:id`).
  */
 export function OAuthButtons({
   providers,

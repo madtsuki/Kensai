@@ -17,7 +17,7 @@ import { Label } from "@/components/ui/label";
 import { Icons } from "@/components/ui/icons";
 import { OAuthButtons } from "@/components/OAuthButtons";
 import { authClient, authErrorMessage } from "@/lib/authClient";
-import { safeCallbackPath } from "@/lib/authLinks";
+import { oauthErrorMessage, safeCallbackPath } from "@/lib/authLinks";
 import type { OAuthProviderOption } from "@/lib/oauthProviders";
 
 export function SignInForm({ oauthProviders }: { readonly oauthProviders: readonly OAuthProviderOption[] }) {
@@ -28,9 +28,7 @@ export function SignInForm({ oauthProviders }: { readonly oauthProviders: readon
   const callbackUrl = safeCallbackPath(searchParams.get("callbackUrl"));
   const errorParam = searchParams.get("error");
 
-  const errorMessage =
-    error ??
-    (errorParam ? "Sign in failed. Please try again." : null);
+  const errorMessage = error ?? (errorParam ? oauthErrorMessage(errorParam) : null);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
