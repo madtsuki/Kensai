@@ -1,5 +1,13 @@
 # @kensai/kensai
 
+## 0.11.0
+
+### Minor Changes
+
+- [#157](https://github.com/madtsuki/Kensai/pull/157) [`cf3a9ce`](https://github.com/madtsuki/Kensai/commit/cf3a9ce746703b4ed9eef9263c424b2e055b3256) Thanks [@angelrdavila](https://github.com/angelrdavila)! - madtsuki is now Kensai's only account system. Sign in with madtsuki on the site, from the profile page or from the game's Records screen; guests keep their progress when they sign in. Email and password accounts, Google and Discord sign-in, password reset and email verification are gone, and accounts are never joined by email.
+  
+  Builds hosted elsewhere (itch.io, CrazyGames) sign in with a device code: the game shows a code, opens madtsuki.com/device and finishes on its own once the player approves. Leaderboards show every account's name, and admins are set with `pnpm admin:grant` instead of a seeded dev account.
+
 ## 0.10.4
 
 ### Patch Changes
