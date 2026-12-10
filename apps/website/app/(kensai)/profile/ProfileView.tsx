@@ -12,7 +12,6 @@ import { MEDAL_ICONS } from "@kensai/game/content/medalIcons";
 import { accountLevel } from "@kensai/game/shared/lifetimeXp";
 import { AccountCard } from "@/components/AccountCard";
 import { InventoryCard } from "@/components/InventoryCard";
-import type { OAuthProviderOption } from "@/lib/oauthProviders";
 
 type LoadState =
   | { status: "loading" }
@@ -20,7 +19,7 @@ type LoadState =
   | { status: "ready"; profile: Profile };
 
 /** Profile page body (client): stats, account, inventory and unlocks. */
-export function ProfileView({ oauthProviders }: { readonly oauthProviders: readonly OAuthProviderOption[] }) {
+export function ProfileView({ madtsukiEnabled }: { readonly madtsukiEnabled: boolean }) {
   const [state, setState] = useState<LoadState>({ status: "loading" });
   const [message, setMessage] = useState<string | null>(null);
 
@@ -73,8 +72,8 @@ export function ProfileView({ oauthProviders }: { readonly oauthProviders: reado
           {profile.isGuest && (
             <div className="rounded-md border border-border p-3 text-sm">
               Your progress is saved on this device.{" "}
-              <Link href="/sign-up" className="underline">
-                Create an account
+              <Link href="/sign-in?callbackUrl=/profile" className="underline">
+                Sign in with madtsuki
               </Link>{" "}
               to keep your runs, souls and unlocks everywhere.
             </div>
@@ -100,7 +99,7 @@ export function ProfileView({ oauthProviders }: { readonly oauthProviders: reado
 
       <AccountCard
         profile={profile}
-        oauthProviders={oauthProviders}
+        madtsukiEnabled={madtsukiEnabled}
         onRenamed={(displayName) => setState({ status: "ready", profile: { ...profile, displayName } })}
       />
 

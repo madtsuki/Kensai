@@ -35,11 +35,11 @@ export const users = pgTable(
     displayName: text("display_name").notNull(),
     /** Better Auth's `isAnonymous` field (anonymous plugin). */
     isGuest: boolean("is_guest").notNull().default(false),
-    /** Set once the player proves they own the email (link, reset or OAuth). Names show on boards only after this. */
+    /** Better Auth's field: what madtsuki says about the email. Nothing in Kensai depends on it. */
     emailVerified: boolean("email_verified").notNull().default(false),
     /** Hidden from everyone else's leaderboards (lib/shadowban.ts). The player is never told. */
     shadowbanned: boolean("shadowbanned").notNull().default(false),
-    /** Opens the admin pages (lib/admin.ts), together with a verified email. Set by hand in the database; the dev seed sets it for the dev admin. */
+    /** Opens the admin pages (lib/admin.ts) for accounts (not guests). Set with `pnpm admin:grant` or by hand in SQL. */
     isAdmin: boolean("is_admin").notNull().default(false),
     image: text("image"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -67,8 +67,9 @@ export const sessions = pgTable(
 );
 
 /**
- * Better Auth accounts: one per sign-in method. `providerId` is "credential"
- * (email + password; `password` holds the scrypt hash), "google" or "discord".
+ * Better Auth accounts: the sign-in method of a user. `providerId` is "madtsuki" and `accountId`
+ * the madtsuki user id (`sub`), for the redirect and the device sign-in alike. Rows from removed
+ * methods ("credential", "google", "discord") no longer sign anyone in.
  */
 export const accounts = pgTable(
   "accounts",
@@ -95,7 +96,7 @@ export const accounts = pgTable(
   ]
 );
 
-/** Better Auth verification values (email verification, password reset). */
+/** Better Auth verification values (OAuth state during a madtsuki sign-in). */
 export const verifications = pgTable(
   "verifications",
   {
@@ -107,6 +108,26 @@ export const verifications = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index("verifications_identifier_idx").on(table.identifier)]
+);
+
+/**
+ * Device sign-ins with madtsuki in progress (builds hosted elsewhere, lib/madtsukiDevice.ts). The
+ * game only knows the row id (`requestId`); madtsuki's device code never leaves the server.
+ * Rows go once used or expired.
+ */
+export const madtsukiDeviceRequests = pgTable(
+  "madtsuki_device_requests",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    deviceCode: text("device_code").notNull(),
+    /** Seconds between polls madtsuki allows; slow_down raises it. */
+    intervalSeconds: integer("interval_seconds").notNull(),
+    /** No poll reaches madtsuki before this. */
+    nextPollAt: timestamp("next_poll_at", { withTimezone: true }).notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("madtsuki_device_requests_expires_idx").on(table.expiresAt)]
 );
 
 /** Better Auth's rate limiter for /api/auth/* (per IP and path). Our own buckets are `rate_limits`. */

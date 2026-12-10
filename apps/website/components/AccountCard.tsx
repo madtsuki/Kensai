@@ -7,45 +7,26 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ApiError, ApiService, type Profile } from "@kensai/game/services/ApiService";
+import { MadtsukiSignInButton } from "@/components/MadtsukiSignInButton";
 import { authClient, authErrorMessage } from "@/lib/authClient";
-import { oauthErrorMessage, VERIFY_EMAIL_CALLBACK } from "@/lib/authLinks";
-import type { OAuthProviderOption } from "@/lib/oauthProviders";
+import { oauthErrorMessage } from "@/lib/authLinks";
 
 const DELETE_CONFIRMATION = "DELETE";
 
-/** Where a link-provider redirect comes back to (Better Auth appends `?error=<code>` on failure). */
-const PROFILE_PATH = "/profile";
-
 interface AccountCardProps {
   readonly profile: Profile;
-  /** Sign-in methods the server has configured, for the "Link" buttons. */
-  readonly oauthProviders: readonly OAuthProviderOption[];
+  /** Whether madtsuki sign-in is configured (the guest's sign-in button). */
+  readonly madtsukiEnabled: boolean;
   readonly onRenamed: (displayName: string) => void;
 }
 
-/** Email verification, display name, linked sign-in methods, other devices, data export and account deletion. */
-export function AccountCard({ profile, oauthProviders, onRenamed }: AccountCardProps) {
-  const linkError = useSearchParams().get("error");
-  const [notice, setNotice] = useState<string | null>(linkError ? oauthErrorMessage(linkError) : null);
+/** Sign-in (guests), display name, other devices, data export and account deletion. Accounts are madtsuki accounts. */
+export function AccountCard({ profile, madtsukiEnabled, onRenamed }: AccountCardProps) {
+  const signInError = useSearchParams().get("error");
+  const [notice, setNotice] = useState<string | null>(signInError ? oauthErrorMessage(signInError) : null);
   const [nameError, setNameError] = useState<string | null>(null);
   const [confirmText, setConfirmText] = useState("");
   const [deleting, setDeleting] = useState(false);
-
-  const resend = async () => {
-    setNotice(null);
-    if (profile.email === null) return;
-    const result = await authClient.sendVerificationEmail({ email: profile.email, callbackURL: VERIFY_EMAIL_CALLBACK });
-    setNotice(result.error ? authErrorMessage(result.error, "Could not send the email.") : "Verification email sent. Check your inbox.");
-  };
-
-  const unlinkedProviders = oauthProviders.filter((provider) => !profile.linkedProviders.includes(provider.id));
-
-  // Same-email accounts only: Better Auth links when the provider says the email is verified and it matches.
-  const linkProvider = async (provider: OAuthProviderOption) => {
-    setNotice(null);
-    const result = await authClient.linkSocial({ provider: provider.id, callbackURL: PROFILE_PATH, errorCallbackURL: PROFILE_PATH });
-    if (result.error) setNotice(authErrorMessage(result.error, `Could not start linking ${provider.name}.`));
-  };
 
   const signOutOtherDevices = async () => {
     setNotice(null);
@@ -84,21 +65,15 @@ export function AccountCard({ profile, oauthProviders, onRenamed }: AccountCardP
       <CardHeader>
         <CardTitle>Account</CardTitle>
         <CardDescription>
-          {profile.isGuest ? "Guest progress is tied to this browser's session. Create an account to keep it." : profile.email ?? "Signed in"}
-          {profile.linkedProviders.length > 0 && ` · linked: ${profile.linkedProviders.join(", ")}`}
+          {profile.isGuest
+            ? "Guest progress is tied to this browser's session. Sign in with madtsuki to keep it."
+            : `Signed in with madtsuki${profile.email === null ? "" : ` · ${profile.email}`}`}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6 text-sm">
         {notice && <p>{notice}</p>}
 
-        {!profile.isGuest && profile.email !== null && !profile.emailVerified && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border p-3">
-            <span>Verify your email to show your name on the leaderboards.</span>
-            <Button size="sm" variant="outline" onClick={() => void resend()}>
-              Resend email
-            </Button>
-          </div>
-        )}
+        {profile.isGuest && <MadtsukiSignInButton callbackUrl="/profile" enabled={madtsukiEnabled} />}
 
         {!profile.isGuest && (
           <form onSubmit={(event) => void rename(event)} className="space-y-2">
@@ -111,20 +86,6 @@ export function AccountCard({ profile, oauthProviders, onRenamed }: AccountCardP
             </div>
             {nameError && <p className="text-destructive">{nameError}</p>}
           </form>
-        )}
-
-        {!profile.isGuest && unlinkedProviders.length > 0 && (
-          <div className="space-y-2">
-            <p className="font-medium">Sign-in methods</p>
-            <p className="text-muted-foreground">Link another way to sign in. Its email must be verified and match this account&apos;s.</p>
-            <div className="flex flex-wrap gap-2">
-              {unlinkedProviders.map((provider) => (
-                <Button key={provider.id} variant="outline" size="sm" onClick={() => void linkProvider(provider)}>
-                  Link {provider.name}
-                </Button>
-              ))}
-            </div>
-          </div>
         )}
 
         {!profile.isGuest && (
@@ -148,7 +109,7 @@ export function AccountCard({ profile, oauthProviders, onRenamed }: AccountCardP
         <div className="space-y-2 rounded-md border border-destructive/50 p-3">
           <p className="font-medium text-destructive">Delete account</p>
           <p className="text-muted-foreground">
-            Permanently deletes your account, runs, scores, souls, unlocks and settings. This cannot be undone. Type{" "}
+            Permanently deletes your Kensai account, runs, scores, souls, unlocks and settings (your madtsuki account stays). This cannot be undone. Type{" "}
             {DELETE_CONFIRMATION} to confirm.
           </p>
           <div className="flex gap-2">

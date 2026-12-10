@@ -30,10 +30,9 @@ export function totalCells(profile: Pick<Profile, "totals">): TotalCell[] {
 }
 
 /** Who the player is, as the profile page's header and account card say it. */
-export function accountSummary(profile: Pick<Profile, "isGuest" | "email" | "emailVerified">): string {
-  if (profile.isGuest) return "Playing as a guest. Create an account to keep your progress everywhere.";
-  if (profile.email === null) return "Signed in";
-  return profile.emailVerified ? profile.email : `${profile.email} · verify your email to show your name on leaderboards`;
+export function accountSummary(profile: Pick<Profile, "isGuest" | "email">): string {
+  if (profile.isGuest) return "Playing as a guest. Sign in with madtsuki to keep your progress everywhere.";
+  return profile.email === null ? "Signed in with madtsuki" : `Signed in with madtsuki · ${profile.email}`;
 }
 
 export const HISTORY_COLUMNS = ["Date", "Hero", "Mode", "Floor", "Kills", "Status", "Souls", "Score"] as const;

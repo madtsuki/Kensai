@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { enabledOAuthProviders } from "@/lib/oauthProviders";
+import { madtsukiEnabled } from "@/lib/madtsukiOAuth";
 import { SignInForm } from "./SignInForm";
 
 export const dynamic = "force-dynamic";
@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export default function SignInPage() {
   return (
     <Suspense>
-      <SignInForm oauthProviders={enabledOAuthProviders()} />
+      <SignInForm madtsukiEnabled={madtsukiEnabled()} />
     </Suspense>
   );
 }

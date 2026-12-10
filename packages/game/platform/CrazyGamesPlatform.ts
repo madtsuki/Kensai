@@ -4,7 +4,15 @@ import type { HeroLoadouts } from "../shared/loot/loadouts";
 import { ApiService, type LeaderboardBoard, type RunMode, type RunStartOptions } from "../services/ApiService";
 import type { RunLog } from "../shared/runLog";
 import type { CheckpointRequest } from "../shared/validation/checkpoints";
-import { AD_PLACEMENTS, InterstitialPacer, type AdPlacement, type AdResult, type AnalyticsEvent, type PlatformAdapter } from "./PlatformAdapter";
+import {
+  AD_PLACEMENTS,
+  InterstitialPacer,
+  type AccountSignInMethod,
+  type AdPlacement,
+  type AdResult,
+  type AnalyticsEvent,
+  type PlatformAdapter,
+} from "./PlatformAdapter";
 
 const SDK_URL = "https://sdk.crazygames.com/crazygames-sdk-v3.js";
 
@@ -173,9 +181,31 @@ export class CrazyGamesPlatform implements PlatformAdapter {
     return ApiService.renameAccount(displayName);
   }
 
-  /** Portal players are bearer-token guests; the site's cookie session would be someone else. */
+  /** Portal players sign in on a bearer token; the site's cookie session would be someone else. */
   accountPageUrl(): string | null {
     return null;
+  }
+
+  /** The portal's iframe can't use our cookies or leave the page: a device code instead. */
+  readonly accountSignIn: AccountSignInMethod = "device";
+
+  async startRedirectSignIn(): Promise<boolean> {
+    return false;
+  }
+
+  startDeviceSignIn() {
+    return ApiService.startDeviceSignIn();
+  }
+
+  pollDeviceSignIn(requestId: string) {
+    return ApiService.pollDeviceSignIn(requestId);
+  }
+
+  /** Ends the account's session and goes on as a new guest. */
+  async signOut(): Promise<boolean> {
+    await ApiService.signOutBearer().catch(() => undefined);
+    await ApiService.ensureGuestSession();
+    return true;
   }
 
   async track(events: readonly AnalyticsEvent[]): Promise<void> {

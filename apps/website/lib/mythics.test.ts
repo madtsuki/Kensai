@@ -156,7 +156,8 @@ describe.skipIf(testUrl === undefined)("Mythic supply (database)", () => {
     const codex = await loadCodex(db);
     const muramasa = codex.mythics.find((entry) => entry.id === "muramasa");
     expect(muramasa?.claimed).toBe(1);
-    expect(muramasa?.holders).toEqual([{ serial: banked.serial, name: expect.stringMatching(/^Player-/) }]);
+    // The holder's chosen name: accounts are madtsuki sign-ins, nothing is masked until an email is verified.
+    expect(muramasa?.holders).toEqual([{ serial: banked.serial, name: expect.stringMatching(/^P\d+$/) }]);
     expect(codex.feed[0]).toMatchObject({ mythicId: "muramasa", serial: banked.serial, supply: 10 });
 
     // Salvage puts it back for someone else.

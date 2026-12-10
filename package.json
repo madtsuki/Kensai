@@ -23,6 +23,7 @@
     "test:e2e": "turbo run test:e2e --filter=@kensai/website",
     "copy-character": "pnpm --filter @kensai/website copy-character",
     "db:reset": "pnpm --filter @kensai/db reset",
+    "admin:grant": "pnpm --filter @kensai/db grant-admin",
     "db:create": "pnpm --filter @kensai/db generate",
     "db:migrate": "pnpm --filter @kensai/db migrate",
     "db:studio": "pnpm --filter @kensai/db studio",

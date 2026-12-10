@@ -3,11 +3,9 @@ import {
   containsProfanity,
   displayNameFromProvider,
   guestDisplayName,
-  maskedDisplayName,
   sanitizeDisplayName,
   validateDisplayName,
 } from "./displayName";
-import { appBaseUrl } from "./email";
 
 describe("validateDisplayName", () => {
   it("accepts plain names and tidies whitespace", () => {
@@ -48,10 +46,6 @@ describe("sanitizeDisplayName", () => {
     expect(sanitizeDisplayName("José Álvarez")).toBe("Jose Alvarez");
     expect(sanitizeDisplayName("✨✨")).toBeNull();
   });
-
-  it("masks unverified names with a stable id prefix", () => {
-    expect(maskedDisplayName("abcd1234-0000")).toBe("Player-ABCD");
-  });
 });
 
 describe("account helpers", () => {
@@ -63,13 +57,5 @@ describe("account helpers", () => {
     expect(displayNameFromProvider("Ronin Blade!")).toBe("Ronin Blade");
     expect(displayNameFromProvider("x")).toMatch(/^Player-[0-9A-F]{4}$/);
     expect(displayNameFromProvider(null)).toMatch(/^Player-[0-9A-F]{4}$/);
-  });
-
-  it("prefers the configured URL over the request host for email links", () => {
-    const previous = process.env.AUTH_URL;
-    process.env.AUTH_URL = "https://play.example.com/";
-    expect(appBaseUrl(new Request("https://evil.example.net/api"))).toBe("https://play.example.com");
-    if (previous === undefined) delete process.env.AUTH_URL;
-    else process.env.AUTH_URL = previous;
   });
 });

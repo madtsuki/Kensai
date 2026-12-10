@@ -2,7 +2,7 @@
 // Drops every table, type and the migration history (schemas `public` and `drizzle`), then runs
 // migrate.mjs. Works with any local Postgres (docker compose, a standalone container, a native
 // install). DATABASE_URL comes from the shell, falling back to apps/website/.env.local, as in migrate.mjs.
-// Refuses anything but a local host, and never runs on Vercel. The next `pnpm dev` seeds the dev admin again.
+// Refuses anything but a local host, and never runs on Vercel. Sign in again and run `pnpm admin:grant` to get admin back.
 import postgres from "postgres";
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";

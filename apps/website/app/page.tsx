@@ -148,8 +148,8 @@ export default function Home() {
             {!isSignedIn && (
               <p className="font-arcade text-xl text-muted-foreground">
                 No account needed.{" "}
-                <Link href="/sign-up" className="text-neon-cyan underline underline-offset-4 hover:text-neon-yellow">
-                  Sign up
+                <Link href="/sign-in" className="text-neon-cyan underline underline-offset-4 hover:text-neon-yellow">
+                  Sign in with madtsuki
                 </Link>{" "}
                 any time to keep your progress.
               </p>

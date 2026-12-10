@@ -5,9 +5,20 @@ test("landing page renders", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Kensai" }).first()).toBeVisible();
 });
 
-test("sign-in page renders", async ({ page }) => {
+test("sign-in page offers madtsuki only", async ({ page }) => {
   await page.goto("/sign-in");
-  await expect(page.locator("input[type=email], input[name=email]").first()).toBeVisible();
+  await expect(page.getByText("Sign in to Kensai")).toBeVisible();
+  // No email or password form; without MADTSUKI_* set the page says sign-in is unavailable.
+  await expect(page.locator("input[type=email], input[type=password]")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /madtsuki/i }).or(page.getByText("Sign-in is not available right now"))).toBeVisible();
+});
+
+test("sign-up and the removed account pages send players to sign-in or 404", async ({ page, request }) => {
+  await page.goto("/sign-up");
+  await expect(page).toHaveURL(/\/sign-in$/);
+  for (const path of ["/forgot-password", "/reset-password", "/verify-email"]) {
+    expect((await request.get(path)).status()).toBe(404);
+  }
 });
 
 test("protected API returns JSON 401 instead of redirecting", async ({ request }) => {

@@ -39,7 +39,7 @@ export default function TermsPage() {
       <section className="space-y-2">
         <h2 className="text-xl font-semibold">Your account</h2>
         <ul className="list-disc pl-6 space-y-1">
-          <li>Keep your password to yourself. You are responsible for what happens on your account.</li>
+          <li>You sign in with your madtsuki account. Keep it secure: you are responsible for what happens on your account.</li>
           <li>One person per account. Don&apos;t sell, share or trade accounts.</li>
           <li>You can delete your account and download your data at any time from your profile.</li>
         </ul>

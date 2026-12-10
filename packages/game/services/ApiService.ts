@@ -82,10 +82,8 @@ export type LeaderboardBoard = "daily" | "weekly" | "alltime";
 export const profileSchema = z.object({
   displayName: z.string(),
   isGuest: z.boolean(),
+  /** The madtsuki account's email; null for guests. */
   email: z.string().nullable().default(null),
-  emailVerified: z.boolean().default(false),
-  hasPassword: z.boolean().default(false),
-  linkedProviders: z.array(z.string()).default([]),
   souls: z.number(),
   unlocks: z.array(z.string()),
   totals: z.object({
@@ -153,6 +151,33 @@ export function toRunHistoryEntry(row: z.infer<typeof runHistoryRowSchema>): Run
 }
 const sessionSchema = z.object({ user: z.object({ id: z.string() }) });
 const anonymousSignInSchema = z.object({ token: z.string().optional() });
+const redirectSignInSchema = z.object({ url: z.string().url() });
+
+/** POST /api/madtsuki/device: a device sign-in started; the player approves `userCode` at madtsuki.com. */
+const deviceSignInStartSchema = z.object({
+  requestId: z.string(),
+  userCode: z.string(),
+  verificationUri: z.string().url(),
+  verificationUriComplete: z.string().url(),
+  /** Seconds between polls. */
+  interval: z.number().int().positive(),
+  /** Seconds until the code expires. */
+  expiresIn: z.number().int().positive(),
+});
+
+/** POST /api/madtsuki/device/poll; `approved` carries the Kensai session token (the new bearer token). */
+const deviceSignInPollSchema = z.discriminatedUnion("status", [
+  z.object({ status: z.literal("pending") }),
+  z.object({ status: z.literal("slow_down"), interval: z.number().int().positive() }),
+  z.object({ status: z.literal("denied") }),
+  z.object({ status: z.literal("expired") }),
+  z.object({ status: z.literal("approved"), token: z.string().min(1) }),
+  z.object({ status: z.literal("error"), error: z.string() }),
+]);
+
+export type DeviceSignInStart = z.infer<typeof deviceSignInStartSchema>;
+/** A poll's answer, with the token already stored when approved. */
+export type DeviceSignInPoll = Exclude<z.infer<typeof deviceSignInPollSchema>, { readonly status: "approved" }> | { readonly status: "approved" };
 
 export type LeaderboardEntry = z.infer<typeof leaderboardEntrySchema>;
 export type StartRunResponse = z.infer<typeof startRunResponseSchema>;
@@ -237,6 +262,49 @@ export class ApiService {
       return readAuthToken() !== null;
     } catch {
       return false;
+    }
+  }
+
+  /**
+   * Our own site: asks Better Auth for madtsuki's authorize URL (the cookie session goes along,
+   * so a guest's progress moves to the account after the callback). The caller sends the page there.
+   */
+  static async startRedirectSignIn(callbackPath: string): Promise<string | null> {
+    const response = await fetchApi("/api/auth/sign-in/social", redirectSignInSchema, {
+      method: "POST",
+      body: JSON.stringify({ provider: "madtsuki", callbackURL: callbackPath, errorCallbackURL: callbackPath }),
+    });
+    return response?.url ?? null;
+  }
+
+  /** Builds hosted elsewhere: starts a madtsuki device sign-in on our server. Throws ApiError when refused. */
+  static async startDeviceSignIn(): Promise<DeviceSignInStart> {
+    const response = await fetchApi("/api/madtsuki/device", deviceSignInStartSchema, { method: "POST", body: "{}" });
+    if (response === null) throw new ApiError(401, "Unauthorized");
+    return response;
+  }
+
+  /**
+   * One poll of a device sign-in. The guest's bearer token goes along, so the server moves the
+   * guest's progress to the account. On approval the new session token replaces it.
+   */
+  static async pollDeviceSignIn(requestId: string): Promise<DeviceSignInPoll> {
+    const response = await fetchApi("/api/madtsuki/device/poll", deviceSignInPollSchema, {
+      method: "POST",
+      body: JSON.stringify({ requestId }),
+    });
+    if (response === null) throw new ApiError(401, "Unauthorized");
+    if (response.status !== "approved") return response;
+    storeAuthToken(response.token);
+    return { status: "approved" };
+  }
+
+  /** Bearer-token builds: ends the session on the server and forgets the token. */
+  static async signOutBearer(): Promise<void> {
+    try {
+      await apiFetch("/api/auth/sign-out", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    } finally {
+      clearAuthToken();
     }
   }
 

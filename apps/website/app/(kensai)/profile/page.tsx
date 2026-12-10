@@ -1,9 +1,9 @@
-import { enabledOAuthProviders } from "@/lib/oauthProviders";
+import { madtsukiEnabled } from "@/lib/madtsukiOAuth";
 import { ProfileView } from "./ProfileView";
 
-// Reads the configured OAuth providers at request time (the "Link" buttons on the account card).
+// Reads at request time whether madtsuki sign-in is configured (the guest's sign-in button).
 export const dynamic = "force-dynamic";
 
 export default function ProfilePage() {
-  return <ProfileView oauthProviders={enabledOAuthProviders()} />;
+  return <ProfileView madtsukiEnabled={madtsukiEnabled()} />;
 }

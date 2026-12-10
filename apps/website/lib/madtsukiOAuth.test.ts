@@ -4,29 +4,34 @@ import { memoryAdapter } from "better-auth/adapters/memory";
 import { anonymous, genericOAuth, type GenericOAuthUserInfo } from "better-auth/plugins";
 import { displayNameFromProvider } from "@/lib/displayName";
 import {
+  ACCOUNT_LINKING,
   DEFAULT_MADTSUKI_ISSUER,
+  DEFAULT_MADTSUKI_RESOURCE,
+  madtsukiCredentials,
+  madtsukiEnabled,
   madtsukiIssuer,
   madtsukiOAuthConfig,
   madtsukiProfileToUser,
+  madtsukiResource,
   MADTSUKI_PROVIDER_ID,
 } from "@/lib/madtsukiOAuth";
-import { ACCOUNT_LINKING, configuredOAuthProviders, enabledOAuthProviders } from "@/lib/oauthProviders";
 
 const CREDENTIALS = { clientId: "kensai", clientSecret: "secret" };
 
 describe("madtsuki config", () => {
   it("is off without both env values", () => {
-    expect(configuredOAuthProviders({ MADTSUKI_CLIENT_ID: "kensai" }).madtsuki).toBeUndefined();
-    expect(enabledOAuthProviders({ MADTSUKI_CLIENT_SECRET: "secret" })).toEqual([]);
-    expect(enabledOAuthProviders({ MADTSUKI_CLIENT_ID: "kensai", MADTSUKI_CLIENT_SECRET: "secret" })).toEqual([
-      { id: "madtsuki", name: "madtsuki" },
-    ]);
+    expect(madtsukiCredentials({ MADTSUKI_CLIENT_ID: "kensai" })).toBeNull();
+    expect(madtsukiEnabled({ MADTSUKI_CLIENT_SECRET: "secret" })).toBe(false);
+    expect(madtsukiEnabled({ MADTSUKI_CLIENT_ID: " ", MADTSUKI_CLIENT_SECRET: "secret" })).toBe(false);
+    expect(madtsukiCredentials({ MADTSUKI_CLIENT_ID: "kensai", MADTSUKI_CLIENT_SECRET: "secret" })).toEqual(CREDENTIALS);
   });
 
-  it("uses madtsuki.com unless MADTSUKI_ISSUER is set", () => {
+  it("uses madtsuki.com and kensai.madtsuki.com unless MADTSUKI_ISSUER or MADTSUKI_RESOURCE is set", () => {
     expect(madtsukiIssuer({})).toBe(DEFAULT_MADTSUKI_ISSUER);
     expect(madtsukiIssuer({ MADTSUKI_ISSUER: " " })).toBe(DEFAULT_MADTSUKI_ISSUER);
     expect(madtsukiIssuer({ MADTSUKI_ISSUER: "http://localhost:4000/api/auth/" })).toBe("http://localhost:4000/api/auth");
+    expect(madtsukiResource({})).toBe(DEFAULT_MADTSUKI_RESOURCE);
+    expect(madtsukiResource({ MADTSUKI_RESOURCE: "https://staging.kensai.test" })).toBe("https://staging.kensai.test");
   });
 
   it("discovers the issuer, uses PKCE and verifies ID tokens", () => {
@@ -41,6 +46,10 @@ describe("madtsuki config", () => {
       requireIdTokenVerification: true,
       overrideUserInfo: false,
     });
+  });
+
+  it("never links accounts by email", () => {
+    expect(ACCOUNT_LINKING.enabled).toBe(false);
   });
 });
 
@@ -121,7 +130,6 @@ describe("madtsuki sign-in flow", () => {
       baseURL: BASE_URL,
       secret: "test-secret-test-secret-test-secret",
       database: memoryAdapter({ user: [], session: [], account: [], verification: [] }),
-      emailAndPassword: { enabled: true },
       account: { accountLinking: ACCOUNT_LINKING },
       plugins: [
         anonymous({ onLinkAccount: ({ anonymousUser, newUser }) => onLinkAccount(anonymousUser.user.id, newUser.user.id) }),
@@ -187,12 +195,24 @@ describe("madtsuki sign-in flow", () => {
     expect(location).toBe("/game");
   });
 
-  it("does not link to an existing account by an unverified madtsuki email", async () => {
-    stubProvider({ sub: "m1", email: "taken@example.com", email_verified: false, name: "Ronin" });
+  it("never joins an existing user by email, even a verified one", async () => {
+    stubProvider({ sub: "m1", email: "taken@example.com", email_verified: true, name: "Ronin" });
     const auth = createTestAuth(() => undefined);
-    await auth.api.signUpEmail({ body: { email: "taken@example.com", password: "password123", name: "Owner" } });
+    const context = await auth.$context;
+    await context.internalAdapter.createUser({ email: "taken@example.com", name: "Owner", emailVerified: true }, { method: "email" });
     const { location } = await signInWithMadtsuki(auth, new Map());
     expect(location).toBe("/sign-in?error=account_not_linked");
+  });
+
+  it("keys the account on madtsuki's user id, so a later sign-in finds the same user", async () => {
+    stubProvider({ sub: "m3", email: "same@example.com", email_verified: false, name: "Ronin" });
+    const auth = createTestAuth(() => undefined);
+    await signInWithMadtsuki(auth, new Map());
+    await signInWithMadtsuki(auth, new Map());
+    const context = await auth.$context;
+    const account = await context.internalAdapter.findAccountByKey({ providerId: MADTSUKI_PROVIDER_ID, accountId: "m3" });
+    expect(account).not.toBeNull();
+    expect(await context.internalAdapter.findAccounts(account?.userId ?? "")).toHaveLength(1);
   });
 
   it("moves a guest to the new madtsuki account through onLinkAccount", async () => {

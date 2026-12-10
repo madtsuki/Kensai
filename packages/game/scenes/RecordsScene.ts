@@ -4,6 +4,7 @@ import { ApiError, type Profile, type RunHistoryEntry } from "../services/ApiSer
 import { getPlatform } from "../platform";
 import { MetaState } from "../state/MetaState";
 import { reportError } from "../services/errorReporting";
+import { runDeviceSignIn, type DeviceSignInState } from "../services/deviceSignIn";
 import { HUD_ACCENT_COLOR, HUD_LABEL_COLOR, HUD_SCORE_COLOR, HUD_VALUE_COLOR, MEDAL_TOAST_STYLE, MENU_SCREEN_STYLE, NEON } from "../config/ui";
 import { medalIconKey } from "../content/medalIcons";
 import { MenuScreenKit } from "../ui/MenuScreenKit";
@@ -30,8 +31,10 @@ type NameEditor = { readonly editing: false } | { readonly editing: true; readon
 
 /**
  * The profile page's header, totals, account basics, medals and exclusives
- * and the stats page's run history, in the game. Account security (sign-up, password, export,
- * delete) stays on the website; this links there.
+ * and the stats page's run history, in the game. Guests sign in with madtsuki here: on our site
+ * through the site's redirect, elsewhere with a code approved at madtsuki.com/device
+ * (`PlatformAdapter.accountSignIn`). Other devices, export and delete stay on the website; this
+ * links there where there is one.
  */
 export class RecordsScene extends Phaser.Scene {
   private kit: MenuScreenKit | null = null;
@@ -42,6 +45,9 @@ export class RecordsScene extends Phaser.Scene {
   private nameEditor: NameEditor = { editing: false };
   private notice = "";
   private noticeColor: string = MENU_SCREEN_STYLE.errorColor;
+  /** A device sign-in in progress (null when none); `signInRun` tells a cancelled one apart. */
+  private signIn: DeviceSignInState | null = null;
+  private signInRun = 0;
 
   constructor() {
     super({ key: "RecordsScene" });
@@ -54,12 +60,14 @@ export class RecordsScene extends Phaser.Scene {
     this.page = 0;
     this.nameEditor = { editing: false };
     this.notice = "";
+    this.signIn = null;
   }
 
   create() {
     this.kit = new MenuScreenKit(this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.stopEditing();
+      this.cancelSignIn();
       this.kit?.clear();
       this.kit = null;
     });
@@ -175,13 +183,108 @@ export class RecordsScene extends Phaser.Scene {
 
     const accountTop = top + 170;
     kit.text(kit.rowLeft, accountTop, "Account", "14px", MENU_SCREEN_STYLE.warningColor);
-    if (!profile.isGuest) this.renderRename(kit, profile, accountTop + 50);
-    const accountUrl = getPlatform().accountPageUrl();
-    if (accountUrl !== null) {
-      const label = profile.isGuest ? "CREATE AN ACCOUNT" : "MANAGE ACCOUNT";
-      kit.button(kit.centerX, accountTop + 130, 260, label, true, () => this.openAccountPage(accountUrl));
-      kit.label(kit.centerX, accountTop + 166, "Sign-up, password, linked logins, data export and deletion open on the Kensai website.", "11px");
+    if (profile.isGuest) {
+      this.renderSignIn(kit, accountTop + 60);
+      return;
     }
+    this.renderRename(kit, profile, accountTop + 50);
+    const platform = getPlatform();
+    const accountUrl = platform.accountPageUrl();
+    if (accountUrl !== null) {
+      kit.button(kit.centerX, accountTop + 130, 260, "MANAGE ACCOUNT", true, () => this.openAccountPage(accountUrl));
+      kit.label(kit.centerX, accountTop + 166, "Other devices, data export and deletion open on the Kensai website.", "11px");
+    } else if (platform.accountSignIn === "device") {
+      kit.button(kit.centerX, accountTop + 130, 200, "SIGN OUT", true, () => void this.signOut());
+      kit.label(kit.centerX, accountTop + 166, "Signs this game out of your account. You go on as a new guest.", "11px");
+    }
+  }
+
+  /** A guest's way into an account: one button, then the code to approve on device builds. */
+  private renderSignIn(kit: MenuScreenKit, y: number): void {
+    const state = this.signIn;
+    if (state === null || state.phase === "cancelled" || state.phase === "failed") {
+      kit.button(kit.centerX, y, 320, "SIGN IN WITH MADTSUKI", true, () => void this.startSignIn());
+      kit.label(kit.centerX, y + 36, "One madtsuki account works in every madtsuki game. Your guest progress comes with you.", "11px");
+      return;
+    }
+    switch (state.phase) {
+      case "starting":
+        kit.label(kit.centerX, y, "Getting a sign-in code...", "14px", HUD_VALUE_COLOR);
+        return;
+      case "signed-in":
+        kit.label(kit.centerX, y, "Signed in. Loading your profile...", "14px", HUD_ACCENT_COLOR);
+        return;
+      case "waiting": {
+        const { code } = state;
+        kit.panel(kit.centerX, y + 70, 560, 170, NEON.teal, true);
+        kit.label(kit.centerX, y + 12, `Go to ${code.verificationUri.replace(/^https?:\/\//, "")} and enter`, "13px", HUD_LABEL_COLOR);
+        kit.label(kit.centerX, y + 56, code.userCode, "34px", HUD_SCORE_COLOR).setFontStyle("bold").setLetterSpacing(6);
+        kit.label(kit.centerX, y + 98, "Approve Kensai there. This screen updates by itself.", "11px");
+        kit.label(kit.centerX, y + 128, "Waiting for approval...", "12px", HUD_ACCENT_COLOR);
+        kit.button(kit.centerX - 130, y + 196, 240, "OPEN MADTSUKI.COM", true, () => this.openAccountPage(code.verificationUriComplete));
+        kit.button(kit.centerX + 130, y + 196, 160, "CANCEL", true, () => {
+          this.cancelSignIn();
+          this.render();
+        });
+        return;
+      }
+      default: {
+        const exhaustiveCheck: never = state;
+        throw new Error(`Unhandled sign-in state: ${JSON.stringify(exhaustiveCheck)}`);
+      }
+    }
+  }
+
+  private async startSignIn(): Promise<void> {
+    getAudioManager(this)?.playSfx("menuAccept");
+    this.notice = "";
+    const platform = getPlatform();
+    if (platform.accountSignIn === "redirect") {
+      // The page leaves for madtsuki.com and comes back signed in.
+      if (!(await platform.startRedirectSignIn("/game"))) this.showNotice("Could not start madtsuki sign-in. Try again later.", MENU_SCREEN_STYLE.errorColor);
+      return;
+    }
+    this.cancelSignIn();
+    const run = this.signInRun;
+    const final = await runDeviceSignIn({
+      start: () => platform.startDeviceSignIn(),
+      poll: (requestId) => platform.pollDeviceSignIn(requestId),
+      wait: (ms) => new Promise((resolve) => this.time.delayedCall(ms, () => resolve())),
+      cancelled: () => run !== this.signInRun || this.kit === null,
+      onState: (state) => {
+        if (run !== this.signInRun || this.kit === null) return;
+        this.signIn = state;
+        this.render();
+      },
+    });
+    if (run !== this.signInRun || this.kit === null) return;
+    if (final.phase === "failed") this.showNotice(final.message, MENU_SCREEN_STYLE.errorColor);
+    if (final.phase !== "signed-in") return;
+    getAudioManager(this)?.playSfx("menuAccept");
+    this.signIn = null;
+    await this.reloadAfterAccountChange();
+    if (this.profile.status === "ready") this.showNotice(`Signed in as ${this.profile.value.displayName}.`, HUD_ACCENT_COLOR);
+  }
+
+  /** Stops a device sign-in in progress (its next poll never goes out). */
+  private cancelSignIn(): void {
+    this.signInRun += 1;
+    this.signIn = null;
+  }
+
+  private async signOut(): Promise<void> {
+    getAudioManager(this)?.playSfx("menuCancel");
+    if (!(await getPlatform().signOut())) return;
+    await this.reloadAfterAccountChange();
+    this.showNotice("Signed out. Playing as a guest.", HUD_ACCENT_COLOR);
+  }
+
+  /** The session changed hands: load the new player's profile and runs into the menus. */
+  private async reloadAfterAccountChange(): Promise<void> {
+    this.profile = { status: "loading" };
+    this.history = { status: "loading" };
+    this.render();
+    await Promise.all([this.loadProfile(), this.loadHistory()]);
   }
 
   private renderRename(kit: MenuScreenKit, profile: Profile, y: number): void {

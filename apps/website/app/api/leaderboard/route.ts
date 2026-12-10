@@ -28,9 +28,8 @@ const rowSchema = z.object({
 
 /**
  * Best score per player on a board: daily (one UTC day), weekly (Mon-Sun) or
- * all-time, per mode and (standard) tier. Display names only, never emails. An account's chosen
- * name shows once its email is verified (masked until then, matching
- * maskedDisplayName in lib/displayName.ts); guest names are generated.
+ * all-time, per mode and (standard) tier. Display names only, never emails: an account's chosen
+ * name (every account is a madtsuki sign-in), a guest's generated one.
  * Flagged runs and shadowbanned players show only to themselves (lib/shadowban.ts).
  * `mythics` is how many Mythics the player owns (a badge next to the name).
  */
@@ -56,8 +55,7 @@ export async function GET(request: Request) {
         (SELECT count(*) FROM mythic_copies mc WHERE mc.user_id = best.user_id AND mc.status = 'owned')::int AS mythics
       FROM (
         SELECT DISTINCT ON (r.user_id) r.user_id, r.score, r.hero_id, r.ended_at,
-          CASE WHEN u.is_guest OR u.email_verified THEN u.display_name
-            ELSE 'Player-' || upper(substr(u.id::text, 1, 4)) END AS display_name,
+          u.display_name,
           COALESCE((r.result->>'revives')::int, 0) > 0 AS revived
         FROM runs r
         JOIN users u ON u.id = r.user_id

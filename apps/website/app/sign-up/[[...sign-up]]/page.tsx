@@ -1,8 +1,6 @@
-import { enabledOAuthProviders } from "@/lib/oauthProviders";
-import { SignUpForm } from "./SignUpForm";
+import { redirect } from "next/navigation";
 
-export const dynamic = "force-dynamic";
-
+/** Accounts are madtsuki accounts: signing up and signing in are the same page. */
 export default function SignUpPage() {
-  return <SignUpForm oauthProviders={enabledOAuthProviders()} />;
+  redirect("/sign-in");
 }
