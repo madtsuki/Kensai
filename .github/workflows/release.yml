@@ -164,7 +164,7 @@ jobs:
         run: node scripts/release-notes.mjs kensai "$VERSION" > release-notes.md && cat release-notes.md
 
       # the release starts as a draft and is published once every file is uploaded
-      - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+      - uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         if: needs.version.outputs.tag != ''
         with:
           tag_name: ${{ needs.version.outputs.tag }}
